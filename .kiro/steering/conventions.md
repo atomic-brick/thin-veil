@@ -28,7 +28,7 @@ inclusion: always
   - `requirements.md`: user stories with numbered acceptance criteria in EARS form ("WHEN ... THEN the SDK SHALL ..."), covering only what the feature must do now
   - `design.md`: the approach, in about a page
   - `tasks.md`: small numbered tasks, each under an hour and linked to the criteria it covers
-- The user approves each spec file before the next is written. No code is written before `tasks.md` is approved.
+- Write `requirements.md`, `design.md` and `tasks.md` together, and show all three at once for a single review. No code is written before the user approves the spec.
 - A spec covers one feature that can be tested on its own and finished in about a day.
 - **Branches:** `feature/<feature>` for each spec, and `fix/<topic>` for fixes. Work reaches main through a pull request. The only exception is a setup step the user explicitly says to push to main.
 - **Pull requests:** the user has no GitHub CLI. Give the compare link, plus a title and description ready to paste, covering the spec, the changes and how they were tested. The user creates and merges each pull request with "Create a merge commit", not squash.

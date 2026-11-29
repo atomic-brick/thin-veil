@@ -1,0 +1,3 @@
+.a { background: url(/img/root.png); }
+.b { background: url("https://example.com/remote.png"); }
+.c { background: url('assets/key.glb'); }

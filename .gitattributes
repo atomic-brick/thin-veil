@@ -1,0 +1,12 @@
+# Store and check out text files with LF line endings on every machine.
+* text=auto eol=lf
+
+# Binary files: never change their bytes.
+*.glb binary
+*.wasm binary
+*.task binary
+*.jpg binary
+*.jpeg binary
+*.png binary
+*.webp binary
+*.mp3 binary

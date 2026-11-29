@@ -1,0 +1,36 @@
+# How Kiro was used
+
+This file records how Kiro's specs, steering and hooks were used to build ThinVeil. It describes only what actually happened in this project, and each entry names the spec, hook or commit it describes.
+
+## 1. Steering, written through an interview (Nov 29, 2026)
+
+**Commits:** `7bb8ba1` (chore: license and steering), `d8aeda0` (chore: review specs in one pass)
+**Files:** `.kiro/steering/product.md`, `tech.md`, `structure.md` and `conventions.md`, all with `inclusion: always`, so Kiro loads them in every chat.
+
+- The user described the product: what the SDK does, its components, how calibration and the hand gestures work, and the escape room app.
+- Kiro then interviewed the user about everything that wasn't decided yet, one question at a time, with a recommendation for each. The 18 questions covered the language and build setup, rendering, hand tracking, the Content-Security-Policy, asset formats, cameras, browser support, deployment, testing, how apps use the SDK, the scene check, the folder layout, sharing pure code, code style, the workflow, the schedule and cut order, accessibility, and scope limits.
+- Before recommending versions and rules, Kiro checked them against primary sources:
+  - the npm registry, for Three.js 0.187.0 and `@mediapipe/tasks-vision` 1.2.3
+  - the Three.js r187 release, and Three.js source files on GitHub: which files `three.module.js` and `GLTFLoader.js` import, and how the r187 `GLTFLoader` loads textures packed inside `.glb` files
+  - Google's `mediapipe-models` storage bucket, for the hand model's size
+  - MDN's browser compatibility data, for `'wasm-unsafe-eval'`
+  - caniuse data, for import maps on iOS Safari
+  - the Three.js r163 release notes, which removed WebGL 1 support
+- Some decisions came straight from those checks. `three.module.js` imports `three.core.js`, so both files are vendored. `GLTFLoader` reads packed textures with `fetch()` on `blob:` URLs, so the CSP's `connect-src` allows `blob:`.
+- When decisions conflicted or left gaps, Kiro pointed them out and asked instead of deciding. Examples: an asset-size check against an earlier "guideline only" decision, the import rule against the split between pure and browser files, schedule items with no day or with dependencies scheduled later, and walking having no fallback for desktop or seated players.
+- Kiro showed all four drafts for review, listed the eight places where it had filled in or adjusted details, and wrote the files only after the user approved them.
+- Later, the user changed the spec workflow so that requirements, design and tasks are reviewed together in one pass. Kiro updated `conventions.md` in `d8aeda0`.
+
+## 2. Folder structure, project checks, local server and hooks (Nov 29, 2026)
+
+**Branch:** `feature/folder-structure`
+**Commits:** `c253dad` (chore: folder structure), `95d450c` (chore: project checks), `cb30d6e` (chore: local server), `bf8aec6` (chore: kiro hooks)
+**Hooks:** `.kiro/hooks/test-on-save.json`, `.kiro/hooks/check-on-save.json`
+
+- **Steering in use:** Kiro built the folders from `structure.md`, and the checks, the server and the hooks from the lists in `tech.md`. Before creating anything, it showed the exact list of 27 files for the folder structure, and the user approved it.
+- **No separate spec:** the user asked for the checks, the server and the hooks in this branch as separate commits, without a spec. The rules in `tech.md` served as the requirements.
+- **Conflicts raised first:** Kiro pointed out that pushing the folder structure before the check scripts existed would break the rule that `npm run check` must pass before every push. The check scripts, the server and the hooks then went into the same branch, so the push follows the rule.
+- **A decision held back:** the scenes check only adds up asset sizes for now. Validating `scene.js` needs the scene format, which the steering says to design with the space spec and grow only when an app needs a field.
+- **Checks tested on fixture projects:** `tests/fixtures/checks/good/` passes every check, and `tests/fixtures/checks/bad/` breaks each rule on purpose. The expected hash values in the tests were computed separately with `node:crypto`, and the fixture's import map hash was computed two ways, with the check's own HTML reader and with a plain regex, which agreed.
+- **Hooks:** created with Kiro's `createHook` tool, which writes v2 hook files with a `PostFileSave` trigger and a command action. Kiro tested both path matchers against Windows and forward-slash paths. The hooks take effect from the next Kiro session.
+- **Results before the push:** `npm test` passed 54 tests: 47 for the checks and 7 for the server. `npm run check` passed all 7 checks, run with Node 26.13.1 on Windows.
