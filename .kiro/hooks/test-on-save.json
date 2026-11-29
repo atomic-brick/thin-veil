@@ -8,9 +8,9 @@
       "matcher": "(^|[\\\\/])(sdk|tests)[\\\\/]",
       "action": {
         "type": "command",
-        "command": "npm test",
-        "timeout": 120
+        "command": "npm test"
       },
+      "timeout": 120,
       "enabled": true
     }
   ]
