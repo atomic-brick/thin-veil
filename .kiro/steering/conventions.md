@@ -31,7 +31,7 @@ inclusion: always
 - Write `requirements.md`, `design.md` and `tasks.md` together, and show all three at once for a single review. No code is written before the user approves the spec.
 - A spec covers one feature that can be tested on its own and finished in about a day.
 - **Branches:** `feature/<feature>` for each spec, and `fix/<topic>` for fixes. Work reaches main through a pull request. The only exception is a setup step the user explicitly says to push to main.
-- **Pull requests:** the user has no GitHub CLI. Give the compare link, plus a title and description ready to paste, covering the spec, the changes and how they were tested. The user creates and merges each pull request with "Create a merge commit", not squash.
+- **Pull requests:** create each pull request with `gh pr create`, with a title and description covering the spec, the changes and how they were tested, and show the user its link. Merge it only after the user approves, with a merge commit (`gh pr merge --merge`), not squash or rebase.
 - **Main is the live site:** `npm test` and `npm run check` must pass before every push.
 - **Commits:** one task per commit. Use a Conventional Commits prefix (`feat:`, `fix:`, `test:`, `docs:`, `chore:`) and a short lowercase summary, such as `chore: license and steering`. Commit the spec before its code, and tick each task's box in `tasks.md` in that task's commit.
 
