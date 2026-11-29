@@ -44,3 +44,35 @@ Ask these in order. Ask 10 and 11 only when the theme is spooky, such as ghosts,
 ## Answers the SDK can't support
 
 Check each answer against product.md, especially "Out of scope for this version", and against what the SDK supports. If an answer needs something outside these, such as physics, multiplayer or a second scene, say so in a sentence or two, suggest the closest thing that works, and ask the developer to change the answer. Never add scene fields or SDK features to make an answer fit.
+
+## Summary
+
+After the last question, show a summary and ask the developer to confirm it:
+
+- the app name: propose one in kebab-case, such as `night-library`, and say if `apps/` already has a folder with that name
+- the place and theme
+- the goal, and the time limit or "none"
+- each object, with its abilities
+- the puzzle chain, as numbered steps
+- the watcher, or "none"
+- standing or walking
+- the win text, and the lose text or "can't lose"
+- each sound, with its caption
+- the assets the developer has, and the ones still missing
+- for spooky themes, the content notice and what calm mode softens
+
+End with: "Is this right? Reply yes, or tell me what to change." If the developer asks for changes, update the summary and ask again. Write nothing until they confirm.
+
+## After the developer confirms
+
+1. **Branch.** Create `feature/<app-name>` from an up-to-date main, as conventions.md describes.
+2. **Spec.** Write `.kiro/specs/<app-name>/requirements.md`, `design.md` and `tasks.md` from the confirmed answers, in the format conventions.md describes. Show all three for one review, and revise them until the developer approves. Then commit the spec.
+3. **SDK check.** Look for the scene format again, as described above. If the SDK still doesn't define one, say so and stop, without creating any app file.
+4. **App files.** Work through the tasks, with one commit per task, as conventions.md describes. Create `apps/<app-name>/` with the files structure.md lists: `index.html`, `scene.js`, `main.js`, `style.css`, `README.md` and `assets/`.
+   - Take the scene format and helpers from the SDK's JSDoc types, and use the existing apps' `scene.js` and `main.js` as examples. Don't invent fields or helpers.
+   - Follow tech.md for the CSP, asset formats and the size guideline, and product.md for captions and the rules for spooky apps.
+   - If `apps/<app-name>/` already exists, read what's in it, and ask before replacing any of its files.
+   - Put only the developer's real assets in `assets/`. List each missing file in your message and in the app's README, instead of making a placeholder. Credit each asset in the root README.
+5. **Test.** Write `tests/<app-name>.test.mjs`. It imports the app's `scene.js` and checks that the objects, their abilities and the addon settings match the confirmed summary.
+6. **Checks.** Run `npm run check` and `npm test`. Fix the problems in the files you wrote, and run them again. If the same command fails twice in a row, stop and show the error. A missing asset is for the developer to add, so list it rather than working around it.
+7. **Finish** with the push and the pull request, as conventions.md describes.
