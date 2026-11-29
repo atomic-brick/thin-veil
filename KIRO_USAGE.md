@@ -43,3 +43,17 @@ This file records how Kiro's specs, steering and hooks were used to build ThinVe
 - The pull request rule in `conventions.md` changed. Before, Kiro gave a compare link and a description ready to paste, and the user created and merged each pull request on GitHub.
 - Now Kiro creates each pull request with `gh pr create`, with a title and a description covering the spec, the changes and how they were tested, and shows the user its link.
 - Kiro merges a pull request only after the user approves it, with a merge commit (`gh pr merge --merge`), not squash or rebase.
+
+## 4. The new-app interview (Nov 30, 2026)
+
+**Branch:** `feature/app-interview`
+**Spec:** `.kiro/specs/app-interview/`, committed in `377ff65` before any of its tasks
+**Steering:** `.kiro/steering/new-experience-interview.md`, with `inclusion: manual`
+**Commits:** `410c37d` and `981613c` (the interview), `ca35b84` (the test), `0a7fbab` (README and structure.md), `e7a746e` (product.md)
+
+- **Spec first, one review:** Kiro wrote the requirements, design and tasks together, as `conventions.md` asks, and listed six decisions for the review. The user approved the spec with all six.
+- **Kiro's docs changed the design:** the user had asked for a manual hook to start the interview. Kiro checked its own docs, which say Kiro IDE 1.x can't create manual hooks and recommend a manual steering file for on-demand work, since Kiro lists those as slash commands (https://kiro.dev/docs/ide/whats-new-v1/hooks). So the interview starts with `/new-experience-interview`, and there's no hook.
+- **Conflicts raised before building:** `product.md` listed the interview under "Planned later", the SDK has no scene format yet, and `conventions.md` requires spec approval before code, which adds a second review point to the interview. The user chose to build the interview now. It reads the scene format from the SDK, so until the SDK has one, it stops after an app's spec.
+- **One source of truth:** the interview file points to the always-on steering for the spec format, the folder layout, the CSP, captions and the rules for spooky apps, instead of repeating them.
+- **Tests:** `tests/steering.test.mjs` checks every steering file's front matter. The interview must stay `inclusion: manual`, or it would start in every chat, and the four project files must stay `inclusion: always`. The interview itself hasn't been run yet.
+- **Hook fix in the same branch:** `4723839` moved `timeout` from `action` to the hook level in both hook files, where Kiro's docs put it (https://kiro.dev/docs/hooks).
