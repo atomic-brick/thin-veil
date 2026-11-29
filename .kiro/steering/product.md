@@ -50,6 +50,11 @@ Developers who want to build phone-based experiences in a virtual space, such as
 - **Escape room** (`apps/escape-room/`): the player calibrates in the middle of their real room and stands in a virtual locked room. It's played standing still. The player must solve puzzles and escape before a deadline. A ghost sits in a corner and watches. If time runs out, the ghost catches them in a slow reveal: it moves toward the player over a second or more, with no loud sound, never as a sudden jump scare. The content notice says it contains a ghost, darkness and a countdown, with no gore and no jump scares. It offers calm mode.
 - **Second app** (`apps/second-app/` for now): see Open decisions. It must use the SDK differently from the escape room, for example walking and exploring instead of standing still.
 
+## New-app interview
+- `/new-experience-interview` runs `.kiro/steering/new-experience-interview.md`, a manual steering file. Kiro interviews the developer one question at a time, confirms a summary, writes the app's spec, and after the spec is approved creates the app and its test.
+- It takes the scene format from the SDK and never invents fields. Until the SDK defines a scene format, it stops after the app's spec.
+- Keep the scene format and helpers easy to generate and read.
+
 ## Open decisions
 - **Second app:** due by the end of Nov 30 (UTC+5:30). While it's open, remind the user at the start of each task. Once it's decided, rename `apps/second-app/`, and update this file and the cut order.
 
@@ -60,9 +65,6 @@ Developers who want to build phone-based experiences in a virtual space, such as
 - No physics engine. Objects move only through their abilities.
 - Portrait only on phones. In landscape, the app asks the player to turn the phone upright. Desktop works with any window shape.
 - English only.
-
-## Planned later
-- A Kiro interview workflow that creates a new app (spec, `scene.js`, `main.js`) by asking the developer questions. Keep the scene format and helpers easy to generate and read.
 
 ## Hackathon
 - Kiroween 2026, Skeleton Crew category.
@@ -75,7 +77,7 @@ Developers who want to build phone-based experiences in a virtual space, such as
   - deployable as a static site to GitHub Pages, with relative paths only
 
 ## Schedule (UTC+5:30)
-- **Nov 30:** steering and folder structure; check scripts, `serve.mjs` and the two hooks; `sdk/index.js`, `support.js`, ui, events and a bare space (a camera in a plain room), with only what calibration and orientation need; specs and build for calibration and orientation; decide the second app.
+- **Nov 30:** steering and folder structure; check scripts, `serve.mjs` and the two hooks; the new-app interview; `sdk/index.js`, `support.js`, ui, events and a bare space (a camera in a plain room), with only what calibration and orientation need; specs and build for calibration and orientation; decide the second app.
 - **Dec 1:** space and events first; then the escape room's puzzles and the scene check; then steps (with the hold-to-walk button and keys) and hand, each with its part of the recorder. The escape room can be played with touch, so steps and hand can slip without blocking it.
 - **Dec 2:** the timer and watcher addons, added to the escape room before the second app; the second app; polish and fixes from phone testing.
 - **Dec 3, 12:00 PM:** code freeze. After that, only bug fixes, README, KIRO_USAGE.md, the demo video and the Devpost submission.
