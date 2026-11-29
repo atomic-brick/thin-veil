@@ -1,0 +1,106 @@
+---
+inclusion: always
+---
+
+# ThinVeil: product
+
+## What it is
+ThinVeil is a browser SDK that turns a phone into a window into a virtual space. The player stands in their real room, looks around by moving the phone, walks by taking real steps, and interacts with virtual objects using their hand in front of the camera.
+
+## Who it's for
+Developers who want to build phone-based experiences in a virtual space, such as games, tours, training or education, without writing sensor, motion or computer-vision code.
+
+## Who provides what
+- The developer provides the virtual space (its background, look and objects) and what happens when the player interacts. An app describes its space in `scene.js` and reacts to SDK events in `main.js`.
+- The SDK provides everything else: the sensors, calibration, movement, hand input and object interaction.
+
+## Components
+- **calibration:** the player stands in the center of their real room and taps Calibrate, or holds still for 2 seconds. Using the gyroscope and motion sensors, the SDK records the current heading as "forward" and the current tilt as "level". The center is the player's position by their word, not measured. Recalibrating resets drift at any time. The compass is optional and only helps with drift.
+- **orientation:** the player looks around by moving the phone. On desktop, dragging with the mouse looks around. On phones, dragging with a finger does too, in seated play.
+- **steps:** detects steps from the accelerometer and tracks the player's position.
+- **hand:** hand gestures seen by the camera. Every gesture has a touch and mouse fallback.
+  - tap (quick pinch): select
+  - hold (pinch and keep): pick up
+  - use (wrist turn, or bring to a target while holding): use
+  - release (open hand): let go
+- **space:** the virtual space, its background, its objects and the sounds it plays. Object abilities: pick up, accept, turn, open, clue.
+- **events:** the events the SDK reports to apps.
+- **ui:** the SDK's screens: start, calibrate, permission, messages and tips, captions, loading, errors and end.
+- **addons:** optional extras, kept separate from the core. An app switches them on in `scene.js`. Two so far: a timer and a watcher character.
+
+## Hand input and privacy
+- Phones use the rear camera. On desktop the mouse is the default, and webcam hand mode is opt-in and mirrored.
+- Hand tracking loads only when it's needed: after calibration, when the player turns on hand mode or the app first needs it. Never on page load. A small loading indicator shows progress. Touch and mouse work fully until it's ready, and if it fails.
+- The SDK asks for camera permission only at that moment, after this one-line explanation: "Your camera is processed on your device. This app sends nothing, and your browser blocks it from contacting any other site."
+- Camera frames are processed on the device only, and never stored or sent. The camera image is never shown on screen.
+- Hand marker: a visible marker in the scene, such as a soft ghostly hand or a cursor. It changes clearly, in shape as well as color, when a pinch is detected and when an object is held. It fades out when the hand leaves the camera's view.
+- Low light: if tracking is lost often or confidence stays low, show "More light helps hand tracking" and remind the player that touch or mouse always works.
+- The camera stops when the tab is hidden or the game ends.
+
+## Accessibility and comfort
+- **Seated play:** the start screen offers "Play seated". It turns on drag to look. In apps where the player walks, it also shows a hold-to-walk button that moves the player the way they're facing. These controls turn on automatically when motion sensors are missing. On desktop, mouse drag looks around, and in walking apps the arrow keys or WASD move.
+- **Screens:** real buttons that work with a keyboard and a screen reader. Tips are announced to screen readers. Text is at least 16 px, contrast is at least 4.5:1, and touch targets are at least 44 × 44 px.
+- **Flashes and motion:** nothing flashes more than three times a second. With the device's reduce-motion setting on, sudden effects such as shakes or lunges become fades.
+- **Captions:** every sound that carries meaning, such as the ghost, whispers, a lock clicking or time running out, shows a short caption, so apps work with the sound off. Each sound in `scene.js` has a required caption, which the SDK shows whenever the sound plays.
+- **Content notice:** spooky apps show a one-line content notice on the start screen. Its text is set in `scene.js`.
+- **Calm mode:** spooky apps offer it on the start screen. It keeps the story but turns off the scariest effects (no lunge at the end, a softer ghost, slower darkening) and removes the countdown, so the player can't lose. The SDK tells the app and its addons when calm mode is on.
+- **Player settings:** calm mode (where offered), seated play, and sound on or off, all on the start screen. They may be remembered on the device with localStorage. Nothing is sent.
+
+## Apps
+- **Escape room** (`apps/escape-room/`): the player calibrates in the middle of their real room and stands in a virtual locked room. It's played standing still. The player must solve puzzles and escape before a deadline. A ghost sits in a corner and watches. If time runs out, the ghost catches them in a slow reveal: it moves toward the player over a second or more, with no loud sound, never as a sudden jump scare. The content notice says it contains a ghost, darkness and a countdown, with no gore and no jump scares. It offers calm mode.
+- **Second app** (`apps/second-app/` for now): see Open decisions. It must use the SDK differently from the escape room, for example walking and exploring instead of standing still.
+
+## Open decisions
+- **Second app:** due by the end of Nov 30 (UTC+5:30). While it's open, remind the user at the start of each task. Once it's decided, rename `apps/second-app/`, and update this file and the cut order.
+
+## Out of scope for this version
+- No server: no backend, accounts, analytics or saved game progress. Only the player's settings are stored, on the device.
+- No camera image on screen and no AR. The space is fully virtual. No WebXR.
+- One player and one space per app. No multiplayer and no moving between scenes.
+- No physics engine. Objects move only through their abilities.
+- Portrait only on phones. In landscape, the app asks the player to turn the phone upright. Desktop works with any window shape.
+- English only.
+
+## Planned later
+- A Kiro interview workflow that creates a new app (spec, `scene.js`, `main.js`) by asking the developer questions. Keep the scene format and helpers easy to generate and read.
+
+## Hackathon
+- Kiroween 2026, Skeleton Crew category.
+- Deadline: Dec 4, 2026, 2:00 PM PT, which is Dec 5, 3:30 AM in UTC+5:30.
+- Rules to meet:
+  - `/.kiro` at the repo root with `specs/`, `hooks/` and `steering/`, never listed in `.gitignore`
+  - an open-source license at the root (MIT, in `LICENSE`)
+  - `README.md` at the root
+  - two separate folders for the two separate apps built on the SDK
+  - deployable as a static site to GitHub Pages, with relative paths only
+
+## Schedule (UTC+5:30)
+- **Nov 30:** steering and folder structure; check scripts, `serve.mjs` and the two hooks; `sdk/index.js`, `support.js`, ui, events and a bare space (a camera in a plain room), with only what calibration and orientation need; specs and build for calibration and orientation; decide the second app.
+- **Dec 1:** space and events first; then the escape room's puzzles and the scene check; then steps (with the hold-to-walk button and keys) and hand, each with its part of the recorder. The escape room can be played with touch, so steps and hand can slip without blocking it.
+- **Dec 2:** the timer and watcher addons, added to the escape room before the second app; the second app; polish and fixes from phone testing.
+- **Dec 3, 12:00 PM:** code freeze. After that, only bug fixes, README, KIRO_USAGE.md, the demo video and the Devpost submission.
+- **Dec 4, 9:00 PM:** final submission target, 6.5 hours before the deadline.
+
+## If we fall behind
+Tell the user what to cut, following this order. Ask the user before making cut 6 or 7.
+
+Never cut:
+- calibration, and orientation with drag to look
+- space with the abilities both apps use, and events
+- touch and mouse input
+- seated play: drag to look, hold-to-walk, arrow keys and WASD
+- the start, permission, error and end screens
+- both apps
+- the checks that keep the live site working: import map hash, inline code, imports and syntax
+- README, KIRO_USAGE.md, the demo video and the submission
+
+Cut order, first to last:
+1. Desktop webcam hand mode. The mouse stays.
+2. The compass drift helper and hold-still calibration. Tapping Calibrate stays.
+3. The low-light tip and the in-app browser message. The "not supported" message stays.
+4. Hand recording in the recorder. Hand tests stay synthetic.
+5. The watcher's animations. The ghost still sits in its corner, and when time runs out it slowly fades in in front of the player.
+6. Walking by real steps. Walking apps use the hold-to-walk button and keys instead.
+7. Hand gestures. Touch and mouse only.
+
+If the second app relies on walking, cuts 6 and 7 swap places.
