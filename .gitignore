@@ -1,0 +1,10 @@
+# Dependencies. The project has none, but npm may create this folder.
+node_modules/
+
+# Local environment variables for scripts. Never commit secrets.
+.env
+
+# Operating system files
+.DS_Store
+Thumbs.db
+desktop.ini
