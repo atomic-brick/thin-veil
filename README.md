@@ -63,6 +63,8 @@ npm run serve     # local server at http://localhost:8080/
 
 `npm run check` runs seven checks that keep the live site working: the CSP and import map hash, inline code, paths, imports (including filename case, which GitHub Pages cares about and Windows doesn't), pure files, syntax, and asset sizes. [scripts/README.md](scripts/README.md) lists what fails each one.
 
+Two Kiro hooks in `.kiro/hooks/` run these for you. Saving a file in `sdk/` or `tests/` runs `npm test`, and saving an HTML, CSS or JS file runs `npm run check`.
+
 ## Local and phone testing
 
 - **On this computer:** run `npm run serve` and open http://localhost:8080/. Like GitHub Pages, the server is case-sensitive and serves a folder's index.html. It only accepts connections from this computer, serves only files inside the repo and never serves `.git`.

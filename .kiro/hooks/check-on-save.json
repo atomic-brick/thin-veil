@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Run checks on save",
+      "trigger": "PostFileSave",
+      "description": "Runs npm run check when an HTML, CSS or JS file is saved (tech.md, Kiro hooks).",
+      "matcher": "\\.(html|css|js|mjs)$",
+      "action": {
+        "type": "command",
+        "command": "npm run check",
+        "timeout": 120
+      }
+    }
+  ]
+}

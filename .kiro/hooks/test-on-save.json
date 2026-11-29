@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Run tests on save",
+      "trigger": "PostFileSave",
+      "description": "Runs npm test when a file in sdk/ or tests/ is saved (tech.md, Kiro hooks).",
+      "matcher": "(^|[\\\\/])(sdk|tests)[\\\\/]",
+      "action": {
+        "type": "command",
+        "command": "npm test",
+        "timeout": 120
+      }
+    }
+  ]
+}
