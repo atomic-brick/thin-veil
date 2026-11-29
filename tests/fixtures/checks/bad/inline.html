@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'">
+  <title>Inline code</title>
+  <style>body { color: red; }</style>
+</head>
+<body>
+  <script>console.log('inline');</script>
+  <button onclick="go()">Go</button>
+  <p style="color: blue">Styled</p>
+  <a href="javascript:go()">Go</a>
+  <!-- <script>console.log('a comment, not a script');</script> -->
+</body>
+</html>

@@ -61,6 +61,8 @@ npm run check     # project checks
 npm run serve     # local server at http://localhost:8080/
 ```
 
+`npm run check` runs seven checks that keep the live site working: the CSP and import map hash, inline code, paths, imports (including filename case, which GitHub Pages cares about and Windows doesn't), pure files, syntax, and asset sizes. [scripts/README.md](scripts/README.md) lists what fails each one.
+
 ## Publishing on GitHub Pages
 
 The site is published straight from the main branch, with no build step. The repo owner turns this on once in the repo settings on GitHub:

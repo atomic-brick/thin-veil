@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-oIGMakIysYCOEDoteSBQfNRHp2ju6VU/VyDj+Ut2vbQ=' 'wasm-unsafe-eval'; worker-src 'self' blob:; img-src 'self' blob:; connect-src 'self' blob:">
+  <title>Fixture demo app</title>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "../../vendor/three/build/three.module.js",
+        "three/addons/": "../../vendor/three/examples/jsm/"
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="style.css">
+  <script src="../../sdk/support.js"></script>
+  <script type="module" src="main.js"></script>
+</head>
+<body>
+  <a href="../../">Back</a>
+</body>
+</html>

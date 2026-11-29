@@ -1,0 +1,4 @@
+/* A comment with url(/ignored.png) must be skipped. */
+body {
+  background: url('assets/bg.jpg');
+}
