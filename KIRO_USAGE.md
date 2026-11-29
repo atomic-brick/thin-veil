@@ -34,3 +34,12 @@ This file records how Kiro's specs, steering and hooks were used to build ThinVe
 - **Checks tested on fixture projects:** `tests/fixtures/checks/good/` passes every check, and `tests/fixtures/checks/bad/` breaks each rule on purpose. The expected hash values in the tests were computed separately with `node:crypto`, and the fixture's import map hash was computed two ways, with the check's own HTML reader and with a plain regex, which agreed.
 - **Hooks:** created with Kiro's `createHook` tool. Each file has `"version": "v1"`, a `PostFileSave` trigger and a command action. Kiro tested both path matchers against Windows and forward-slash paths. The user then switched both hooks on in Kiro's Agent Hooks panel, and commit `7413976` (chore: enable hooks) records this as `"enabled": true` in each file.
 - **Results before the push:** `npm test` passed 54 tests: 47 for the checks and 7 for the server. `npm run check` passed all 7 checks, run with Node 26.13.1 on Windows.
+
+## 3. Pull requests with the GitHub CLI (Nov 30, 2026)
+
+**Pull request:** #2, from `fix/pr-workflow`, merged in `32ec9fa`
+**Commit:** `313b2b1` (docs: create and merge pull requests with gh)
+
+- The pull request rule in `conventions.md` changed. Before, Kiro gave a compare link and a description ready to paste, and the user created and merged each pull request on GitHub.
+- Now Kiro creates each pull request with `gh pr create`, with a title and a description covering the spec, the changes and how they were tested, and shows the user its link.
+- Kiro merges a pull request only after the user approves it, with a merge commit (`gh pr merge --merge`), not squash or rebase.
