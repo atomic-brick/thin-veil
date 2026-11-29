@@ -20,3 +20,17 @@ This file records how Kiro's specs, steering and hooks were used to build ThinVe
 - When decisions conflicted or left gaps, Kiro pointed them out and asked instead of deciding. Examples: an asset-size check against an earlier "guideline only" decision, the import rule against the split between pure and browser files, schedule items with no day or with dependencies scheduled later, and walking having no fallback for desktop or seated players.
 - Kiro showed all four drafts for review, listed the eight places where it had filled in or adjusted details, and wrote the files only after the user approved them.
 - Later, the user changed the spec workflow so that requirements, design and tasks are reviewed together in one pass. Kiro updated `conventions.md` in `d8aeda0`.
+
+## 2. Folder structure, project checks, local server and hooks (Nov 29, 2026)
+
+**Branch:** `feature/folder-structure`
+**Commits:** `c253dad` (chore: folder structure), `95d450c` (chore: project checks), `cb30d6e` (chore: local server), `bf8aec6` (chore: kiro hooks)
+**Hooks:** `.kiro/hooks/test-on-save.json`, `.kiro/hooks/check-on-save.json`
+
+- **Steering in use:** Kiro built the folders from `structure.md`, and the checks, the server and the hooks from the lists in `tech.md`. Before creating anything, it showed the exact list of 27 files for the folder structure, and the user approved it.
+- **No separate spec:** the user asked for the checks, the server and the hooks in this branch as separate commits, without a spec. The rules in `tech.md` served as the requirements.
+- **Conflicts raised first:** Kiro pointed out that pushing the folder structure before the check scripts existed would break the rule that `npm run check` must pass before every push. The check scripts, the server and the hooks then went into the same branch, so the push follows the rule.
+- **A decision held back:** the scenes check only adds up asset sizes for now. Validating `scene.js` needs the scene format, which the steering says to design with the space spec and grow only when an app needs a field.
+- **Checks tested on fixture projects:** `tests/fixtures/checks/good/` passes every check, and `tests/fixtures/checks/bad/` breaks each rule on purpose. The expected hash values in the tests were computed separately with `node:crypto`, and the fixture's import map hash was computed two ways, with the check's own HTML reader and with a plain regex, which agreed.
+- **Hooks:** created with Kiro's `createHook` tool, which writes v2 hook files with a `PostFileSave` trigger and a command action. Kiro tested both path matchers against Windows and forward-slash paths. The hooks take effect from the next Kiro session.
+- **Results before the push:** `npm test` passed 54 tests: 47 for the checks and 7 for the server. `npm run check` passed all 7 checks, run with Node 26.13.1 on Windows.
