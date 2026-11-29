@@ -63,6 +63,13 @@ npm run serve     # local server at http://localhost:8080/
 
 `npm run check` runs seven checks that keep the live site working: the CSP and import map hash, inline code, paths, imports (including filename case, which GitHub Pages cares about and Windows doesn't), pure files, syntax, and asset sizes. [scripts/README.md](scripts/README.md) lists what fails each one.
 
+## Local and phone testing
+
+- **On this computer:** run `npm run serve` and open http://localhost:8080/. Like GitHub Pages, the server is case-sensitive and serves a folder's index.html. It only accepts connections from this computer, serves only files inside the repo and never serves `.git`.
+- **On a phone, the simple way:** merge to main and open the live site. GitHub Pages uses HTTPS, which the camera and motion sensors need.
+- **Optional, Android before merging:** connect the phone by USB, open `chrome://inspect/#devices` in desktop Chrome, and set up port forwarding from port 8080 to `localhost:8080`. Then open http://localhost:8080/ in Chrome on the phone. Chrome treats localhost as secure, so the camera and sensors work.
+- **Optional, iPhone before merging:** install `cloudflared` and run `cloudflared tunnel --url http://localhost:8080`. It prints a temporary https:// address to open in Safari. Test traffic goes through Cloudflare, and anyone with the address can reach the server while the tunnel runs, so stop it when you're done.
+
 ## Publishing on GitHub Pages
 
 The site is published straight from the main branch, with no build step. The repo owner turns this on once in the repo settings on GitHub:
