@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { scene } from '../apps/escape-room/scene.js';
 import { validateScene, formatProblems, DEFAULTS } from '../sdk/space/core/scene-format.js';
 import { checkTimerSettings } from '../sdk/addons/timer/core.js';
+import { watcherProblems, checkWatcherSettings } from '../sdk/addons/watcher/core.js';
 
 const study = scene.scenes[0];
 const object = (id) => study.objects.find((item) => item.id === id);
@@ -112,6 +113,31 @@ test('the title, notice and calm mode are set', () => {
 
 test('the timer addon is on, with 300 seconds', () => {
   assert.deepEqual(checkTimerSettings(scene.addons.timer), { seconds: 300 });
+});
+
+test('the watcher addon is on, with a ghost in the far corner opposite the door', () => {
+  const settings = scene.addons.watcher;
+  const problems = watcherProblems(settings);
+  assert.deepEqual(problems, [], problems.map(({ where, message }) => `${where}: ${message}`).join('\n'));
+  const checked = checkWatcherSettings(settings);
+  assert.equal(checked.turnToPlayer, true, 'she turns slowly to face the player');
+  assert.deepEqual(checked.approach, { seconds: 2 }, 'she glides to the player over 2 seconds');
+  const [x, y, z] = checked.position;
+  assert.ok(z > 1 && Math.abs(x) > 1 && y === 0, 'she stands in a back corner, behind the player, who faces the door at -z');
+  assert.ok(Math.hypot(x, z) < 3, 'the corner is inside the 4 × 4 m room');
+  assert.ok(Math.abs(x) < 2 && z < 2);
+  assert.ok(checked.parts.length > 0 && checked.model === null, 'she is made of built-in shapes');
+});
+
+test('the ghost does not stand inside the furniture', () => {
+  const [x, , z] = scene.addons.watcher.position;
+  for (const piece of study.room.furniture) {
+    if (piece.shape === 'plane') continue;
+    const [px, , pz] = piece.position;
+    const [sx, , sz] = piece.size;
+    const inside = Math.abs(x - px) < sx / 2 + 0.3 && Math.abs(z - pz) < sz / 2 + 0.3;
+    assert.equal(inside, false, `she overlaps the furniture at ${JSON.stringify(piece.position)}`);
+  }
 });
 
 // Checked on their own, because validateScene does not know `endings` yet.
