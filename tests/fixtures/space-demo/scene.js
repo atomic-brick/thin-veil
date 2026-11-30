@@ -1,6 +1,8 @@
 // The demo's scene, in the same format as an app's scene.js. The models in
 // assets/ come from make-assets.mjs, and room-scan.glb stands in for a phone
 // scan of a real room: a floor, four walls, a desk and a sofa, and no ceiling.
+// The table, the rug, the ball, the bin, the lever and the poster are
+// built-in shapes, with no model files.
 
 /** @type {import('../../../sdk/space/core/scene-format.js').SceneFile} */
 export const scene = {
@@ -10,7 +12,15 @@ export const scene = {
     {
       id: 'study',
       title: 'The study',
-      room: { size: [4, 2.6, 4], wallColor: '#8c8279', floorColor: '#5a4636' },
+      room: {
+        size: [4, 2.6, 4],
+        wallColor: '#8c8279',
+        floorColor: '#5a4636',
+        furniture: [
+          { shape: 'box', size: [1, 0.75, 0.6], position: [-1.2, 0.375, 0.3], color: '#6b4f36' },
+          { shape: 'plane', size: [1.4, 0, 1], position: [0, 0.005, 0.2], color: '#7a2f2f' },
+        ],
+      },
       background: '#101018',
       lighting: { ambient: 0.8, lights: [{ type: 'point', position: [0, 2.3, 0], color: '#ffe2b8', intensity: 1 }] },
       objects: [
@@ -24,6 +34,10 @@ export const scene = {
         { id: 'extinguisher', model: 'assets/extinguisher.glb', position: [1.6, 0, 0.8], abilities: { pickUp: true } },
         { id: 'fire', model: 'assets/fire.glb', position: [1.3, 0, 1.5], abilities: { use: { items: ['extinguisher'], seconds: 2, sweep: true, wrongHint: 'Use the extinguisher, and sweep.' } } },
         { id: 'prize', model: 'assets/key.glb', position: [-0.9, 0.5, -1.5], scale: 2, hidden: true, abilities: { clue: { text: 'You found the way out.' } } },
+        { id: 'ball', shape: 'sphere', size: [0.14, 0.14, 0.14], position: [-1.2, 0.82, 0.3], color: '#2f6fd6', abilities: { pickUp: true } },
+        { id: 'bin', shape: 'cylinder', size: [0.3, 0.4, 0.3], position: [-1.6, 0.2, 1.2], color: '#4a4a4f', abilities: { accept: { accepts: ['ball'], hint: 'The bin takes the ball.' } } },
+        { id: 'lever', shape: 'box', size: [0.3, 0.05, 0.04], position: [-1.2, 1.5, -1.96], color: '#c0392b', abilities: { turn: { steps: 4 } } },
+        { id: 'poster', shape: 'plane', size: [0, 0.5, 0.4], position: [1.99, 1.5, -0.6], color: '#e8dcc0', abilities: { clue: { text: 'Turn the lever twice.' } } },
       ],
       sounds: [
         { id: 'hum', file: 'assets/silent.mp3', caption: 'A low hum', loop: true, autoplay: true },

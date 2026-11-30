@@ -265,6 +265,11 @@ const AIM = {
   extinguisher: [1.6, 0.25, 0.8],
   fire: [1.3, 0.25, 1.5],
   bareWall: [-1, 2.2, -2],
+  ball: [-1.2, 0.82, 0.3],
+  bin: [-1.6, 0.2, 1.2],
+  lever: [-1.2, 1.5, -1.96],
+  poster: [1.99, 1.5, -0.6],
+  table: [-1.2, 0.5, 0.3],
 };
 async function targetAt(point) {
   aimAt(point);
@@ -475,6 +480,33 @@ async function checkSound() {
   holder.remove();
 }
 
+async function checkShapes() {
+  await space.loadScene('study');
+  for (const id of ['ball', 'bin', 'lever', 'poster']) {
+    const found = await targetAt(AIM[id]);
+    check(`the center ray targets the ${id}, a built-in shape`, found === id, found);
+  }
+  check('furniture can\'t be targeted', (await targetAt(AIM.table)) === null, space.getTarget());
+  let start = mark();
+  await gestureAt('poster', 'tapped');
+  check('a tap on a plane shows its clue', same(details(start, 'hint:shown'), [{ id: 'poster', text: 'Turn the lever twice.', kind: 'clue' }]), details(start));
+  start = mark();
+  await gestureAt('lever', 'tapped');
+  await gestureAt('lever', 'tapped');
+  check('a box shape turns a step at a time', same(details(start, 'object:turned'), [{ id: 'lever', value: 1 }, { id: 'lever', value: 2 }]), details(start));
+  start = mark();
+  await gestureAt('ball', 'held');
+  check('a sphere can be picked up', space.getHeld() === 'ball' && same(details(start, 'object:picked'), [{ id: 'ball' }]), details(start));
+  check('the held sphere can\'t be targeted', (await targetAt(AIM.ball)) !== 'ball');
+  start = mark();
+  await gestureAt('bin', 'tapped');
+  check('a cylinder accepts the sphere', same(details(start, 'object:accepted'), [{ id: 'bin', item: 'ball' }]) && space.getHeld() === null, details(start));
+  space.hide('lever');
+  check('hide() works on a shape', (await targetAt(AIM.lever)) === null, space.getTarget());
+  space.show('lever');
+  check('show() works on a shape', (await targetAt(AIM.lever)) === 'lever', space.getTarget());
+}
+
 async function runAuto() {
   await space.start();
   check('start() shows the first scene', space.getSceneId() === 'study', space.getSceneId());
@@ -496,16 +528,17 @@ async function runAuto() {
   await checkGestures();
   await checkActions();
   await checkSound();
+  await checkShapes();
   await space.loadScene(finalScene);
   if (finalScene === 'study') {
-    await gestureAt('drawer', 'tapped');
-    await gestureAt('key', 'held');
+    await gestureAt('lever', 'tapped');
+    await gestureAt('ball', 'held');
   }
   if (finalScene === 'scan') {
     look.yaw = -0.5;
     look.pitch = -0.1;
   } else {
-    aimAt(AIM[finalScene === 'study' ? 'key' : 'dial']);
+    aimAt(finalScene === 'study' ? [-1.2, 0.4, 0.9] : AIM.dial);
   }
   await frames(5);
 }
