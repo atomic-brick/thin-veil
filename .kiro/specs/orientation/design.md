@@ -37,13 +37,13 @@ The Euler step turns the W3C angles (Z-X'-Y'') into a +Y-up world, `rotX(−90°
 
 ## Calibration math
 
-Recording takes yaw `y0` and pitch `p0` from the YXZ Euler angles of the current rotation. Applying it gives:
+Recording measures the tilt `t0` of the phone about its own side-to-side axis, from the direction of gravity seen from the phone, so a sideways roll isn't counted as tilt. It then takes the heading `y0` of the view with that tilt removed. Applying it gives:
 
-`calibrated = rotY(−y0) × q × rotX(−p0)`
+`calibrated = rotY(−y0) × q × rotX(−t0)`
 
 - `rotY(−y0)` turns the world, so the current heading becomes forward.
-- `rotX(−p0)` acts in the phone's own frame, like a camera mounted on the phone at an angle. The calibration tilt becomes level, and the horizon stays level as the player turns, which wouldn't be true if the tilt were removed in the world frame.
-- Roll isn't removed, so the horizon always follows gravity.
+- `rotX(−t0)` acts in the phone's own frame, like a camera mounted on the phone at an angle. The calibration tilt becomes level, and the horizon stays level as the player turns, which wouldn't be true if the tilt were removed in the world frame.
+- Roll isn't removed. Neither turn moves the phone's right edge up or down, so the horizon always follows gravity.
 
 Without sensors, recording sets the seated yaw and pitch back to 0. Recalibrating records again, which also clears drift and the compass correction.
 

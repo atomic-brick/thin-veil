@@ -9,10 +9,10 @@ One task per commit, with its box ticked in that commit. Each task that adds pur
   - `tests/orientation-device.test.mjs`: upright looks horizontal, flat looks down, alpha turns left, equivalent angle sets match, screen angle
   - Covers 3.1, 3.2, 3.3, 3.4
 
-- [ ] 2. Calibration math: record and apply forward and level
+- [x] 2. Calibration math: record and apply forward and level
   - `sdk/orientation/core/reference.js`
   - `tests/orientation-reference.test.mjs`: identity at the calibration pose, turning in place stays level, tilting, roll kept, flat-phone pose, recalibrating after drift
-  - Covers 4.2, 4.3, 4.4, 4.5, 4.6
+  - Covers 4.2, 4.3, 4.4, 4.5
 
 - [ ] 3. Light smoothing
   - `sdk/orientation/core/smoothing.js`
@@ -21,8 +21,8 @@ One task per commit, with its box ticked in that commit. Each task that adds pur
 
 - [ ] 4. Seated look: drag, arrow keys and look modes
   - `sdk/orientation/core/look.js`
-  - `tests/orientation-look.test.mjs`: drag and key directions, tilt limit, 8 px threshold, Left/Right only with sensors, nothing when seated is off, ignored keys and targets, the 100 ms cap
-  - Covers 5.4, 6.1, 6.2, 6.3, 6.4, 6.5, 6.6
+  - `tests/orientation-look.test.mjs`: drag and key directions, tilt limit, 8 px threshold, Left/Right only with sensors, nothing when seated is off, ignored keys and targets, the 100 ms cap, recentering
+  - Covers 4.6, 5.4, 6.1, 6.2, 6.3, 6.4, 6.5, 6.6
 
 - [ ] 5. Sensor status
   - `sdk/orientation/core/sensors.js`
