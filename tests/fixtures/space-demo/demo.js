@@ -76,6 +76,9 @@ events.on('object:completed', ({ id }) => {
 events.on('hint:shown', ({ text }) => {
   $('#hint').textContent = text;
 });
+events.on('sound:played', ({ caption }) => {
+  $('#caption').textContent = caption;
+});
 
 // Drag to look, and a tap or a long press on the view.
 let press = null;
@@ -425,6 +428,53 @@ async function checkActions() {
   gesture('released');
 }
 
+async function checkSound() {
+  let start = mark();
+  await space.loadScene('scan');
+  check('a playing loop stops with its scene, with sound:stopped', same(details(start, 'sound:stopped'), [{ id: 'hum' }]), details(start, 'sound:stopped'));
+  start = mark();
+  await space.loadScene('study');
+  check('autoplay sounds play when their scene loads, with their caption', same(details(start, 'sound:played'), [{ id: 'hum', caption: 'A low hum', loop: true }]), details(start, 'sound:played'));
+  start = mark();
+  space.playSound('chime');
+  space.stopSound('chime');
+  check('playSound() emits the caption; stopping a sound that isn\'t a loop emits nothing', same(since(start).map((event) => [event.name, event.detail]), [['sound:played', { id: 'chime', caption: 'A chime rings', loop: false }]]), details(start));
+  start = mark();
+  space.stopSound('hum');
+  space.stopSound('hum');
+  check('stopSound() on a loop emits sound:stopped once', same(details(start, 'sound:stopped'), [{ id: 'hum' }]), details(start));
+  events.emit('ui:setting-changed', { name: 'sound', value: false });
+  start = mark();
+  space.playSound('chime');
+  check('with sound off, captions still come', details(start, 'sound:played').length === 1);
+  events.emit('ui:setting-changed', { name: 'sound', value: true });
+  let message = null;
+  try {
+    space.playSound('bell');
+  } catch (error) {
+    message = error.message;
+  }
+  check('playSound() with an unknown id names the sounds in the scene', /playSound\("bell"\): there's no sound "bell" in scene "study"\. Sounds in it: hum, chime\./.test(message), message);
+
+  const holder = document.createElement('div');
+  document.body.append(holder);
+  const quiet = createSpace({
+    scene: {
+      scenes: [
+        { id: 'ok', title: 'OK', room: { size: [3, 2.5, 3] } },
+        { id: 'quiet', title: 'Quiet', room: { size: [3, 2.5, 3] }, sounds: [{ id: 'gone', file: 'assets/missing.mp3', caption: 'Nothing' }] },
+      ],
+    },
+    events: createEvents(),
+    container: holder,
+  });
+  await quiet.start();
+  const failed = await failure(quiet.loadScene('quiet'));
+  check('a sound that fails to load names the file, the sound and the scene', /"assets\/missing\.mp3" for sound "gone" in scene "quiet"/.test(failed?.message), failed?.message);
+  quiet.stop();
+  holder.remove();
+}
+
 async function runAuto() {
   await space.start();
   check('start() shows the first scene', space.getSceneId() === 'study', space.getSceneId());
@@ -445,6 +495,7 @@ async function runAuto() {
   await checkTargeting();
   await checkGestures();
   await checkActions();
+  await checkSound();
   await space.loadScene(finalScene);
   if (finalScene === 'study') {
     await gestureAt('drawer', 'tapped');

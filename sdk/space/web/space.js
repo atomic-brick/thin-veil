@@ -3,7 +3,7 @@
 // orientation and movement, and targets objects with the screen center or
 // the hand point. Browser code: the logic lives in ../core/.
 
-import { Box3, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
+import { Box3, Object3D, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
 import { validateScene, formatProblems, DEFAULTS } from '../core/scene-format.js';
 import {
   createAbilityState, targetableIds, handleGesture, updateUse, applyAction, endGame as endGameState, markEnded,
@@ -13,6 +13,7 @@ import { clampToArea, eyeHeight } from '../core/room.js';
 import { pulseScale, progressAt, openPose, turnAngle, OPEN_MS, TURN_MS, AXES } from '../core/motion.js';
 import { buildScene } from './build.js';
 import { createOverlay } from './overlay.js';
+import { createSound } from './sound.js';
 
 const FOV = 70;
 const CENTER = Object.freeze({ x: 0.5, y: 0.5 });
@@ -21,7 +22,7 @@ const CENTER = Object.freeze({ x: 0.5, y: 0.5 });
  * @typedef {object} SpaceOptions
  * @property {import('../core/scene-format.js').SceneFile} scene  What the app's scene.js exports as `scene`.
  * @property {{ on: (name: string, fn: (detail: any) => void) => () => void, off: Function, emit: (name: string, detail?: object) => void }} events  The events bus, from createEvents().
- * @property {{ calm?: boolean, reduceMotion?: boolean, seated?: boolean, captions?: boolean, sound?: boolean }} [settings]  The player's settings. The ui changes this object in place, so the space reads it every frame.
+ * @property {{ calm?: boolean, reduceMotion?: boolean, seated?: boolean, captions?: boolean, sound?: boolean }} [settings]  The player's settings at the start. Changes arrive as ui:setting-changed { name, value }. `sound: false` starts muted.
  * @property {HTMLElement} [container]  Where the canvas goes. Default document.body, where it fills the window.
  * @property {{ getRotation: () => { x: number, y: number, z: number, w: number } }} [orientation]  The camera's rotation: −Z forward and +Y up after calibration.
  * @property {{ getPosition: () => { x: number, z: number } }} [movement]  The player's position in metres.
@@ -38,6 +39,8 @@ const CENTER = Object.freeze({ x: 0.5, y: 0.5 });
  * @property {(id: string) => void} hide  Hides an object. A held object goes back to its place first.
  * @property {(id: string) => void} open  Unlocks and opens an object with the open ability. Emits object:opened { id }.
  * @property {(id: string, text: string) => void} setText  Changes a clue's text.
+ * @property {(id: string) => void} playSound  Plays a sound of the current scene and emits sound:played { id, caption, loop }, even with sound off.
+ * @property {(id: string) => void} stopSound  Stops a sound. Stopping a loop emits sound:stopped { id }.
  * @property {(result: 'win' | 'lose') => void} endGame  Emits game:ended { result }, once per scene. Gestures do nothing after it until the next scene loads.
  * @property {() => string | null} getTarget  The id of the object the player is pointing at.
  * @property {() => string | null} getHeld  The id of the object the player holds.
@@ -92,6 +95,13 @@ export function createSpace(options) {
   let generation = 0;
   const cleanups = [];
 
+  /** The player's settings: the starting values, then each ui:setting-changed. */
+  const prefs = { ...settings };
+  /** @type {ReturnType<typeof createSound> | null} */
+  let sound = null;
+  /** Where each object's sounds come from, by object id. They stay in the scene while the object is held. */
+  let anchors = new Map();
+
   const entryById = (id) => file.scenes.find((entry) => entry.id === id);
   const sceneIds = () => file.scenes.map((entry) => `"${entry.id}"`).join(', ');
 
@@ -106,7 +116,7 @@ export function createSpace(options) {
     overlay.setView(camera.fov, camera.aspect);
   }
 
-  const reduceMotion = () => settings.reduceMotion ?? window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  const reduceMotion = () => prefs.reduceMotion ?? window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
   const readHand = () => {
     const state = hand?.getState?.();
     return state && typeof state === 'object' ? state : null;
@@ -154,8 +164,16 @@ export function createSpace(options) {
       camera.quaternion.identity();
     }
     const position = clampToArea(movement?.getPosition?.(), current.built.area);
-    camera.position.set(position.x, eyeHeight(settings), position.z);
+    camera.position.set(position.x, eyeHeight(prefs), position.z);
     camera.updateMatrixWorld();
+  }
+
+  /** A held object's sounds come from the player. */
+  function placeAnchors() {
+    for (const [id, anchor] of anchors) {
+      if (current.state.held === id) anchor.position.copy(camera.position);
+      else anchor.position.copy(anchor.userData.home);
+    }
   }
 
   function animate(key, duration, step) {
@@ -242,13 +260,14 @@ export function createSpace(options) {
     if (!current || !renderer) return;
     runAnimations(now);
     updateMarkers(now);
+    placeAnchors();
     renderer.clear();
     renderer.render(world, camera);
     renderer.clearDepth();
     renderer.render(overlay.scene, overlay.camera);
   }
 
-  function swapIn(built) {
+  function swapIn(built, sounds) {
     overlay.release();
     animations.clear();
     if (current) {
@@ -260,6 +279,16 @@ export function createSpace(options) {
     world.add(built.root);
     world.background = built.background;
     renderer.domElement.setAttribute('aria-label', [file.title, built.entry.title].filter(Boolean).join(': '));
+    anchors = new Map();
+    for (const def of built.entry.sounds ?? []) {
+      if (!def.at || anchors.has(def.at)) continue;
+      const anchor = new Object3D();
+      anchor.userData.home = built.objects.get(def.at).holder.position.clone();
+      anchor.position.copy(anchor.userData.home);
+      built.root.add(anchor);
+      anchors.set(def.at, anchor);
+    }
+    sound.activate(sounds, anchors);
   }
 
   function createRenderer() {
@@ -288,18 +317,22 @@ export function createSpace(options) {
   /** Builds the scene completely, then swaps it in. A failed build keeps the current scene. */
   function load(entry, mine) {
     const promise = (async () => {
-      let built;
+      let results;
       try {
-        built = await buildScene(entry);
+        results = await Promise.allSettled([buildScene(entry), sound.prepare(entry)]);
       } finally {
         if (loading?.promise === promise) loading = null;
       }
-      if (mine !== generation) {
-        built.dispose();
+      const [built, sounds] = results;
+      if (built.status === 'rejected' || sounds.status === 'rejected' || mine !== generation) {
+        if (built.status === 'fulfilled') built.value.dispose();
+        if (built.status === 'rejected') throw built.reason;
+        if (sounds.status === 'rejected') throw sounds.reason;
         return;
       }
-      swapIn(built);
+      swapIn(built.value, sounds.value);
       events.emit('scene:loaded', { id: entry.id });
+      if (mine === generation && current?.entry === entry) sound.autoplay();
     })();
     loading = { id: entry.id, promise };
     return promise;
@@ -315,6 +348,9 @@ export function createSpace(options) {
     }
     const entry = sceneId === undefined ? file.scenes[0] : entryById(sceneId);
     if (!entry) throw new Error(`start(${describe(sceneId)}): there's no scene with that id. Scenes: ${sceneIds()}.`);
+    // Everything up to the first await runs inside the caller's tap, so sound can start.
+    sound = createSound({ camera, emit: (name, detail) => events.emit(name, detail), muted: prefs.sound === false });
+    sound.unlock();
     createRenderer();
     listen();
     await load(entry, mine);
@@ -332,6 +368,11 @@ export function createSpace(options) {
     subscribe('game:ended', () => {
       if (current) markEnded(current.state);
     });
+    subscribe('ui:setting-changed', (detail) => {
+      if (!detail || typeof detail.name !== 'string') return;
+      prefs[detail.name] = detail.value;
+      if (detail.name === 'sound') sound?.setMuted(detail.value === false);
+    });
     const lifted = () => onGesture('lifted');
     window.addEventListener('pointerup', lifted, { passive: true });
     window.addEventListener('pointercancel', lifted, { passive: true });
@@ -348,6 +389,13 @@ export function createSpace(options) {
       throw new TypeError(`${name}(id): id must be the id of an object in scene.js, such as 'brass-key'. Got ${describe(id)}.`);
     }
     apply(applyAction(current.state, name, id, text));
+  }
+
+  /** Plays or stops one of the current scene's sounds. */
+  function soundAction(name, id) {
+    if (!current || !sound) throw new Error(`${name}(${describe(id)}): the space hasn't started. Call start() first, and wait for it.`);
+    if (name === 'playSound') sound.play(id);
+    else sound.stop(id);
   }
 
   /** @type {Space['endGame']} */
@@ -387,6 +435,9 @@ export function createSpace(options) {
     loading = null;
     renderer?.setAnimationLoop(null);
     for (const cleanup of cleanups.splice(0)) cleanup();
+    sound?.dispose();
+    sound = null;
+    anchors = new Map();
     overlay.dispose();
     if (current) {
       world.remove(current.built.root);
@@ -410,6 +461,8 @@ export function createSpace(options) {
     hide: (id) => act('hide', id),
     open: (id) => act('open', id),
     setText: (id, text) => act('setText', id, text),
+    playSound: (id) => soundAction('playSound', id),
+    stopSound: (id) => soundAction('stopSound', id),
     endGame,
     getSceneId: () => current?.entry.id ?? null,
     getTarget: () => target,
