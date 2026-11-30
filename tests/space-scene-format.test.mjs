@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validateScene, formatProblems, isId, isColor, ABILITY_NAMES } from '../sdk/space/core/scene-format.js';
+import { SHAPES } from '../sdk/space/core/shapes.js';
 
 /** An escape room: one plain room, every ability except use, sounds and addons. */
 function escapeRoom() {
@@ -157,7 +158,7 @@ test('objects need an id and a position, and hotspots need a size', () => {
   const problems = validateScene(scene);
   assert.match(at(problems, 'scene "locked-room", object "brass-key", position')[0], /is needed: \[x, y, z\] in metres/);
   assert.match(at(problems, 'scene "locked-room", object "portrait", size')[0], /it's a hotspot, an invisible box/);
-  assert.match(at(problems, 'scene "locked-room", object "drawer", size')[0], /only for hotspots/);
+  assert.match(at(problems, 'scene "locked-room", object "drawer", size')[0], /only for shapes and hotspots/);
   assert.match(at(problems, 'scene "locked-room", objects[6]')[0], /has the id "chest", like an object before it/);
   assert.match(at(problems, 'scene "locked-room", objects[7], id')[0], /kebab-case/);
   assert.match(at(problems, 'scene "locked-room", objects[7], size')[0], /three numbers above 0/);
@@ -308,4 +309,114 @@ test('formatProblems lists each problem on its own line', () => {
   const text = formatProblems([{ where: 'scene "a", object "b", position', message: 'is needed.' }, { where: 'scenes', message: 'needs a list.' }]);
   assert.equal(text, 'scene.js has 2 problems:\n- scene "a", object "b", position: is needed.\n- scenes: needs a list.');
   assert.match(formatProblems([{ where: 'x', message: 'y' }]), /^scene\.js has 1 problem:/);
+});
+
+/** A room built only from shapes: no model files at all. */
+function shapesOnly() {
+  return {
+    title: 'Shapes only',
+    scenes: [{
+      id: 'workshop',
+      title: 'The workshop',
+      room: {
+        size: [4, 2.6, 4],
+        furniture: [
+          { shape: 'box', size: [1.2, 0.75, 0.7], position: [0, 0.375, -1.4], color: '#6b4f36' },
+          { shape: 'plane', size: [1.6, 0, 1.1], position: [0, 0.005, 0] },
+          { shape: 'cylinder', size: [0.4, 1.8, 0.4], position: [1.7, 0.9, -1.7], rotation: [0, 45, 0] },
+          { model: 'assets/sofa.glb', position: [-1.4, 0, 1.2], scale: 0.9 },
+        ],
+      },
+      objects: [
+        { id: 'ball', shape: 'sphere', size: [0.14, 0.14, 0.14], color: '#2f6fd6', position: [0, 0.82, -1.4], abilities: { pickUp: true } },
+        { id: 'bin', shape: 'cylinder', size: [0.3, 0.4, 0.3], position: [1.2, 0.2, 1.2], abilities: { accept: { accepts: ['ball'], hint: 'The bin takes the ball.' } } },
+        { id: 'lever', shape: 'box', size: [0.3, 0.05, 0.04], position: [-1, 1.5, -1.96], abilities: { turn: { steps: 4 } } },
+        { id: 'hatch', shape: 'box', size: [0.6, 0.05, 0.6], position: [0, 2.57, 0], abilities: { open: { slide: [0.6, 0, 0], locked: true, hint: 'Find the code first.' } } },
+        { id: 'poster', shape: 'plane', size: [0, 0.5, 0.4], position: [1.99, 1.5, -0.6], abilities: { clue: { text: 'Turn the lever twice.' } } },
+        { id: 'puddle', shape: 'plane', size: [0.5, 0, 0.5], position: [-1, 0.006, 0], abilities: { use: { items: ['ball'], seconds: 2, wrongHint: 'Use the ball.' } } },
+        { id: 'note', position: [-1.97, 1.5, -0.5], size: [0.04, 0.3, 0.4], scale: 1.5, abilities: { clue: { text: 'A hotspot still works.' } } },
+      ],
+      sounds: [{ id: 'hum', file: 'assets/hum.mp3', caption: 'A low hum', at: 'lever' }],
+    }],
+  };
+}
+
+test('objects and furniture can be built-in shapes, and a scene needs no model files', () => {
+  assert.deepEqual(validateScene(shapesOnly(), { fileExists: () => true }), []);
+  assert.deepEqual([...SHAPES], ['box', 'cylinder', 'sphere', 'plane']);
+  const files = [];
+  validateScene(shapesOnly(), { fileExists: (path) => files.push(path) > 0 });
+  assert.deepEqual(files, ['assets/sofa.glb', 'assets/hum.mp3'], 'only real files are looked up');
+});
+
+test('a shape is a known shape with a size, and color and scale are checked', () => {
+  const scene = shapesOnly();
+  const [ball, bin, lever, hatch, poster] = scene.scenes[0].objects;
+  const base = 'scene "workshop", object';
+  ball.shape = 'sphear';
+  bin.size = [0.3, 0, 0.3];
+  lever.color = 'red';
+  hatch.scale = 2;
+  delete poster.size;
+  const problems = validateScene(scene);
+  assert.match(at(problems, `${base} "ball", shape`)[0], /"sphear" isn't a shape\. Did you mean "sphere"\? Shapes are box, cylinder, sphere and plane\./);
+  assert.match(at(problems, `${base} "bin", size`)[0], /must have three sizes above 0.*A flat shape is a plane/);
+  assert.match(at(problems, `${base} "lever", color`)[0], /must be a color/);
+  assert.match(at(problems, `${base} "hatch", scale`)[0], /is only for models\. A shape's size sets its dimensions/);
+  assert.match(at(problems, `${base} "poster", size`)[0], /is needed for a plane: \[x, y, z\] in metres, such as \[1\.2, 0, 0\.8\] for a rug/);
+});
+
+test('a plane has exactly one size of 0', () => {
+  for (const size of [[1, 1, 1], [1, 0, 0], [0, 0, 0], [1, -1, 0]]) {
+    const scene = shapesOnly();
+    scene.scenes[0].objects[4].size = size;
+    expectOne(scene, 'scene "workshop", object "poster", size', /must have exactly one 0, across the plane's flat side/);
+  }
+  for (const size of [[0.6, 0.4, 0], [1.2, 0, 0.8], [0, 0.5, 0.4]]) {
+    const scene = shapesOnly();
+    scene.scenes[0].objects[4].size = size;
+    assert.deepEqual(validateScene(scene), [], JSON.stringify(size));
+  }
+});
+
+test('an object is a model, a shape or a hotspot, not two of them', () => {
+  const scene = shapesOnly();
+  const objects = scene.scenes[0].objects;
+  objects[0].model = 'assets/ball.glb';
+  objects[6].color = '#ffffff';
+  objects.push({ id: 'crate', model: 'assets/crate.glb', color: '#ffffff', position: [0, 0, 0] });
+  const problems = validateScene(scene);
+  assert.match(at(problems, 'scene "workshop", object "ball", shape')[0], /is set, and so is model\. Use one/);
+  assert.match(at(problems, 'scene "workshop", object "note", color')[0], /is only for shapes/);
+  assert.match(at(problems, 'scene "workshop", object "crate", color')[0], /is only for shapes\. A model has its own colors/);
+});
+
+test('furniture is a shape or a model, has a position, and has no id or abilities', () => {
+  const scene = shapesOnly();
+  const furniture = scene.scenes[0].room.furniture;
+  const base = 'scene "workshop", room.furniture';
+  furniture[0].abilities = { pickUp: true };
+  furniture[0].id = 'table';
+  delete furniture[1].position;
+  furniture[2].shape = 'cube';
+  furniture[3].model = 'assets/Sofa.glb';
+  furniture.push({ size: [1, 1, 1], position: [0, 0.5, 0] }, 'chair', { shape: 'box', size: [1, 1, 1], position: [0, 0.5, 0], scale: 2, colour: '#000000' });
+  const problems = validateScene(scene);
+  assert.match(at(problems, `${base}[0], abilities`)[0], /Furniture is part of the room and can't be targeted.*make it an object in objects/);
+  assert.match(at(problems, `${base}[0], id`)[0], /make it an object in objects/);
+  assert.match(at(problems, `${base}[1], position`)[0], /is needed: \[x, y, z\]/);
+  assert.match(at(problems, `${base}[2], shape`)[0], /"cube" isn't a shape/);
+  assert.match(at(problems, `${base}[3], model`)[0], /lowercase letters/);
+  assert.match(at(problems, `${base}[4]`)[0], /needs a shape, such as \{ shape: 'box'/);
+  assert.match(at(problems, `${base}[5]`)[0], /must be an object/);
+  assert.match(at(problems, `${base}[6], scale`)[0], /is only for models/);
+  assert.match(at(problems, `${base}[6], colour`)[0], /Did you mean "color"\?/);
+});
+
+test('furniture is only for plain rooms, and must exist when it is a model', () => {
+  const scene = fireDrill();
+  scene.scenes[0].room.furniture = [{ shape: 'box', size: [1, 1, 1], position: [0, 0.5, 0] }];
+  expectOne(scene, 'scene "kitchen-fire", room, furniture', /isn't a field here/);
+  const missing = validateScene(shapesOnly(), { fileExists: (path) => path !== 'assets/sofa.glb' });
+  assert.deepEqual(missing.map((problem) => problem.where), ['scene "workshop", room.furniture[3], model']);
 });
