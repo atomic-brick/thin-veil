@@ -2,9 +2,10 @@
 
 One task per commit, with its box ticked in that commit. Each task that adds pure code adds its tests in the same commit, and `npm test` and `npm run check` pass before each push.
 
-- [ ] 1. Quaternion helpers and the rotation from the phone
+- [x] 1. Quaternion helpers and the rotation from the phone
   - `sdk/orientation/core/math.js`: multiply, normalize, axis-angle, slerp, YXZ yaw and pitch, rotate a vector
   - `sdk/orientation/core/device.js`: alpha, beta, gamma and the screen angle to a camera rotation
+  - `tests/orientation-math.test.mjs`: the helpers
   - `tests/orientation-device.test.mjs`: upright looks horizontal, flat looks down, alpha turns left, equivalent angle sets match, screen angle
   - Covers 3.1, 3.2, 3.3, 3.4
 
