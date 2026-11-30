@@ -2,7 +2,7 @@
 
 One task per commit, with its box ticked in that commit. `npm test` and `npm run check` pass before the push.
 
-- [ ] 1. Feature check: `sdk/support.js`
+- [x] 1. Feature check: `sdk/support.js`
   - Covers 1.1, 1.2
 - [ ] 2. Fixes from the integration notes
   - ui shows hints from `hint:shown`. The report counts clues, skips rejection hints and gets the new columns. The ui shows the Clues column. Movement gets `setBounds()` and `setPosition()`.
