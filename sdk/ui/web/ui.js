@@ -252,9 +252,9 @@ export function createUi(options) {
     });
   }
 
+  /** The app's own hints. The hint:shown listener shows them, like the space's, so each shows once. */
   function showHint(text) {
     if (typeof text !== 'string' || text === '') return;
-    messages?.showHint(text);
     events.emit('hint:shown', { text });
   }
 
@@ -324,7 +324,11 @@ export function createUi(options) {
     document.body.append(root);
     messages = createMessages(root, settings);
     applySettings();
-    removers.push(events.on('object:rejected', ({ hint }) => showHint(hint)));
+    // Hints come only from hint:shown: the space sends one for each clue, locked object and rejection.
+    removers.push(events.on('hint:shown', (detail) => {
+      const text = detail?.text;
+      if (typeof text === 'string' && text !== '') messages?.showHint(text);
+    }));
     removers.push(events.on('game:ended', ({ result }) => {
       // Wait until the other listeners, such as the report, have recorded the end.
       queueMicrotask(() => {

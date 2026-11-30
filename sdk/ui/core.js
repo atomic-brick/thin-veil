@@ -141,7 +141,7 @@ export function calibrationText(seated) {
 }
 
 /** The end screen's scenes table: its column headings. */
-export const SCENE_HEADINGS = ['Scene', 'Result', 'Time', 'Steps done', 'Mistakes', 'Hints', 'Walking steps'];
+export const SCENE_HEADINGS = ['Scene', 'Result', 'Time', 'Steps done', 'Mistakes', 'Hints', 'Clues', 'Walking steps'];
 
 /**
  * The end screen's scenes table, as text: one row per scene, and a total row when there's more than one.
@@ -150,7 +150,7 @@ export const SCENE_HEADINGS = ['Scene', 'Result', 'Time', 'Steps done', 'Mistake
  */
 export function sceneRows(report) {
   const row = (name, result, item) => [name, result, formatDuration(item.seconds), String(item.stepsDone),
-    String(item.mistakes), String(item.hints), String(item.walking.total)];
+    String(item.mistakes), String(item.hints), String(item.clues ?? 0), String(item.walking.total)];
   const rows = report.scenes.map((scene) => row(scene.id, resultLabel(scene.result), scene));
   if (report.scenes.length > 1) rows.push(row('Total', '', report.totals));
   return rows;
@@ -158,17 +158,17 @@ export function sceneRows(report) {
 
 /**
  * Describes a timeline entry in a few words, such as "lock accepted brass-key".
- * @param {{ event: string, id: string, item: string, text: string }} entry
+ * @param {{ event: string, id: string, item: string, text: string, kind?: string }} entry
  * @returns {string}
  */
-export function describeEntry({ event, id, item, text }) {
+export function describeEntry({ event, id, item, text, kind = '' }) {
   switch (event) {
     case 'object:picked': return `Picked up ${id}`;
     case 'object:accepted': return item ? `${id} accepted ${item}` : `${id} accepted`;
     case 'object:opened': return `Opened ${id}`;
     case 'object:turned': return `Turned ${id}`;
     case 'object:rejected': return item ? `Mistake: ${id} rejected ${item}` : `Mistake: ${id}`;
-    case 'hint:shown': return `Hint: ${text}`;
+    case 'hint:shown': return kind === 'clue' ? `Clue: ${text}` : `Hint: ${text}`;
     default: return event;
   }
 }

@@ -277,14 +277,19 @@ function checkPosition(position) {
  *   addStep: (heading: number) => void,
  *   update: (seconds: number, heading: number, input?: WalkInput) => number,
  *   getPosition: () => Point,
+ *   setBounds: (bounds?: Bounds) => void,
+ *   setPosition: (point: Point) => void,
  * }}
  *   addStep adds a real step along a heading. update moves the player on by
  *   one frame, and returns how many more step lengths the button and keys
- *   covered, measured on the distance actually moved.
+ *   covered, measured on the distance actually moved. setBounds changes
+ *   where the player may walk, as when another scene loads, and keeps the
+ *   player inside. setPosition puts the player at a point, inside the bounds,
+ *   and drops any step still gliding.
  */
 export function createWalker(options = {}) {
   const { stepLength, stepSeconds, walkSpeed, radius } = walkSettings(options);
-  const bounds = checkBounds(options.bounds);
+  let bounds = checkBounds(options.bounds);
   let position = moveWithin(checkPosition(options.position), 0, 0, bounds, radius);
   let glide = { x: 0, z: 0 };
   let walked = 0;
@@ -329,6 +334,15 @@ export function createWalker(options = {}) {
     },
     getPosition() {
       return { x: position.x, z: position.z };
+    },
+    setBounds(next) {
+      bounds = checkBounds(next);
+      position = moveWithin(position, 0, 0, bounds, radius);
+    },
+    setPosition(point) {
+      position = moveWithin(checkPosition(point), 0, 0, bounds, radius);
+      glide = { x: 0, z: 0 };
+      walked = 0;
     },
   };
 }

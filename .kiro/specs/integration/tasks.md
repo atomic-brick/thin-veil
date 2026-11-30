@@ -4,7 +4,7 @@ One task per commit, with its box ticked in that commit. `npm test` and `npm run
 
 - [x] 1. Feature check: `sdk/support.js`
   - Covers 1.1, 1.2
-- [ ] 2. Fixes from the integration notes
+- [x] 2. Fixes from the integration notes
   - ui shows hints from `hint:shown`. The report counts clues, skips rejection hints and gets the new columns. The ui shows the Clues column. Movement gets `setBounds()` and `setPosition()`.
   - Tests: `tests/events-report.test.mjs`, `tests/ui-core.test.mjs`, `tests/steps-movement.test.mjs`
   - Covers 6.1, 6.2, 6.3, 6.4

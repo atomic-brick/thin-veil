@@ -216,6 +216,35 @@ test('bounds stop real steps too', () => {
   near(walker.getPosition(), { x: 0, z: -0.7 });
 });
 
+test('setBounds changes where the player may walk, as when another scene loads', () => {
+  const walker = createWalker({ bounds: { area: { minX: -5, maxX: 5, minZ: -5, maxZ: 5 } } });
+  run(walker, 40, 0.05, 0, keys('KeyW'));
+  near(walker.getPosition(), { x: 0, z: -2.4 });
+  // A smaller room brings the player inside it at once.
+  walker.setBounds({ area: { minX: -1, maxX: 1, minZ: -1, maxZ: 1 } });
+  near(walker.getPosition(), { x: 0, z: -0.7 });
+  run(walker, 20, 0.05, 0, keys('KeyW'));
+  near(walker.getPosition(), { x: 0, z: -0.7 }, 'and walking on stops at its edge:');
+  walker.setBounds();
+  run(walker, 20, 0.05, 0, keys('KeyW'));
+  near(walker.getPosition(), { x: 0, z: -1.9 }, 'without bounds, nothing limits the player:');
+  assert.throws(() => walker.setBounds({ area: { minX: 1 } }), /bounds\.area\.maxX is missing/);
+});
+
+test('setPosition puts the player at a point inside the bounds, and drops a step still gliding', () => {
+  const walker = createWalker({ bounds: { area: { minX: -2, maxX: 2, minZ: -2, maxZ: 2 } } });
+  walker.addStep(0);
+  walker.update(0.1, 0);
+  walker.setPosition({ x: 0, z: 0 });
+  run(walker, 5, 0.1, 0);
+  near(walker.getPosition(), { x: 0, z: 0 }, 'the glide is gone:');
+  walker.setPosition({ x: 9, z: 1 });
+  near(walker.getPosition(), { x: 1.7, z: 1 });
+  walker.setPosition();
+  near(walker.getPosition(), { x: 0, z: 0 }, 'with no point, the centre:');
+  assert.throws(() => walker.setPosition({ x: 'left' }), /position must be a point in metres/);
+});
+
 test('getPosition returns a new object each time', () => {
   const walker = createWalker();
   const first = walker.getPosition();
