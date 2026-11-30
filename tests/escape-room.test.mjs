@@ -11,13 +11,8 @@ const study = scene.scenes[0];
 const object = (id) => study.objects.find((item) => item.id === id);
 const distance = ([x, y, z]) => Math.hypot(x, y, z);
 
-test('the scene has no problems, apart from endings, which the SDK does not know yet', () => {
-  // The integration pull request adds the `endings` option to the scene format.
-  // Until then, validateScene reports it as an unknown field, so it is left out
-  // here and checked on its own below.
-  const { endings, ...withoutEndings } = scene;
-  assert.ok(endings, 'scene.js should set endings');
-  const problems = validateScene(withoutEndings, { addonNames: ['timer', 'watcher'] });
+test('the scene has no problems', () => {
+  const problems = validateScene(scene, { addonNames: ['timer', 'watcher'] });
   assert.deepEqual(problems, [], formatProblems(problems));
 });
 
@@ -140,7 +135,6 @@ test('the ghost does not stand inside the furniture', () => {
   }
 });
 
-// Checked on their own, because validateScene does not know `endings` yet.
 test('the endings have the win and timeout texts, and a 2.5 second delay', () => {
   assert.deepEqual(scene.endings, {
     win: { title: 'You escaped', text: "The door slides open. You're free." },
