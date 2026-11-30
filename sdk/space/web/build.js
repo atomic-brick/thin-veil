@@ -77,8 +77,8 @@ function place(node, { position = [0, 0, 0], rotation = [0, 0, 0], scale = 1 }) 
   else node.scale.set(scale[0], scale[1], scale[2]);
 }
 
-/** Three.js's unit shapes: see core/shapes.js. */
-const UNIT_SHAPES = {
+/** Three.js's unit shapes: see core/shapes.js. Actors use them too. */
+export const UNIT_SHAPES = {
   box: () => new BoxGeometry(1, 1, 1),
   cylinder: () => new CylinderGeometry(0.5, 0.5, 1, 32),
   sphere: () => new SphereGeometry(0.5, 32, 16),

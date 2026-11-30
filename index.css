@@ -1,0 +1,96 @@
+/* The landing page. Text is at least 16px, text contrast at least 4.5:1, links at least 44px tall. */
+
+:root {
+  --text: #f4f1ea;
+  --muted: #c9c3b8;
+  --bg: #101018;
+  --surface: #24202b;
+  --link: #8fd3ff;
+}
+
+html {
+  background: var(--bg);
+  color: var(--text);
+  font: max(16px, 1rem) / 1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+body {
+  margin: 0;
+  padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0);
+}
+
+main {
+  box-sizing: border-box;
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 3rem;
+}
+
+h1 {
+  margin: 0 0 0.5rem;
+  font-size: max(16px, 2.5rem);
+  line-height: 1.2;
+}
+
+h2 {
+  margin: 2rem 0 0.75rem;
+  font-size: max(16px, 1.5rem);
+}
+
+h3 {
+  margin: 0 0 0.25rem;
+  font-size: max(16px, 1.125rem);
+}
+
+p {
+  margin: 0 0 1rem;
+}
+
+.pitch {
+  color: var(--muted);
+  font-size: max(16px, 1.125rem);
+}
+
+ul {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+li {
+  margin-bottom: 0.75rem;
+}
+
+.apps {
+  padding: 0;
+  list-style: none;
+}
+
+.apps li {
+  padding: 1rem 1.25rem;
+  border-left: 4px solid var(--link);
+  border-radius: 0 8px 8px 0;
+  background: var(--surface);
+}
+
+.apps p {
+  margin: 0;
+  color: var(--muted);
+}
+
+a {
+  display: inline-block;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 0.5rem 0;
+  color: var(--link);
+}
+
+a:focus-visible {
+  outline: 3px solid var(--link);
+  outline-offset: 3px;
+}
+
+.source {
+  margin-top: 2rem;
+  color: var(--muted);
+}

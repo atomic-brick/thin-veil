@@ -1,7 +1,7 @@
 // The timer addon in the browser: shows the countdown and ends the game when
 // time runs out. Hidden in calm mode, where the player can't lose.
 
-import { checkTimerSettings, createTimerState, timerStep, secondsLeft, isLow, formatClock } from './core.js';
+import { checkTimerSettings, createTimerState, timerStep, secondsLeft, isLow, formatClock, SETTING_NAME } from './core.js';
 
 /** How often the display updates. The countdown itself runs from its deadline. */
 const TICK_MS = 250;
@@ -31,18 +31,22 @@ function loadStylesheet() {
  * Starts the timer addon. The countdown starts at the first calibration:completed,
  * stops at game:ended, and restarts in full at the next scene:loaded. When time
  * runs out, it emits game:ended { result: 'timeout' }.
- * @param {{ events: { on: Function, emit: Function }, settings: { calm: boolean } }} sdk  The SDK's public API.
- * @param {{ seconds: number }} settings  The timer's settings from scene.js: the time limit in seconds.
+ * @param {{ events: { on: Function, emit: Function }, settings: { calm: boolean, timer?: boolean } }} sdk  The SDK's public API.
+ *   With `optional` in the timer's settings, `sdk.settings.timer` is the player's toggle, and `ui:setting-changed { name: 'timer' }` changes it.
+ * @param {{ seconds: number, optional?: { label: string, default?: boolean } }} settings  The timer's settings from scene.js: the time limit in seconds, and optionally a toggle for the player.
  * @returns {Promise<Timer>}
  */
 export async function start(sdk, settings) {
-  const { seconds } = checkTimerSettings(settings);
+  const { seconds, optional } = checkTimerSettings(settings);
   const events = sdk?.events;
   if (!events || typeof events.on !== 'function' || typeof events.emit !== 'function') {
     throw new TypeError('Timer addon: start(sdk, settings) needs sdk.events, the events bus. sdk/index.js passes the SDK\'s public API as sdk.');
   }
   const now = () => performance.now();
-  let state = createTimerState(seconds, { calm: sdk.settings?.calm === true });
+  // The player's toggle decides when the timer is optional, and the scene's default stands in until the ui has a value.
+  const saved = sdk.settings?.[SETTING_NAME];
+  const enabled = optional ? (typeof saved === 'boolean' ? saved : optional.default) : true;
+  let state = createTimerState(seconds, { calm: sdk.settings?.calm === true, enabled });
   let interval = null;
 
   const node = document.createElement('div');
@@ -80,6 +84,7 @@ export async function start(sdk, settings) {
     events.on('game:ended', () => step('ended')),
     events.on('ui:setting-changed', ({ name, value }) => {
       if (name === 'calm' && value === true) step('calm-on');
+      if (optional && name === SETTING_NAME) step(value === true ? 'switched-on' : 'switched-off');
     }),
   ];
   render();

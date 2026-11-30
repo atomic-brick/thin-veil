@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   SETTING_NAMES, DEFAULT_SETTINGS, PRIVACY_MESSAGE, parseSettings, serializeSettings, checkSetting, displayTime,
-  formatDuration, resultTitle, resultLabel, calibrationText, sceneRows, timelineRows, describeEntry,
+  formatDuration, resultTitle, resultLabel, calibrationText, sceneRows, timelineRows, describeEntry, SCENE_HEADINGS,
 } from '../sdk/ui/core.js';
 
 test('the settings are calm, reduce motion, seated, captions and sound, with captions and sound on by default', () => {
@@ -78,23 +78,25 @@ test('the calibration prompt has seated wording when seated play is on', () => {
 
 const walking = (total) => ({ total, sensor: total, button: 0, keys: 0 });
 const REPORT = {
-  totals: { seconds: 95.5, stepsDone: 5, mistakes: 1, hints: 2, walking: walking(30) },
+  totals: { seconds: 95.5, stepsDone: 5, mistakes: 1, hints: 2, clues: 1, walking: walking(30) },
   scenes: [
-    { number: 1, id: 'kitchen-fire', result: 'win', seconds: 75.2, stepsDone: 4, mistakes: 1, hints: 1, walking: walking(20) },
-    { number: 2, id: 'office', result: '', seconds: 20.3, stepsDone: 1, mistakes: 0, hints: 1, walking: walking(10) },
+    { number: 1, id: 'kitchen-fire', result: 'win', seconds: 75.2, stepsDone: 4, mistakes: 1, hints: 1, clues: 1, walking: walking(20) },
+    { number: 2, id: 'office', result: '', seconds: 20.3, stepsDone: 1, mistakes: 0, hints: 1, clues: 0, walking: walking(10) },
   ],
   timeline: [
-    { sceneNumber: 1, scene: 'kitchen-fire', seconds: 4.2, event: 'object:picked', id: 'extinguisher', item: '', text: '' },
-    { sceneNumber: 1, scene: 'kitchen-fire', seconds: 9, event: 'object:rejected', id: 'door', item: 'extinguisher', text: 'Feel it first' },
-    { sceneNumber: 2, scene: 'office', seconds: 65, event: 'hint:shown', id: '', item: '', text: 'Use the stairs' },
+    { sceneNumber: 1, scene: 'kitchen-fire', seconds: 4.2, event: 'object:picked', kind: '', id: 'extinguisher', item: '', text: '' },
+    { sceneNumber: 1, scene: 'kitchen-fire', seconds: 9, event: 'object:rejected', kind: '', id: 'door', item: 'extinguisher', text: 'Feel it first' },
+    { sceneNumber: 1, scene: 'kitchen-fire', seconds: 12, event: 'hint:shown', kind: 'clue', id: 'sign', item: '', text: 'Exit this way' },
+    { sceneNumber: 2, scene: 'office', seconds: 65, event: 'hint:shown', kind: '', id: '', item: '', text: 'Use the stairs' },
   ],
 };
 
 test('the scenes table has one row per scene, and a total row when there is more than one', () => {
+  assert.deepEqual(SCENE_HEADINGS, ['Scene', 'Result', 'Time', 'Steps done', 'Mistakes', 'Hints', 'Clues', 'Walking steps']);
   assert.deepEqual(sceneRows(REPORT), [
-    ['kitchen-fire', 'Won', '1:15', '4', '1', '1', '20'],
-    ['office', 'Not finished', '0:20', '1', '0', '1', '10'],
-    ['Total', '', '1:35', '5', '1', '2', '30'],
+    ['kitchen-fire', 'Won', '1:15', '4', '1', '1', '1', '20'],
+    ['office', 'Not finished', '0:20', '1', '0', '1', '0', '10'],
+    ['Total', '', '1:35', '5', '1', '2', '1', '30'],
   ]);
   assert.equal(sceneRows({ ...REPORT, scenes: REPORT.scenes.slice(0, 1) }).length, 1);
 });
@@ -103,6 +105,7 @@ test('the timeline shows the scene, the time in it and what happened', () => {
   assert.deepEqual(timelineRows(REPORT), [
     ['kitchen-fire', '0:04', 'Picked up extinguisher'],
     ['kitchen-fire', '0:09', 'Mistake: door rejected extinguisher'],
+    ['kitchen-fire', '0:12', 'Clue: Exit this way'],
     ['office', '1:05', 'Hint: Use the stairs'],
   ]);
   assert.equal(describeEntry({ event: 'object:accepted', id: 'lock', item: 'brass-key', text: '' }), 'lock accepted brass-key');

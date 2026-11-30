@@ -2,7 +2,9 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkTimerSettings, createTimerState, timerStep, secondsLeft, isLow, formatClock, LOW_MS } from '../sdk/addons/timer/core.js';
+import {
+  checkTimerSettings, createTimerState, timerStep, secondsLeft, isLow, formatClock, LOW_MS, SETTING_NAME,
+} from '../sdk/addons/timer/core.js';
 
 /** Runs [event, time] steps and returns the last state and every time the game timed out. */
 function run(state, steps) {
@@ -109,5 +111,88 @@ test('timerStep doesn\'t change the state it is given, and rejects unknown event
   const before = structuredClone(state);
   timerStep(state, 'calibrated', 0);
   assert.deepEqual(state, before);
-  assert.throws(() => timerStep(state, 'paused', 0), /^TypeError: timerStep\(state, event, time\): event is "paused"\. Use calibrated, scene-loaded, ended, calm-on, tick\./);
+  assert.throws(() => timerStep(state, 'paused', 0), /^TypeError: timerStep\(state, event, time\): event is "paused"\. Use calibrated, scene-loaded, ended, calm-on, switched-on, switched-off, tick\./);
+});
+
+test('settings.optional is { label, default }, and it is checked', () => {
+  assert.deepEqual(checkTimerSettings({ seconds: 600, optional: { label: 'Pressure mode' } }), { seconds: 600, optional: { label: 'Pressure mode', default: false } });
+  assert.deepEqual(checkTimerSettings({ seconds: 600, optional: { label: 'Pressure mode', default: true } }).optional, { label: 'Pressure mode', default: true });
+  const bad = [
+    [null, /settings\.optional is null\. In scene\.js, set it to \{ label: 'Pressure mode', default: false \}/],
+    ['yes', /settings\.optional is "yes"\./],
+    [[], /settings\.optional is an array\./],
+    [{}, /settings\.optional\.label is undefined\. In scene\.js, set it to the toggle's text on the start screen/],
+    [{ label: '' }, /settings\.optional\.label is ""\./],
+    [{ label: 5 }, /settings\.optional\.label is 5\./],
+    [{ label: 'Pressure mode', default: 'no' }, /settings\.optional\.default is "no"\. In scene\.js, set it to true/],
+    [{ label: 'Pressure mode', colour: 1 }, /settings\.optional\.colour isn't a field\./],
+  ];
+  for (const [optional, pattern] of bad) assert.throws(() => checkTimerSettings({ seconds: 5, optional }), pattern, JSON.stringify(optional));
+});
+
+test('with the optional toggle off, the countdown never runs and never times out', () => {
+  const { state, timeouts } = run(createTimerState(10, { enabled: false }), [
+    ['calibrated', 0], ['tick', 20000], ['scene-loaded', 30000], ['tick', 60000],
+  ]);
+  assert.equal(state.phase, 'off');
+  assert.deepEqual(timeouts, []);
+  assert.equal(secondsLeft(state, 60000), null);
+});
+
+test('switching the toggle on after calibrating starts a full countdown', () => {
+  const { state } = run(createTimerState(60, { enabled: false }), [['calibrated', 0], ['tick', 10000], ['switched-on', 20000], ['tick', 30000]]);
+  assert.equal(state.phase, 'running');
+  assert.equal(secondsLeft(state, 30000), 50);
+});
+
+test('switching the toggle on before calibrating waits for the calibration', () => {
+  let { state } = run(createTimerState(60, { enabled: false }), [['switched-on', 1000], ['tick', 2000]]);
+  assert.equal(state.phase, 'waiting');
+  ({ state } = run(state, [['calibrated', 5000]]));
+  assert.equal(secondsLeft(state, 5000), 60);
+});
+
+test('switching the toggle off during the countdown stops it, and on again restarts it in full', () => {
+  let { state, timeouts } = run(createTimerState(30), [['calibrated', 0], ['tick', 10000], ['switched-off', 12000], ['tick', 50000]]);
+  assert.equal(state.phase, 'off');
+  assert.deepEqual(timeouts, []);
+  assert.equal(secondsLeft(state, 50000), null);
+  ({ state, timeouts } = run(state, [['switched-on', 60000], ['tick', 61000]]));
+  assert.equal(secondsLeft(state, 61000), 29);
+  assert.deepEqual(timeouts, []);
+});
+
+test('switching the toggle on after the game ended waits for the next scene, as when it was never off', () => {
+  let { state, timeouts } = run(createTimerState(30, { enabled: false }), [['calibrated', 0], ['ended', 5000], ['switched-on', 6000], ['tick', 100000]]);
+  assert.equal(state.phase, 'ended');
+  assert.deepEqual(timeouts, []);
+  ({ state } = run(state, [['scene-loaded', 101000]]));
+  assert.equal(state.phase, 'running');
+  assert.equal(secondsLeft(state, 101000), 30);
+});
+
+test('a scene that loads while the toggle is off means the game is no longer over', () => {
+  const { state } = run(createTimerState(30, { enabled: false }), [['calibrated', 0], ['ended', 5000], ['scene-loaded', 6000], ['switched-on', 7000]]);
+  assert.equal(state.phase, 'running');
+  assert.equal(secondsLeft(state, 7000), 30);
+});
+
+test('switching off after time ran out, then on, waits for the next scene', () => {
+  let { state, timeouts } = run(createTimerState(10), [['calibrated', 0], ['tick', 10000]]);
+  assert.deepEqual(timeouts, [10000]);
+  ({ state } = run(state, [['switched-off', 11000], ['switched-on', 12000]]));
+  assert.equal(state.phase, 'ended');
+});
+
+test('calm mode wins over the toggle, and the same switch twice changes nothing', () => {
+  assert.equal(run(createTimerState(30, { calm: true, enabled: false }), [['switched-on', 0], ['calibrated', 1000]]).state.phase, 'calm');
+  const off = run(createTimerState(30, { enabled: false }), [['switched-off', 0]]).state;
+  assert.equal(off.phase, 'off');
+  const running = run(createTimerState(30), [['calibrated', 0], ['switched-on', 5000]]).state;
+  assert.equal(secondsLeft(running, 5000), 25, 'switching on while it runs does not restart it');
+  assert.equal(run(off, [['calm-on', 10]]).state.phase, 'calm');
+});
+
+test('the timer\'s toggle is named timer', () => {
+  assert.equal(SETTING_NAME, 'timer');
 });

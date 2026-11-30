@@ -390,6 +390,22 @@ export function smoothAngle(previous, angle, dt, tau = TURN_SMOOTHING_MS) {
   return wrapAngle(previous + weight * wrapAngle(angle - previous));
 }
 
+/**
+ * Whether the app should ask for the camera now. The camera is asked for only after the player
+ * turned hand mode on, calibrated and has a scene showing, never twice at once, and not after the game ended.
+ * @param {object} state
+ * @param {boolean} state.wanted  The player turned hand mode on.
+ * @param {boolean} state.on  The camera already runs, or is wanted on.
+ * @param {boolean} state.asking  The permission screen or start() is already in progress.
+ * @param {boolean} state.calibrated
+ * @param {boolean} state.sceneShown  A scene has loaded.
+ * @param {boolean} state.ended  The game ended, and no new scene has loaded since.
+ * @returns {boolean}
+ */
+export function shouldStartHand({ wanted, on, asking, calibrated, sceneShown, ended }) {
+  return wanted === true && on !== true && asking !== true && calibrated === true && sceneShown === true && ended !== true;
+}
+
 function event(name, detail) {
   return { name, detail };
 }
