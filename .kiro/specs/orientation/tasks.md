@@ -39,7 +39,7 @@ One task per commit, with its box ticked in that commit. Each task that adds pur
   - `tests/calibration-state.test.mjs`: first calibration gives `calibration:completed`, later ones give `calibration:reset`, the `{ sensors }` detail and the result object
   - Covers 4.7, 4.8, 4.9
 
-- [ ] 8. createCalibration
+- [x] 8. createCalibration
   - `sdk/calibration/web.js`, `sdk/calibration/index.js`, `sdk/calibration/README.md`
   - `calibrate()`: permission first, inside the tap, then `ready()`, `recenter()` and the event
   - Covers 4.1, 4.9, 7.2, 7.3
