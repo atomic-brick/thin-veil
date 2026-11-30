@@ -22,7 +22,7 @@
   - `createGestures` with hysteresis, `hand:tapped`, `hand:held`, `hand:released` and `getState()`, with fixture tests
   - _Requirements: 3.4, 4.1, 4.2, 4.3, 4.5, 4.7, 4.8, 8.2_
 
-- [ ] 6. Use, lost and the low-light tip in the classifier
+- [x] 6. Use, lost and the low-light tip in the classifier
   - `hand:used`, `hand:lost`, `hint:shown`, smoothed `wristTurn`, with fixture tests
   - _Requirements: 3.2, 4.4, 4.6, 4.7, 6.1, 8.2_
 

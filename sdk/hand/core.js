@@ -96,6 +96,15 @@ export const PINCH_OPEN = 0.4;
 export const HOLD_MS = 300;
 /** A tap's point moves less than this many screen pixels. */
 export const TAP_MOVE_PX = 8;
+/** A held pinch is used when the wrist turns more than this many radians (25 degrees). */
+export const USE_TURN_RAD = (25 * Math.PI) / 180;
+/** The hand is lost when no hand has been seen for this long. */
+export const LOST_MS = 500;
+/** The low-light tip shows when no hand has been seen for this long since the camera started or the last hand. */
+export const LOW_LIGHT_MS = 3000;
+/** Time constant of the wrist turn smoothing. */
+export const TURN_SMOOTHING_MS = 50;
+export const LOW_LIGHT_TEXT = 'More light helps hand tracking. Touch and mouse always work.';
 /** The screen size used when a frame doesn't give one: a 390 x 844 phone. */
 export const DEFAULT_SCREEN = Object.freeze({ width: 390, height: 844 });
 
@@ -112,17 +121,17 @@ export const DEFAULT_SCREEN = Object.freeze({ width: 390, height: 844 });
 /**
  * What a gesture reports.
  * @typedef {object} HandEvent
- * @property {string} name hand:tapped, hand:held or hand:released
+ * @property {string} name hand:tapped, hand:held, hand:used, hand:released, hand:lost or hint:shown
  * @property {Record<string, unknown>} detail
  */
 
 /**
  * The hand's current values.
  * @typedef {object} HandState
- * @property {boolean} visible
+ * @property {boolean} visible true from the first detected hand until hand:lost, so one missed frame doesn't hide it
  * @property {number | null} pinch thumb-to-index distance over hand size
  * @property {Point | null} point where the fingers meet, in 0..1 screen space
- * @property {number | null} wristTurn angle of the knuckle line in radians
+ * @property {number | null} wristTurn smoothed angle of the knuckle line in radians, in -PI..PI, growing clockwise on screen
  */
 
 /**
@@ -140,10 +149,14 @@ export function createGestures(options = {}) {
       pinch: null,
       point: null,
       angle: null,
+      seenAt: null,
+      watchFrom: null,
+      hinted: false,
       pinchStart: 0,
       origin: null,
       moved: 0,
       closedPoint: null,
+      turnRef: 0,
     };
   }
 
@@ -154,19 +167,37 @@ export function createGestures(options = {}) {
    */
   function update(frame) {
     const events = [];
-    if (!isHand(frame.landmarks)) {
-      s.visible = false;
-      s.pinch = s.point = s.angle = null;
-      return events;
-    }
+    s.watchFrom ??= frame.time;
+    if (isHand(frame.landmarks)) see(frame, events);
+    else miss(frame.time, events);
+    return events;
+  }
+
+  function see(frame, events) {
     const landmarks = mirrored ? mirrorLandmarks(frame.landmarks) : frame.landmarks;
     const aspect = frame.aspect ?? 1;
     s.pinch = pinchRatio(landmarks, aspect);
     s.point = pinchPoint(landmarks);
-    s.angle = wristAngle(landmarks, aspect);
+    s.angle = smoothAngle(s.angle, wristAngle(landmarks, aspect), frame.time - s.seenAt);
     s.visible = true;
+    s.seenAt = frame.time;
+    s.watchFrom = frame.time;
     grip(frame, events);
-    return events;
+  }
+
+  // A frame without a hand changes nothing until the hand has been gone for LOST_MS,
+  // so one missed detection doesn't drop a held pinch.
+  function miss(time, events) {
+    if (s.visible && time - s.seenAt >= LOST_MS) {
+      events.push(event('hand:lost', { held: s.grip === 'held' }));
+      s.visible = false;
+      s.grip = 'open';
+      s.pinch = s.point = s.angle = null;
+    }
+    if (!s.visible && !s.hinted && time - s.watchFrom >= LOW_LIGHT_MS) {
+      s.hinted = true;
+      events.push(event('hint:shown', { kind: 'camera', text: LOW_LIGHT_TEXT }));
+    }
   }
 
   function grip(frame, events) {
@@ -190,9 +221,17 @@ export function createGestures(options = {}) {
     }
     s.closedPoint = s.point;
     s.moved = Math.max(s.moved, distancePx(s.point, s.origin, frame));
-    if (s.grip === 'pinched' && time - s.pinchStart >= HOLD_MS) {
+    if (s.grip === 'pinched') {
+      if (time - s.pinchStart < HOLD_MS) return;
       s.grip = 'held';
+      s.turnRef = s.angle;
       events.push(event('hand:held', { point: { ...s.point } }));
+      return;
+    }
+    const turn = wrapAngle(s.angle - s.turnRef);
+    if (Math.abs(turn) > USE_TURN_RAD) {
+      s.turnRef = s.angle;
+      events.push(event('hand:used', { point: { ...s.point }, turn }));
     }
   }
 
@@ -217,6 +256,20 @@ export function createGestures(options = {}) {
       s = fresh();
     },
   };
+}
+
+/**
+ * Moves a smoothed angle toward a new one, the short way round, with an exponential filter.
+ * @param {number | null} previous the smoothed angle so far, or null for none
+ * @param {number} angle the new angle in radians
+ * @param {number} dt ms since the previous angle
+ * @param {number} [tau] the filter's time constant in ms
+ * @returns {number} an angle in -PI..PI
+ */
+export function smoothAngle(previous, angle, dt, tau = TURN_SMOOTHING_MS) {
+  if (previous === null) return angle;
+  const weight = 1 - Math.exp(-Math.max(0, dt) / tau);
+  return wrapAngle(previous + weight * wrapAngle(angle - previous));
 }
 
 function event(name, detail) {
