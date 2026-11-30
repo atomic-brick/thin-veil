@@ -2,7 +2,7 @@
 
 Every task waits for `sdk/index.js`. Tasks that set `endings` or the timer also need the integration pull request. Tasks 9 and 10 are optional.
 
-- [ ] 1. `apps/fire-drill/scene.js`: the title, notice and `walking`, the shared room with its furniture, and the "Small fire" scene with its objects and endings. (1.1–1.5, 2.1–2.6, 6.1, 7.1)
+- [x] 1. `apps/fire-drill/scene.js`: the title, notice and `walking`, the shared room with its furniture, and the "Small fire" scene with its objects and endings. (1.1–1.5, 2.1–2.6, 6.1, 7.1)
 - [ ] 2. `tests/fire-drill.test.mjs`: the app settings, the shared room and "Small fire". (8.2)
 - [ ] 3. `apps/fire-drill/main.js`: start the SDK, and the "Small fire" rules: Pull, the shrinking flames and the win. (2.2, 2.3, 2.7, 2.8)
 - [ ] 4. `main.js`: the flame pulse, off with reduce motion and stopped when a fire is out. (6.2, 6.3)
