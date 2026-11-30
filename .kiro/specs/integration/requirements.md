@@ -83,3 +83,32 @@ Out of scope: hand tracking (the hand branch is open, so a small touch and mouse
 1. `product.md` SHALL list `use` among the object abilities.
 2. `README.md` SHALL have a short "Using the SDK" section with a minimal example.
 3. `KIRO_USAGE.md` SHALL have an entry for integration.
+
+### Requirement 10: Custom endings
+
+**User story:** As an app developer, I want my own words on the end screen, such as "You got out", instead of the SDK's generic titles.
+
+1. `scene.js` MAY have `endings: { win, lose, timeout, delaySeconds }`, where `win`, `lose` and `timeout` are each `{ title, text }`, matching the result the game ended with.
+2. A scene in `scenes[]` MAY have its own `endings`. For each result, the scene's `title` and `text` replace the app's, and a field the scene leaves out comes from the app's. The scene's `delaySeconds` replaces the app's.
+3. WHEN the game ends THEN the end screen SHALL show the ending's title and text. Without an ending for that result, it SHALL show its current title ("Well done", "Not this time", "Time's up") and no text.
+4. WHEN `endings` is wrong THEN `validateScene` SHALL report each problem with where it is and how to fix it: a field that isn't `win`, `lose`, `timeout` or `delaySeconds`, an ending that isn't an object, an ending with neither title nor text, a title or text that isn't some text, and a `delaySeconds` that isn't a number from 0 to 60.
+
+### Requirement 11: End screen delay
+
+**User story:** As an app developer, I want a pause before the end screen, so the player sees what happened, such as the door opening.
+
+1. WHEN `game:ended` fires THEN the SDK SHALL wait the ending's `delaySeconds` (default 0) before it shows the end screen.
+2. WHILE it waits THEN a new press, drag or tap on the space, the arrow keys and the Settings button SHALL do nothing. A press already in progress SHALL finish normally.
+3. WHEN another `game:ended` fires during the wait THEN it SHALL be ignored.
+4. The session report SHALL record the end when `game:ended` fires, not when the end screen shows.
+
+### Requirement 12: An optional timer, and settings for each app
+
+**User story:** As a developer of a training app, I want the countdown to be the player's choice, as a pressure mode. As a player, I want one app's settings not to change another's.
+
+1. The timer's settings in `scene.js` MAY have `optional: { label, default }`, such as `{ seconds: 600, optional: { label: 'Pressure mode', default: false } }`. `checkTimerSettings` SHALL check it: `label` is some text, and `default`, when given, is true or false.
+2. WHEN `optional` is present THEN the start screen and the settings screen SHALL show a toggle with that label. Its starting value is the saved one, or `default`, or false.
+3. WHEN the toggle is off THEN the timer SHALL not show or run. WHEN it's turned on, and the player has calibrated and the game hasn't ended, THEN the timer SHALL start a full countdown. WHEN it's turned off during play THEN the timer SHALL hide and stop. Calm mode still stops the countdown.
+4. WHEN `scene.calmMode` isn't true THEN the start screen SHALL show no calm toggle, and calm mode SHALL be off.
+5. The player's settings SHALL be saved on the device under a key that includes the app's folder, such as `thin-veil:settings:apps/fire-drill`, so two apps don't share them.
+

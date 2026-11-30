@@ -38,6 +38,22 @@ For each addon in `scene.addons` whose `core.js` exports a `check<Name>Settings`
 
 `tests/fixtures/sdk-demo/` has `index.html` (CSP, import map, `sdk/support.js`), `main.js` (`startApp` with rules), `scene.js` (two shapes-only scenes, so the scenario menu shows), `demo.css` and `headless.mjs`. The headless script starts the repo's server and headless Edge or Chrome with software WebGL, and drives the page over the DevTools protocol with real mouse events: Start, Calibrate, the scenario pick, a drag, a tap, a hold, and the end screen. Then it reads the app object. `tests/integration-demo.test.mjs` runs the page checks and validates the scene, as the space demo's test does.
 
+## Endings and the end screen delay
+
+- **Format.** `endings` goes in `validateScene` (`sdk/space/core/scene-format.js`) as one small check, used for the app and for each scene. It exports `ENDING_RESULTS = ['win', 'lose', 'timeout']`.
+- **Choosing the text.** `endingFor(appEndings, sceneEndings, result)` in `sdk/ui/core.js` is pure and returns `{ title, text, delaySeconds }`: each field comes from the scene's ending, then the app's, then the ui's own title and no text.
+- **Using it.** `createUi({ getEnding })` takes a function from a result to that object. `sdk/index.js` passes one that reads the current scene's `endings` and `scene.endings`. The end screen gets the title and a text paragraph.
+- **The delay.** The ui's `game:ended` listener asks for the ending. With no delay, it shows the end screen after a microtask, as before, so the report records the end first. With a delay, it blocks input and shows the end screen when the timer fires.
+- **Blocking input.** A transparent full-window `div` goes over the space, so a new press lands on it and not on the space or on the touch and mouse fallback. A capturing `keydown` listener on the window stops the arrow keys from reaching orientation, and the Settings button is made inert. Presses and keys already in progress finish normally, so nothing sticks. Everything is removed when the end screen shows, and when the ui stops.
+
+## The optional timer and the settings for each app
+
+- **The convention.** An addon's settings in `scene.js` MAY have `optional: { label, default }`. `sdk/index.js` makes a toggle named after the addon for each one, so the timer's is `timer`. `optionalSettingsOf(scene.addons)` in `sdk/ui/core.js` lists them.
+- **The ui.** `createUi({ extraSettings })` adds those toggles after the built-in ones, in the start screen and the settings screen, with their labels. `ui:setting-changed { name: 'timer', value }` announces a change, and the value is saved with the rest.
+- **The timer.** Its state gets an `off` phase and two events, `switched-on` and `switched-off`. Off, it ignores everything except noting that the player calibrated and that the game ended, so turning it on later does the right thing. `start(sdk, settings)` starts off when `settings.optional` is present and `sdk.settings.timer` isn't true, and follows `ui:setting-changed` for `timer`.
+- **Calm.** Calm mode still wins. `sdk/index.js` turns `settings.calm` off for an app whose scene doesn't set `calmMode: true`, and the start screen already hides the calm toggle then.
+- **Settings for each app.** `settingsKey(pathname)` in `sdk/ui/core.js` gives `thin-veil:settings:apps/fire-drill` for a page in `apps/fire-drill/`, and the page's folder for any other page. `loadSettings({ key, extra })` and `saveSettings(settings, { key, extra })` take them, and `parseSettings` and `serializeSettings` handle the extra toggles. Without options they work as before.
+
 ## Landing page
 
 `index.html` at the root has `default-src 'self'` and no scripts, plus a small `index.css`. The imports check fails a link to a folder with no `index.html`, and neither app has one yet. So the page lists both apps by name and description, and each app's pull request adds its link, marked by a comment in the page.

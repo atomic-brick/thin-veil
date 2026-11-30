@@ -15,7 +15,15 @@ One task per commit, with its box ticked in that commit. `npm test` and `npm run
   - Covers 7.1–7.4
 - [ ] 5. Test page `tests/fixtures/sdk-demo/`, its headless run, and `tests/integration-demo.test.mjs`
   - Covers 8.1–8.3
-- [ ] 6. Root landing page: `index.html` and `index.css`
+- [ ] 6. Custom endings and the end screen delay
+  - `endings` in `validateScene`, `endingFor()` in the ui, the end screen's title and text, the delay with input blocked, and the demo's checks for them
+  - Tests: `tests/integration-endings.test.mjs`
+  - Covers 10.1–10.4, 11.1–11.4
+- [ ] 7. The optional timer, and settings for each app
+  - `optional` in the timer, extra toggles in the ui, per-app storage keys, calm off when the app doesn't offer it, and the demo's checks for them
+  - Tests: `tests/timer-core.test.mjs`, `tests/integration-settings.test.mjs`
+  - Covers 12.1–12.5
+- [ ] 8. Root landing page: `index.html` and `index.css`
   - Covers 8.4
-- [ ] 7. Docs: `product.md`, README "Using the SDK", `KIRO_USAGE.md`
+- [ ] 9. Docs: `product.md`, README "Using the SDK", `KIRO_USAGE.md`
   - Covers 9.1–9.3
