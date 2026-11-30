@@ -2,7 +2,7 @@
 
 Walking, for apps where the player moves around the virtual space. Real steps, detected from the phone's accelerometer, move the player forward the way they're facing. Seated and desktop players walk with a hold-to-walk button and the WASD keys. The player never leaves the bounds or walks through a wall.
 
-The component follows the shared contracts. It gets the event bus as `options.events`, the heading as `options.getHeading()` and the player's settings as `options.settings`. `sdk/steps/web.js` exports `createMovement(options)`, which returns `start()`, `stop()` and `getPosition()`.
+The component follows the shared contracts. It gets the event bus as `options.events`, the heading as `options.getHeading()` and the player's settings as `options.settings`. `sdk/steps/web.js` exports `createMovement(options)`, which returns `start()`, `stop()` and `getPosition()`. It emits `steps:taken` with `{ count, source }`, where `source` is `'sensor'`, `'button'` or `'keys'`.
 
 Out of scope: asking for the motion permission (the Calibrate tap does that), the recorder page, reacting to calibration events, and walk settings in `scene.js`.
 
@@ -26,7 +26,7 @@ Out of scope: asking for the motion permission (the Calibrate tap does that), th
 
 2.1 WHEN a step is counted THEN the SDK SHALL move the player `stepLength` (0.6 m) along the heading that `options.getHeading()` returns at that moment, spread over `stepSeconds` (0.3 s) so the view glides instead of jumping.
 2.2 The SDK SHALL treat heading 0 as the calibrated forward (−Z) and a positive heading as turned to the left (counter-clockwise seen from above), as Three.js does for a rotation about +Y. Forward is then (−sin h, −cos h) in x and z.
-2.3 WHEN a step is counted THEN the SDK SHALL emit `steps:taken` with `{ count }`, the number of steps since the movement was created.
+2.3 WHEN a step is counted THEN the SDK SHALL emit `steps:taken` with `{ count, source: 'sensor' }`, where `count` is the number of steps since the movement was created.
 2.4 WHILE seated play is on, the SDK SHALL ignore real steps.
 
 ## 3. Walking with the button and keys
@@ -38,8 +38,8 @@ Out of scope: asking for the motion permission (the Calibrate tap does that), th
 3.3 WHILE W, A, S or D is held, the SDK SHALL move the player forward, left, back or right relative to the heading at `walkSpeed`, no faster on diagonals. The arrow keys stay with orientation, for looking around.
 3.4 WHEN Ctrl, Alt or Meta is held, or the key goes to a text field THEN the SDK SHALL ignore WASD.
 3.5 WHEN the window loses focus or the page is hidden THEN the SDK SHALL stop walking by button and keys.
-3.6 WHEN the player has walked one more `stepLength` with the button or keys THEN the SDK SHALL emit `steps:taken` with the next count, so apps get the same events in seated play.
-3.7 The hold-to-walk button SHALL be a real `<button>` with the visible text "Hold to walk", text of at least 16 px, contrast of at least 4.5:1 and a size of at least 44 × 44 px. Pressing it SHALL NOT scroll the page, select text, open a context menu or start drag to look.
+3.6 WHEN the player has walked one more `stepLength` with the button or keys THEN the SDK SHALL emit `steps:taken` with the next count and `source: 'button'` or `source: 'keys'`, so apps get the same events in seated play and a session report can tell real walking from seated walking. WHILE a WASD key and the button are both held, the source SHALL be `'keys'`.
+3.7 The hold-to-walk button SHALL be a real `<button>` with the class `tv-walk-button`, the visible text "Hold to walk", text of at least 16 px, contrast of at least 4.5:1 and a size of at least 44 × 44 px. The SDK SHALL style it only through `element.style` properties, never a `style` attribute or `setAttribute('style', ...)`, because the CSP blocks those. Pressing it SHALL NOT scroll the page, select text, open a context menu or start drag to look.
 3.8 WHEN `ui:setting-changed` arrives with `name: 'seated'` THEN the SDK SHALL apply the new value to real steps and the button.
 
 ## 4. Staying inside the bounds
@@ -66,4 +66,4 @@ Out of scope: asking for the motion permission (the Calibrate tap does that), th
 6.3 WHEN `stop()` is called THEN the SDK SHALL remove every listener, the frame loop and the button, and keep the position and count for the next `start()`.
 6.4 WHEN `getPosition()` is called THEN the SDK SHALL return `{ x, z }` in metres, as a new object each time.
 6.5 WHEN `options.events` or `options.getHeading` is missing THEN `createMovement` SHALL throw an error that names the option and where it comes from.
-6.6 The detection and movement logic SHALL live in pure code (`core.js`) with JSDoc types and tests in `tests/steps-*.test.mjs`. The component SHALL have no npm dependencies and SHALL NOT import other components.
+6.6 The detection and movement logic SHALL live in pure code (`core/detector.js` and `core/walk.js`) with JSDoc types and tests in `tests/steps-*.test.mjs`. The component SHALL have no npm dependencies and SHALL NOT import other components.
