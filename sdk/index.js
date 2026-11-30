@@ -17,6 +17,7 @@ import { createOrientation } from './orientation/index.js';
 import { createCalibration } from './calibration/index.js';
 import { createMovement } from './steps/index.js';
 import { createSpace, validateScene, formatProblems, walkingArea } from './space/index.js';
+import { createPointerHand } from './hand/index.js';
 import { checkWatcherSettings } from './addons/watcher/core.js';
 
 /**
@@ -27,12 +28,6 @@ const ADDONS = {
   timer: () => import('./addons/timer/index.js'),
   watcher: () => import('./addons/watcher/index.js'),
 };
-
-/** A press shorter than this is a tap, and one kept this long is a hold, in milliseconds. */
-const HOLD_MS = 400;
-
-/** A press that moves this far, in CSS pixels, is a drag to look, not a tap or a hold. */
-const DRAG_PX = 8;
 
 /**
  * The helpers a rules function gets, and that sdk/index.js exports.
@@ -67,7 +62,7 @@ const DRAG_PX = 8;
  * @property {object} calibration
  * @property {object | null} movement  Null unless scene.walking is true.
  * @property {object} space
- * @property {object} hand  Today the touch and mouse fallback. Later the hand component.
+ * @property {object} hand  Touch and mouse as hand gestures.
  * @property {Record<string, object>} addons  Each started addon, by name.
  * @property {() => void} stop  Stops everything and removes the space.
  */
@@ -121,72 +116,6 @@ export const endGame = action('endGame');
 export const playSound = action('playSound');
 /** Stops a sound. @type {(id: string) => void} */
 export const stopSound = action('stopSound');
-
-/**
- * The touch and mouse fallback for hand gestures, on the space: a short
- * press is hand:tapped, and a press kept HOLD_MS is hand:held. A press that
- * moves DRAG_PX is a drag to look, which orientation handles. The space ends
- * a hold by itself when the pointer lifts.
- * @param {{ element: HTMLElement, events: { emit: (name: string, detail?: object) => void } }} options
- */
-function createPointerGestures({ element, events }) {
-  let press = null;
-  let pinch = 0;
-
-  const end = (event) => {
-    if (!press || event.pointerId !== press.id) return null;
-    const ended = press;
-    clearTimeout(ended.timer);
-    press = null;
-    pinch = 0;
-    return ended;
-  };
-  const onDown = (event) => {
-    if (press || !event.isPrimary) return;
-    if (event.pointerType === 'mouse' && event.button !== 0) return;
-    const started = { id: event.pointerId, x: event.clientX, y: event.clientY, at: event.timeStamp, moved: false, held: false, timer: 0 };
-    started.timer = setTimeout(() => {
-      if (press !== started || started.moved) return;
-      started.held = true;
-      pinch = 1;
-      events.emit('hand:held', {});
-    }, HOLD_MS);
-    press = started;
-  };
-  const onMove = (event) => {
-    if (!press || event.pointerId !== press.id || press.moved) return;
-    if (Math.hypot(event.clientX - press.x, event.clientY - press.y) < DRAG_PX) return;
-    press.moved = true;
-    clearTimeout(press.timer);
-  };
-  const onUp = (event) => {
-    const ended = end(event);
-    if (!ended || ended.moved || ended.held) return;
-    // How long the press lasted comes from the events' own times, not from
-    // when the page got round to them, so a slow frame can't turn a tap into
-    // a hold, or a long press into a tap.
-    events.emit(event.timeStamp - ended.at < HOLD_MS ? 'hand:tapped' : 'hand:held', {});
-  };
-  const onCancel = (event) => {
-    end(event);
-  };
-
-  element.addEventListener('pointerdown', onDown);
-  window.addEventListener('pointermove', onMove);
-  window.addEventListener('pointerup', onUp);
-  window.addEventListener('pointercancel', onCancel);
-  return {
-    getState: () => ({ visible: false, pinch, point: { x: 0.5, y: 0.5 }, wristTurn: 0 }),
-    stop() {
-      if (press) clearTimeout(press.timer);
-      press = null;
-      element.removeEventListener('pointerdown', onDown);
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-      window.removeEventListener('pointercancel', onCancel);
-    },
-  };
-}
 
 /** Makes the element the space draws into: it fills the container, or the window. */
 function createHost(container) {
@@ -302,15 +231,16 @@ export async function startApp(options) {
     })
     : null;
 
-  // ─── Hand input plugs in here ────────────────────────────────────────────
-  // Until the hand component is merged, a touch and mouse fallback turns
-  // presses on the space into hand:tapped and hand:held. When it arrives,
-  // create it here instead, such as
-  //   const hand = createHand({ events, settings, ui, element: host });
-  // and drop createPointerGestures. The space reads hand.getState() and hears
-  // the hand:* events, so nothing else changes.
-  const hand = createPointerGestures({ element: host, events });
-  // ─────────────────────────────────────────────────────────────────────────
+  // Touch and mouse turn presses on the space into hand:tapped, hand:held and
+  // hand:released. The space reads hand.getState() and hears the hand:* events.
+  // The pointer hand needs the space's target and held object, and the space
+  // needs the pointer hand, so these two read `space` only when a press ends.
+  const hand = createPointerHand({
+    element: host,
+    emit: (name, detail) => events.emit(name, detail),
+    getTarget: () => space.getTarget(),
+    getHeld: () => space.getHeld(),
+  });
 
   const space = createSpace({ scene, events, settings, container: host, orientation, movement, hand });
   const rules = createRules({

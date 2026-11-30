@@ -30,7 +30,7 @@ One task per commit, with its box ticked in that commit. `npm test` and `npm run
   - Covers 8.4
 - [x] 10. Docs: `product.md`, README "Using the SDK", `KIRO_USAGE.md`
   - Covers 9.1–9.3
-- [ ] 11. Touch and mouse gestures in `sdk/hand/pointer.js`, with release; `sdk/index.js` uses it
+- [x] 11. Touch and mouse gestures in `sdk/hand/pointer.js`, with release; `sdk/index.js` uses it
   - Tests: `tests/hand-pointer.test.mjs`
   - Covers 14.1–14.6
 - [ ] 12. `ui.showMessage(text)`

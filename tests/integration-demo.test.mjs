@@ -29,13 +29,13 @@ function listFiles(dir) {
   });
 }
 
-/** A project for the checks with the demo at STAND_IN, plus sdk/ and vendor/three/. */
+/** A project for the checks with the demo at STAND_IN, plus sdk/, vendor/three/ and vendor/mediapipe/. */
 function demoProject() {
   const sources = new Map();
   for (const file of listFiles(DEMO)) {
     if (/\.(html|css|js)$/.test(file)) sources.set(file.replace(DEMO, STAND_IN), file);
   }
-  for (const file of [...listFiles('sdk'), ...listFiles('vendor/three')]) sources.set(file, file);
+  for (const file of [...listFiles('sdk'), ...listFiles('vendor/three'), ...listFiles('vendor/mediapipe')]) sources.set(file, file);
   const files = [...sources.keys()].sort();
   const dirs = new Set(['']);
   for (const file of files) {
