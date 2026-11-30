@@ -3,7 +3,9 @@
 // logic lives in ./core.js. Camera frames go only to MediaPipe in this page.
 // They are never drawn, stored or sent.
 
-import { cameraErrorMessage, createDetectClock, createGestures } from './core.js';
+import {
+  MARKER_FADE_MS, cameraErrorMessage, createDetectClock, createGestures, markerStyle,
+} from './core.js';
 
 const MODEL_URL = new URL('../../vendor/mediapipe/hand_landmarker.task', import.meta.url).href;
 // FilesetResolver adds "/vision_wasm_internal.js" and ".wasm", so no trailing slash.
@@ -39,9 +41,44 @@ export function createHand(options) {
   let frameId = 0;
   let lastVideoTime = -1;
 
+  let marker = null;
+
   const send = (list) => {
     for (const { name, detail } of list) emit(name, detail);
   };
+
+  /** The hand marker: a small round element over the scene that never takes touches or clicks. */
+  function showMarker() {
+    if (!marker) {
+      marker = document.createElement('div');
+      marker.className = 'tv-hand-marker';
+      marker.setAttribute('aria-hidden', 'true');
+      Object.assign(marker.style, {
+        position: 'fixed',
+        left: '0',
+        top: '0',
+        zIndex: '20',
+        borderRadius: '50%',
+        boxSizing: 'border-box',
+        pointerEvents: 'none',
+        opacity: '0',
+        transition: `opacity ${MARKER_FADE_MS}ms ease, width 120ms ease, height 120ms ease`,
+      });
+    }
+    if (!marker.isConnected) document.body.append(marker);
+  }
+
+  function drawMarker() {
+    if (!marker) return;
+    const state = gestures && video ? gestures.getState() : null;
+    Object.assign(marker.style, markerStyle({
+      visible: Boolean(state?.visible),
+      point: state?.point ?? null,
+      grip: gestures?.getGrip() ?? 'open',
+      width: window.innerWidth,
+      height: window.innerHeight,
+    }));
+  }
 
   async function loadLandmarker() {
     if (landmarker) return landmarker;
@@ -123,6 +160,7 @@ export function createHand(options) {
     video = camera.element;
     lastVideoTime = -1;
     clock.reset();
+    showMarker();
     cancelAnimationFrame(frameId);
     frameId = requestAnimationFrame(tick);
   }
@@ -147,6 +185,7 @@ export function createHand(options) {
       width: window.innerWidth,
       height: window.innerHeight,
     }));
+    drawMarker();
   }
 
   /** Stops the camera and the loop, and reports a visible hand as lost. */
@@ -157,6 +196,7 @@ export function createHand(options) {
     stream = null;
     video = null;
     if (gestures) send(gestures.drop());
+    drawMarker();
   }
 
   async function begin(id) {
@@ -259,6 +299,8 @@ export function createHand(options) {
     destroy() {
       this.stop();
       document.removeEventListener('visibilitychange', onVisibility);
+      marker?.remove();
+      marker = null;
     },
   };
 }

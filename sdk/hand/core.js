@@ -268,6 +268,42 @@ export function createGestures(options = {}) {
   };
 }
 
+/** How long the hand marker takes to fade out, in ms. */
+export const MARKER_FADE_MS = 250;
+
+const MARKER_LOOKS = {
+  // A ring: the hand is seen, fingers open.
+  open: { size: 28, background: 'transparent', border: '3px solid #ffffff', boxShadow: '0 0 0 2px rgba(0, 0, 0, 0.55)' },
+  // A smaller filled disc: pinched.
+  pinched: { size: 22, background: '#ffffff', border: '3px solid #ffffff', boxShadow: '0 0 0 2px rgba(0, 0, 0, 0.55)' },
+  // A larger filled disc in a second ring: holding.
+  held: { size: 34, background: '#ffd166', border: '3px solid #ffffff', boxShadow: '0 0 0 4px rgba(0, 0, 0, 0.55), 0 0 0 7px #ffd166' },
+};
+
+/**
+ * The hand marker's inline styles for a state. Each grip differs in size and fill as well as color.
+ * @param {{ visible: boolean, point: Point | null, grip: 'open' | 'pinched' | 'held', width: number, height: number }} input
+ *   width and height: the screen size in px
+ * @returns {Record<string, string>} CSS properties for element.style
+ */
+export function markerStyle({ visible, point, grip, width, height }) {
+  const look = MARKER_LOOKS[grip] ?? MARKER_LOOKS.open;
+  const style = {
+    width: `${look.size}px`,
+    height: `${look.size}px`,
+    background: look.background,
+    border: look.border,
+    boxShadow: look.boxShadow,
+    opacity: visible && point ? '0.9' : '0',
+  };
+  if (visible && point) {
+    const x = point.x * width - look.size / 2;
+    const y = point.y * height - look.size / 2;
+    style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+  }
+  return style;
+}
+
 /** At most this many detections a second. */
 export const DETECT_RATE = 30;
 

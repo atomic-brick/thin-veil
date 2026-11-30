@@ -30,7 +30,7 @@
   - Lazy load, GPU then CPU, rear camera or opted-in mirrored webcam, rAF loop at most 30 a second, skip unchanged frames, stop on hidden tab and `stop()`, errors
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 2.1, 2.2, 2.3, 2.4, 2.5_
 
-- [ ] 8. Hand marker
+- [x] 8. Hand marker
   - `.tv-hand-marker`: ring, filled, held with a second ring, fades out
   - _Requirements: 5.1, 5.2, 5.3, 5.4_
 
