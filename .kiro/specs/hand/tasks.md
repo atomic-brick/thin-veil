@@ -34,6 +34,6 @@
   - `.tv-hand-marker`: ring, filled, held with a second ring, fades out
   - _Requirements: 5.1, 5.2, 5.3, 5.4_
 
-- [ ] 9. Public API, component README and integration notes
+- [x] 9. Public API, component README and integration notes
   - `sdk/hand/index.js` with JSDoc, `sdk/hand/README.md`, `.kiro/specs/hand/integration-notes.md`
   - _Requirements: 1.1, 3.4, 6.1_
