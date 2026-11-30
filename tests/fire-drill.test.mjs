@@ -1,8 +1,6 @@
 // Tests for Fire Drill's scene.js against .kiro/specs/fire-drill/: the app
 // settings, the shared room, each scenario's objects, abilities and texts,
-// and the endings. The integration pull request adds per-scene endings to the
-// scene format, so validateScene runs on a copy without them, and the
-// endings are checked on their own.
+// and the endings.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,11 +10,6 @@ import { walkingArea } from '../sdk/space/core/room.js';
 import { applyAction, createAbilityState, handleGesture, targetableIds, updateUse } from '../sdk/space/core/abilities.js';
 import { MIN_TARGET_SIZE } from '../sdk/space/core/targeting.js';
 import { checkTimerSettings } from '../sdk/addons/timer/core.js';
-
-/** The scene without the fields validateScene doesn't know yet. */
-function withoutEndings(file) {
-  return { ...file, scenes: file.scenes.map(({ endings, ...entry }) => entry) };
-}
 
 const sceneById = (id) => {
   const entry = scene.scenes.find((candidate) => candidate.id === id);
@@ -33,9 +26,8 @@ const objectIn = (sceneId, id) => {
 /** The events a gesture emits, as [name, detail] pairs. */
 const eventsOf = (result) => result.events.map(({ name, detail }) => [name, detail]);
 
-// main.js isn't written yet. These two helpers do what its rules will do with
-// show and hide, so the electrical fire can be played through on the scene's
-// own data.
+// These two helpers do what main.js's rules do with show and hide, so the
+// electrical fire can be played through on the scene's own data.
 
 /** The pin is pulled, main.js swaps the mounted extinguisher for the one the player can pick up, and the player picks it up. */
 function pullPinAndPickUp(state) {
@@ -56,7 +48,7 @@ function switchPowerOff(state) {
 
 test('the scene passes validateScene, with no model, image or sound files', () => {
   // fileExists says no file exists, so any file the scene used would be reported.
-  const problems = validateScene(withoutEndings(scene), { fileExists: () => false, addonNames: ['timer', 'watcher'] });
+  const problems = validateScene(scene, { fileExists: () => false, addonNames: ['timer', 'watcher'] });
   assert.deepEqual(problems, [], formatProblems(problems));
   for (const entry of scene.scenes) {
     assert.equal(entry.sounds, undefined, `scene "${entry.id}" has sounds`);
@@ -355,7 +347,6 @@ test('each scenario has its own endings: "Fire out" for a win, "Time\'s up" for 
 test('pressure mode: the timer is an optional switch, off by default, with 90 seconds, and there is no calm mode', () => {
   assert.equal(scene.calmMode, undefined, 'Fire Drill doesn\'t offer calm mode');
   assert.deepEqual(Object.keys(scene.addons), ['timer'], 'the timer is the only addon');
-  // The integration pull request adds `optional` to the timer, so it's checked here on its own.
   assert.deepEqual(scene.addons.timer, { seconds: 90, optional: { label: 'Pressure mode', default: false } });
-  assert.deepEqual(checkTimerSettings(scene.addons.timer), { seconds: 90 });
+  assert.deepEqual(checkTimerSettings(scene.addons.timer), { seconds: 90, optional: { label: 'Pressure mode', default: false } });
 });
