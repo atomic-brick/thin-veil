@@ -1,11 +1,11 @@
 # Hand: tasks
 
-- [ ] 1. Vendor MediaPipe tasks-vision 1.2.3 and the hand model
+- [x] 1. Vendor MediaPipe tasks-vision 1.2.3 and the hand model
   - Check the package integrity against the npm registry, copy `vision_bundle.mjs`, `wasm/` and `LICENSE`, download `hand_landmarker.task` (float16, latest)
   - Write `vendor/mediapipe/README.md` with each file's size and sha256
   - _Requirements: 7.1, 7.2, 7.3_
 
-- [ ] 2. Pin the vendor files in a test
+- [x] 2. Pin the vendor files in a test
   - `tests/hand-vendor.test.mjs` checks each file's size and sha256 and that no other files are present
   - _Requirements: 7.3, 8.2_
 
