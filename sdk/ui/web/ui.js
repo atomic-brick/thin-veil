@@ -8,7 +8,11 @@ import { createMessages } from './messages.js';
 import { saveSettings } from './settings.js';
 import {
   settingsFieldset, startScreen, settingsScreen, permissionScreen, calibrationScreen, menuScreen, endScreen,
+  errorScreen, uprightScreen,
 } from './screens.js';
+
+/** A phone in landscape: a touch screen, wider than tall, and not tablet height. Desktops never match. */
+const LANDSCAPE_PHONE = '(orientation: landscape) and (pointer: coarse) and (max-height: 600px)';
 
 /**
  * @typedef {object} Events  The events bus, as the shared contract describes it.
@@ -50,6 +54,7 @@ import {
  *   Shows the calibration prompt, calls options.calibrate() inside the
  *   Calibrate tap, and resolves on calibration:completed.
  * @property {() => void} showMenu  Shows the scenario menu.
+ * @property {(message: string) => void} showError  Shows the error screen with the message, and Reload.
  */
 
 function describeValue(value) {
@@ -110,6 +115,8 @@ export function createUi(options) {
   let current = null;
   let settingsButton = null;
   let started = false;
+  let upright = null;
+  let landscapeQuery = null;
 
   function applySettings() {
     root.classList.toggle('tv-ui-reduce-motion', settings.reduceMotion === true);
@@ -144,6 +151,33 @@ export function createUi(options) {
     });
     root.append(dialog);
     dialog.showModal();
+    raiseUpright();
+  }
+
+  /** Shows the upright message while a phone is in landscape, and removes it when it's upright. */
+  function updateUpright() {
+    if (landscapeQuery?.matches) {
+      if (upright) return;
+      const dialog = uprightScreen();
+      upright = dialog;
+      dialog.addEventListener('close', () => {
+        if (upright === dialog && !dialog.open) dialog.showModal();
+      });
+      root.append(dialog);
+      dialog.showModal();
+    } else if (upright) {
+      const dialog = upright;
+      upright = null;
+      dialog.close();
+      dialog.remove();
+    }
+  }
+
+  /** Reopens the upright message, so it's the last dialog opened and stays above every other screen. */
+  function raiseUpright() {
+    if (!upright) return;
+    upright.close();
+    upright.showModal();
   }
 
   function closeScreen() {
@@ -297,11 +331,28 @@ export function createUi(options) {
         if (started) showEnd(typeof result === 'string' ? result : '');
       });
     }));
+    if (typeof matchMedia === 'function') {
+      landscapeQuery = matchMedia(LANDSCAPE_PHONE);
+      landscapeQuery.addEventListener('change', updateUpright);
+    }
+    updateUpright();
     showStart();
+  }
+
+  function showError(message) {
+    // An error can come before start(), so the screen doesn't wait for anything.
+    if (!root.isConnected) {
+      loadStylesheet();
+      document.body.append(root);
+    }
+    openScreen(errorScreen({ message: String(message ?? ''), onReload: () => location.reload() }));
   }
 
   function stop() {
     for (const remove of removers.splice(0)) remove();
+    landscapeQuery?.removeEventListener('change', updateUpright);
+    landscapeQuery = null;
+    upright = null;
     closeScreen();
     revokeDownloads();
     messages?.stop();
@@ -324,5 +375,6 @@ export function createUi(options) {
     hideLoading: () => messages?.hideLoading(),
     askCalibration,
     showMenu,
+    showError,
   };
 }

@@ -2,7 +2,7 @@
 // elements and call the functions they're given; ui.js opens and closes them.
 
 import {
-  SETTING_LABELS, PRIVACY_MESSAGE, MOTION_MESSAGE, SCENE_HEADINGS, resultTitle, sceneRows, timelineRows,
+  SETTING_LABELS, PRIVACY_MESSAGE, MOTION_MESSAGE, UPRIGHT_MESSAGE, SCENE_HEADINGS, resultTitle, sceneRows, timelineRows,
 } from '../core.js';
 import { el, button, actions, screen } from './dom.js';
 
@@ -131,4 +131,24 @@ export function endScreen({ result, report, downloads, next }) {
   }));
   children.push(actions([...links, button(next.text, next.onClick, { primary: true })]));
   return screen('tv-ui-end', resultTitle(result), [], children);
+}
+
+/**
+ * The error screen: what went wrong, and Reload.
+ * @param {{ message: string, onReload: () => void }} options
+ * @returns {HTMLDialogElement}
+ */
+export function errorScreen({ message, onReload }) {
+  return screen('tv-ui-error', 'Something went wrong', [{ text: message }], [
+    actions([button('Reload', onReload, { primary: true })]),
+  ]);
+}
+
+/**
+ * The upright message, for phones in landscape. It has no buttons: it
+ * closes when the phone is upright again.
+ * @returns {HTMLDialogElement}
+ */
+export function uprightScreen() {
+  return screen('tv-ui-upright', UPRIGHT_MESSAGE, [{ text: 'This app works with your phone held upright.' }]);
 }
