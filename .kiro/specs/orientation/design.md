@@ -67,6 +67,8 @@ A small pure state machine: `waiting` until permission is answered or not needed
 
 At calibration, it stores the difference between the compass heading and the sensor heading. Later, the drift is how far that difference has moved. The correction moves toward the drift by at most 1° per second, and readings that jump more than 20° are ignored. iOS gives `webkitCompassHeading`, clockwise in degrees, which is turned into the SDK's counter-clockwise radians. Android gives `deviceorientationabsolute`, which goes through the same rotation math as the normal readings.
 
+Orientation reads the compass, because it already has the sensor listeners and the rotation math, and calibration can't import it (`core/compass.js`). It pairs each compass heading with the phone's own heading at that moment, only while the view is within 30° of level, where headings are steady. Calibration's `web.js` polls that pair 4 times a second, runs the pure drift step in its `core.js`, and passes the correction back with `orientation.setHeadingCorrection()`.
+
 ## Testing
 
 Pure files are tested in Node with `node:test`: known poses, equivalent angle sets, calibrate-then-turn, tilt and roll, smoothing at different rates, drag and key directions, sensor timeouts and denial, the event sequence, and synthetic compass drift. `web.js` can't be imported by tests (structure.md), so it's checked by `npm run check`, a smoke run in Node with stubbed browser objects that isn't committed, and the device checklist in `integration-notes.md`.

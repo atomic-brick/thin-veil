@@ -3,7 +3,8 @@
 // in core/, and this file only connects it to the browser.
 
 import { deviceRotation } from './core/device.js';
-import { eulerYXZ } from './core/math.js';
+import { eulerYXZ, multiply, rotationY } from './core/math.js';
+import { iosCompassHeading, absoluteCompassHeading, compassSample } from './core/compass.js';
 import { NO_REFERENCE, recordReference, applyReference } from './core/reference.js';
 import { createSmoothing, smoothRotation, SMOOTHING_MS } from './core/smoothing.js';
 import {
@@ -43,7 +44,10 @@ import {
  * @property {() => SensorStatus} getSensorStatus  'waiting', 'available' or 'missing'.
  * @property {() => Promise<'available' | 'missing'>} ready  Resolves once the sensor status is known.
  * @property {() => Promise<Permission>} requestPermission  Asks for motion permission. Call it directly in a tap.
- * @property {() => void} recenter  Makes the current view forward and level.
+ * @property {() => void} recenter  Makes the current view forward and level, and clears the heading correction.
+ * @property {() => ({ compass: number, sensor: number, time: number } | null)} getCompassSample
+ *   The latest compass heading paired with the phone's own heading, for calibration's drift helper, or null without a compass.
+ * @property {(radians: number) => void} setHeadingCorrection  Turns the phone's view left by this angle, to undo drift.
  */
 
 /**
@@ -58,6 +62,10 @@ export function createOrientation(options = {}) {
   let sensors = createSensors();
   let smoothed = createSmoothing(smoothing);
   let reference = NO_REFERENCE;
+  let correction = 0;
+  /** The latest phone rotation before smoothing, to pair with compass readings. */
+  let latest = null;
+  let compass = null;
   let look = createLook();
   const heldKeys = new Set();
   let lastStep = null;
@@ -118,7 +126,23 @@ export function createOrientation(options = {}) {
     const reading = { alpha: event.alpha, beta: event.beta, gamma: event.gamma };
     setSensors(readingArrived(sensors, reading));
     if (sensors.status !== 'available' || !isValidReading(reading)) return;
-    smoothed = smoothRotation(smoothed, deviceRotation(reading, screenAngle()), now());
+    latest = deviceRotation(reading, screenAngle());
+    smoothed = smoothRotation(smoothed, latest, now());
+    // iOS puts its compass heading on the same readings.
+    const heading = iosCompassHeading(event.webkitCompassHeading, event.webkitCompassAccuracy);
+    if (heading !== null) takeCompass(heading);
+  }
+
+  /** Android Chrome sends compass-based readings as a separate event. */
+  function onAbsoluteOrientation(event) {
+    const reading = { alpha: event.alpha, beta: event.beta, gamma: event.gamma };
+    if (sensors.status !== 'available' || !latest || !isValidReading(reading)) return;
+    takeCompass(absoluteCompassHeading(reading, screenAngle()));
+  }
+
+  function takeCompass(heading) {
+    const sample = compassSample(heading, latest);
+    if (sample) compass = { ...sample, time: now() };
   }
 
   /** Turns the view for the arrow keys held since the last step. */
@@ -206,6 +230,7 @@ export function createOrientation(options = {}) {
       setSensors(sensorsUnsupported(sensors));
     } else {
       listen(window, 'deviceorientation', onOrientation);
+      listen(window, 'deviceorientationabsolute', onAbsoluteOrientation);
       if (typeof Orientation.requestPermission !== 'function') {
         setSensors(permissionAnswered(sensors, 'not-needed', now()));
       }
@@ -295,13 +320,16 @@ export function createOrientation(options = {}) {
 
   function getRotation() {
     step();
-    const q = viewRotation(mode(), look, phoneRotation());
+    const phone = phoneRotation();
+    const corrected = phone && correction !== 0 ? multiply(rotationY(correction), phone) : phone;
+    const q = viewRotation(mode(), look, corrected);
     return { x: q.x, y: q.y, z: q.z, w: q.w };
   }
 
   function recenter() {
     step();
     look = recenterLook(look);
+    correction = 0;
     if (sensors.status === 'available' && smoothed.rotation) reference = recordReference(smoothed.rotation);
   }
 
@@ -314,5 +342,9 @@ export function createOrientation(options = {}) {
     ready,
     requestPermission,
     recenter,
+    getCompassSample: () => (compass ? { ...compass } : null),
+    setHeadingCorrection: (radians) => {
+      correction = Number.isFinite(radians) ? radians : 0;
+    },
   };
 }

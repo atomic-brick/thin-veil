@@ -44,9 +44,11 @@ One task per commit, with its box ticked in that commit. Each task that adds pur
   - `calibrate()`: permission first, inside the tap, then `ready()`, `recenter()` and the event
   - Covers 4.1, 4.9, 7.2, 7.3
 
-- [ ] 9. Compass drift helper (optional, cut 2 in product.md)
-  - Pure drift correction in `sdk/calibration/core.js`, and the compass listeners in `sdk/calibration/web.js`
+- [x] 9. Compass drift helper (optional, cut 2 in product.md)
+  - Pure drift correction in `sdk/calibration/core.js`, and the polling in `sdk/calibration/web.js`
+  - The compass listeners in `sdk/orientation/web.js`, with pure heading conversions in `sdk/orientation/core/compass.js`, since calibration can't import orientation
   - `tests/calibration-compass.test.mjs`: synthetic drift is corrected at 1° per second at most, jumps over 20° are ignored, no compass changes nothing, recalibrating clears it
+  - `tests/orientation-compass.test.mjs`: iOS and Android headings agree, accuracy and tilt limits
   - Covers 8.1, 8.2, 8.3, 8.4
 
 - [ ] 10. Integration notes

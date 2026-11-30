@@ -2,7 +2,10 @@
 // current tilt as level, and tells the rest of the SDK. Browser code: the
 // state is in core.js, and the sensors and the math are in orientation.
 
-import { createCalibrationState, completeCalibration, isCalibrated } from './core.js';
+import { createCalibrationState, completeCalibration, isCalibrated, createDrift, driftReading } from './core.js';
+
+/** How often the compass drift helper looks for a new compass reading, in milliseconds. */
+const COMPASS_POLL_MS = 250;
 
 /**
  * @typedef {import('./core.js').CalibrationResult} CalibrationResult
@@ -14,6 +17,8 @@ import { createCalibrationState, completeCalibration, isCalibrated } from './cor
  * @property {() => Promise<'granted' | 'denied' | 'not-needed'>} requestPermission
  * @property {() => Promise<'available' | 'missing'>} ready
  * @property {() => void} recenter
+ * @property {() => ({ compass: number, sensor: number, time: number } | null)} [getCompassSample]  Used by the optional compass drift helper.
+ * @property {(radians: number) => void} [setHeadingCorrection]  Used by the optional compass drift helper.
  */
 
 /**
@@ -44,6 +49,20 @@ export function createCalibration(options) {
 
   let state = createCalibrationState();
   let pending = null;
+  let drift = createDrift();
+  let lastSampleTime = null;
+  let poll = null;
+  const hasCompass = typeof orientation.getCompassSample === 'function' && typeof orientation.setHeadingCorrection === 'function';
+
+  /** The compass drift helper: moves the heading correction toward the compass, slowly. */
+  function followCompass() {
+    if (!isCalibrated(state)) return;
+    const sample = orientation.getCompassSample();
+    if (!sample || sample.time === lastSampleTime) return;
+    lastSampleTime = sample.time;
+    drift = driftReading(drift, sample, sample.time);
+    orientation.setHeadingCorrection(drift.correction);
+  }
 
   async function finish(permissionRequest) {
     const permission = await permissionRequest;
@@ -51,6 +70,13 @@ export function createCalibration(options) {
     orientation.recenter();
     const done = completeCalibration(state, { permission, sensorStatus });
     state = done.state;
+    // Recalibrating clears drift. The compass reading from now is the baseline that later drift is measured from.
+    drift = createDrift();
+    lastSampleTime = null;
+    if (hasCompass) {
+      orientation.setHeadingCorrection(0);
+      followCompass();
+    }
     events?.emit(done.event.name, done.event.detail);
     return done.result;
   }
@@ -72,9 +98,19 @@ export function createCalibration(options) {
     return pending;
   }
 
+  function start() {
+    if (hasCompass && poll === null) poll = setInterval(followCompass, COMPASS_POLL_MS);
+    return Promise.resolve();
+  }
+
+  function stop() {
+    if (poll !== null) clearInterval(poll);
+    poll = null;
+  }
+
   return {
-    start: () => Promise.resolve(),
-    stop: () => {},
+    start,
+    stop,
     calibrate,
     isCalibrated: () => isCalibrated(state),
   };
