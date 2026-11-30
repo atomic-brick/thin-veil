@@ -67,3 +67,13 @@ This file records how Kiro's specs, steering and hooks were used to build ThinVe
 - **Shared contracts in the prompt:** every window's prompt included the same shared contracts. The specs refer to them for each component's factory function, the options it gets, such as the event bus, the heading and the player's settings, and the events it sends. For example, `.kiro/specs/steps/requirements.md` says movement gets the event bus as `options.events` and the heading as `options.getHeading()`, and sends `steps:taken`.
 - **Gaps listed, not decided:** where a spec needs something the contracts don't cover, it lists it for review. `.kiro/specs/space/design.md` proposes a `sound:played` event so the ui can show captions, and asks the ui window to confirm the name of the sound setting.
 - **Spec review before any code:** each window wrote its spec first, and the user reviewed it before any code was written. On the four branches with commits so far, the spec is the first commit. The reviews of the steps and events-ui specs each added a second spec commit before any code: `docs: steps spec additions from review` and `docs: events-ui spec review changes`.
+
+## 6. Integration (Dec 1, 2026)
+
+**Branch:** `feature/integration`
+**Spec:** `.kiro/specs/integration/` (`requirements.md`, `design.md`, `tasks.md`), with tasks 1 to 10 in `tasks.md`
+
+- **Spec first, one task per commit:** the integration work is split into the ten tasks in `.kiro/specs/integration/tasks.md`. Each task has its own commit and its box ticked in that commit. For example, `0b153f4` is the optional timer and per-app settings (task 7), `5660093` is the watcher and the scenes check (task 8), and `040f16a` is the landing page (task 9).
+- **Integration notes feed the work:** each component's spec has an `integration-notes.md` (for example `.kiro/specs/steps/integration-notes.md`). The first integration tasks apply them: the ui reads hints from `hint:shown`, and movement gets `setBounds()` and `setPosition()`.
+- **Spec changes found while building:** the spec was extended after review: custom endings and the end screen delay, the optional timer (Pressure mode), and the watcher. The steering file `product.md` was updated to match (the `use` ability, `endings`, Pressure mode, and Fire Drill having no calm mode).
+- **A README example that is tested:** the README's "Using the SDK" section has a `scene.js` and a `main.js` example. `tests/integration-readme.test.mjs` reads them from the README, checks that the scene is valid and that `main.js` only imports names `sdk/index.js` exports.

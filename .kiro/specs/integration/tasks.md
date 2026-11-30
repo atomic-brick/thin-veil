@@ -28,5 +28,5 @@ One task per commit, with its box ticked in that commit. `npm test` and `npm run
   - Covers 11.5, 13.1, 13.2, 13.3
 - [x] 9. Root landing page: `index.html` and `index.css`
   - Covers 8.4
-- [ ] 10. Docs: `product.md`, README "Using the SDK", `KIRO_USAGE.md`
+- [x] 10. Docs: `product.md`, README "Using the SDK", `KIRO_USAGE.md`
   - Covers 9.1–9.3

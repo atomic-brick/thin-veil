@@ -6,7 +6,7 @@ Remember Google Cardboard? ThinVeil is that, without the cardboard, and with you
 
 It's for developers who want to build phone-based experiences in a virtual space, such as games, tours, training or education, without writing sensor, motion or computer-vision code. The developer provides the virtual space and what happens when the player interacts. The SDK handles the sensors, calibration, movement, hand input and object interaction.
 
-**Status:** early setup. The folders are in place, but the SDK and the apps aren't built yet. ThinVeil is being built for Kiroween 2026, in the Skeleton Crew category.
+**Status:** being built for Kiroween 2026, in the Skeleton Crew category. The SDK's components are joined in `sdk/index.js`, and touch and mouse stand in for the camera hand until the hand component is added. The two apps are in progress.
 
 ## Use cases
 
@@ -15,6 +15,52 @@ It's for developers who want to build phone-based experiences in a virtual space
 - Education and museums.
 - Real estate walkthroughs.
 - Product viewing.
+
+## Using the SDK
+
+An app is a folder in `apps/` with an `index.html`, a `scene.js` that describes the space as plain data, and a `main.js` that says what happens when the player interacts. Apps import only `sdk/index.js`.
+
+`scene.js`, with one scene:
+
+```js
+export const scene = {
+  title: 'My room',
+  endings: { win: { title: 'You got out', text: 'The door swings open.' }, delaySeconds: 2 },
+  scenes: [{
+    id: 'room',
+    title: 'Room',
+    room: { size: [4, 2.6, 4] },
+    objects: [
+      { id: 'brass-key', shape: 'sphere', size: [0.15, 0.15, 0.15], position: [-1, 1.5, -1.5], color: '#d4af37', abilities: { pickUp: true } },
+      { id: 'lock', shape: 'box', size: [0.3, 0.3, 0.1], position: [1, 1.5, -1.9], abilities: { accept: { accepts: ['brass-key'], hint: 'It needs a key.' } } },
+      { id: 'door', shape: 'box', size: [0.9, 2, 0.08], position: [0, 1, 1.96], abilities: { open: { locked: true, hint: 'Locked.', slide: [0.9, 0, 0] } } },
+    ],
+  }],
+};
+```
+
+`main.js`:
+
+```js
+import { startApp, on, open, endGame } from '../../sdk/index.js';
+import { scene } from './scene.js';
+
+on('object:accepted', 'lock', () => open('door'));
+on('object:opened', 'door', () => endGame('win'));
+
+startApp({ scene });
+```
+
+`startApp` shows the start screen, asks for motion permission when the browser needs it, calibrates, loads the scene (or a scenario menu when there are several scenes), and ends with a session report. `on`, `show`, `hide`, `open`, `setText`, `endGame`, `playSound` and `stopSound` are the helpers for rules.
+
+The page needs `sdk/support.js` (it says why when a browser can't run ThinVeil), an import map for Three.js, and a Content-Security-Policy that holds the import map's hash. `tests/fixtures/sdk-demo/index.html` is a page that works, and `npm run check` tells you the right hash when it's wrong.
+
+- **Scene format:** every field and its default are in `sdk/space/core/scene-format.js`. `npm run check` validates each app's `scene.js` and says where each problem is and how to fix it.
+- **Shapes or models:** an object can be a built-in shape, as above, or a `.glb` model, so an app can be played before it has any assets.
+- **Addons:** `addons: { timer: { seconds: 600 } }` adds a countdown that ends the game with `timeout`. Add `optional: { label: 'Pressure mode', default: false }` to make it the player's choice, with a toggle on the start screen. `addons: { watcher: { position: [1.5, 0, -2], parts: [...] } }` adds a figure that watches, and comes to the player when time runs out. See each addon's README.
+- **Endings:** `endings` sets the end screen's title and text for `win`, `lose` and `timeout`, and a pause before it. A scene can have its own.
+- **Settings:** the player's settings are saved on the device under a key with the app's folder in it, so two apps don't share them. An app that doesn't set `calmMode: true` shows no calm mode toggle.
+- **A copy to start from:** `tests/fixtures/sdk-demo/` is a small app made only of shapes, with two scenes, rules, endings, the timer and the watcher. `node tests/fixtures/sdk-demo/headless.mjs` plays it through in a headless Edge or Chrome.
 
 ## Folder layout
 
@@ -96,7 +142,7 @@ Kiro can make a new ThinVeil app with you through an interview. In a Kiro chat, 
 
 Kiro writes nothing until you confirm a summary of your answers. It then writes the app's spec in `.kiro/specs/<app-name>/` for you to review. Once you approve the spec, Kiro creates `apps/<app-name>/` and `tests/<app-name>.test.mjs`, and runs the tests and checks.
 
-The app files need the SDK's scene format, which comes with the space component. Until the SDK has one, Kiro stops after writing the spec.
+The app files use the SDK's scene format, in `sdk/space/core/scene-format.js`.
 
 ## How Kiro was used
 
