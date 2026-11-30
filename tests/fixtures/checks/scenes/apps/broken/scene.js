@@ -1,8 +1,9 @@
 // Broken on purpose: an unknown ability, a model named with the wrong case, a
-// sound with no caption and no file, an addon that isn't built, and timer
-// settings the timer's own check rejects.
+// sound with no caption and no file, an addon that isn't built, timer
+// settings the timer's own check rejects, and an addon whose settings are
+// missing a field and name a model that doesn't exist.
 export const scene = {
-  addons: { timer: { seconds: 0 }, watcher: {} },
+  addons: { timer: { seconds: 0 }, watcher: {}, ghost: { model: 'assets/ghost.glb' } },
   scenes: [{
     id: 'room',
     title: 'Room',

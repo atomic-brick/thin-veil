@@ -13,6 +13,8 @@ import { checkInline } from '../scripts/checks/inline.mjs';
 import { checkPaths } from '../scripts/checks/paths.mjs';
 import { checkImports } from '../scripts/checks/imports.mjs';
 import { validateScene } from '../sdk/space/core/scene-format.js';
+import { watcherProblems } from '../sdk/addons/watcher/core.js';
+import { checkTimerSettings } from '../sdk/addons/timer/core.js';
 import { scene } from './fixtures/sdk-demo/scene.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -81,7 +83,9 @@ test('the demo scene is valid, uses only shapes, and every file it names exists'
       return false;
     }
   };
-  assert.deepEqual(validateScene(scene, { fileExists: exists, addonNames: ['timer'] }), []);
+  assert.deepEqual(validateScene(scene, { fileExists: exists, addonNames: ['timer', 'watcher'] }), []);
+  assert.deepEqual(watcherProblems(scene.addons.watcher), []);
+  assert.deepEqual(checkTimerSettings(scene.addons.timer), { seconds: 600, optional: { label: 'Pressure mode', default: false } });
   for (const entry of scene.scenes) {
     for (const object of entry.objects ?? []) assert.equal(object.model, undefined, `${entry.id}/${object.id} is a shape`);
   }

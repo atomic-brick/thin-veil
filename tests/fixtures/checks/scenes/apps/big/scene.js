@@ -1,7 +1,7 @@
-// A valid scene, with a sound from the app's assets and the timer addon.
+// A valid scene, with a sound from the app's assets and two addons.
 export const scene = {
   title: 'Big',
-  addons: { timer: { seconds: 60 } },
+  addons: { timer: { seconds: 60 }, ghost: { position: [1, 0, -2] } },
   scenes: [{
     id: 'hall',
     title: 'Hall',

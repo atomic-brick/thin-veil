@@ -10,7 +10,20 @@ export const scene = {
   calmMode: true,
   walking: true,
   // The countdown is the player's choice: the start screen has a Pressure mode toggle, off to start with.
-  addons: { timer: { seconds: 600, optional: { label: 'Pressure mode', default: false } } },
+  addons: {
+    timer: { seconds: 600, optional: { label: 'Pressure mode', default: false } },
+    // A pale figure in the back corner, built from shapes. When time runs out, she comes to the player.
+    watcher: {
+      position: [1.9, 0, 1.5],
+      turnToPlayer: true,
+      approach: { seconds: 2 },
+      parts: [
+        { shape: 'cylinder', size: [0.56, 0.95, 0.5], position: [0, 0.475, 0], color: '#6d6d72' },
+        { shape: 'box', size: [0.34, 0.5, 0.22], position: [0, 1.2, 0], color: '#77777c' },
+        { shape: 'sphere', size: [0.2, 0.25, 0.21], position: [0, 1.65, 0.01], color: '#ece8e1' },
+      ],
+    },
+  },
   // The words on the end screen, with a 3 second pause for the player to see what happened.
   endings: {
     win: { title: 'You got out', text: 'The door swings open.' },

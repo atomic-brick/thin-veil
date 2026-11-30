@@ -8,7 +8,7 @@ import { scene } from './scene.js';
 /** The events the headless check looks at. */
 const WATCHED = [
   'calibration:completed', 'scene:loaded', 'object:picked', 'object:accepted', 'object:rejected', 'object:opened',
-  'hint:shown', 'sound:played', 'steps:taken', 'game:ended', 'hand:tapped', 'hand:held',
+  'hint:shown', 'sound:played', 'steps:taken', 'game:ended', 'hand:tapped', 'hand:held', 'watcher:approached',
 ];
 /** Each watched event with its detail and the time it happened, on the page's clock. */
 const seen = [];

@@ -19,8 +19,13 @@ const megabytes = (bytes) => (bytes / (1024 * 1024)).toFixed(1);
 let loadCount = 0;
 const load = (project, rel) => import(`${pathToFileURL(join(project.root, rel)).href}?check=${++loadCount}`);
 
-/** 'timer' → 'checkTimerSettings', 'night-light' → 'checkNightLightSettings'. */
-const checkFunctionName = (addon) => `check${addon.split('-').map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join('')}Settings`;
+const pascal = (addon) => addon.split('-').map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join('');
+
+/** 'timer' → 'checkTimerSettings', 'night-light' → 'checkNightLightSettings': an addon's check that throws on bad settings. */
+const checkFunctionName = (addon) => `check${pascal(addon)}Settings`;
+
+/** 'watcher' → 'watcherProblems': an addon's check that lists every problem, each with where it is. */
+const problemsFunctionName = (addon) => `${pascal(addon).charAt(0).toLowerCase()}${pascal(addon).slice(1)}Problems`;
 
 /**
  * The addons that exist: the folders in sdk/addons/ with an index.js, which
@@ -35,26 +40,45 @@ export function addonNamesOf(project) {
     .sort();
 }
 
-/** Checks each addon's settings with the check function its core.js exports, when it has one. */
-async function checkAddonSettings(project, file, scene, addonNames) {
+/**
+ * Checks each addon's settings with what its core.js exports: `<name>Problems(settings)`, which lists
+ * every problem as { where, message }, such as the watcher's, or `check<Name>Settings(settings)`, which
+ * throws on the first, such as the timer's. An addon whose settings name a model file also gets the
+ * same exact-case file lookup as the scene's own models.
+ * @param {(path: string) => boolean} fileExists  The scene's lookup, which reports a name with the wrong case.
+ */
+async function checkAddonSettings(project, file, scene, addonNames, fileExists) {
   const problems = [];
   const addons = scene?.addons;
   if (addons === null || typeof addons !== 'object' || Array.isArray(addons)) return problems;
   for (const [name, settings] of Object.entries(addons)) {
+    // validateScene already says when an addon's settings aren't an object.
+    if (settings === null || typeof settings !== 'object' || Array.isArray(settings)) continue;
     const core = `sdk/addons/${name}/core.js`;
     if (!addonNames.includes(name) || !project.fileSet.has(core)) continue;
-    let check;
+    let module;
     try {
-      check = (await load(project, core))[checkFunctionName(name)];
+      module = await load(project, core);
     } catch (error) {
       problems.push({ file, message: `scene.addons.${name}: ${core} couldn't be loaded to check the settings (${error instanceof Error ? error.message : error}).` });
       continue;
     }
-    if (typeof check !== 'function') continue;
-    try {
-      check(settings);
-    } catch (error) {
-      problems.push({ file, message: `scene.addons.${name}: ${error instanceof Error ? error.message : error}` });
+    const listProblems = module[problemsFunctionName(name)];
+    const check = module[checkFunctionName(name)];
+    if (typeof listProblems === 'function') {
+      for (const { where, message } of listProblems(settings)) problems.push({ file, message: `scene.addons.${name}.${where}: ${message}` });
+    } else if (typeof check === 'function') {
+      try {
+        check(settings);
+      } catch (error) {
+        problems.push({ file, message: `scene.addons.${name}: ${error instanceof Error ? error.message : error}` });
+      }
+    }
+    // A model the addon draws must be in assets/, with exactly the right case. A path the addon's own check
+    // already found wrong isn't looked up, so one mistake is reported once.
+    const modelProblem = problems.some((problem) => problem.message.startsWith(`scene.addons.${name}.model`));
+    if (typeof settings.model === 'string' && !modelProblem && !fileExists(settings.model)) {
+      problems.push({ file, message: `scene.addons.${name}.model: "${settings.model}" doesn't exist. Add the file to the app's assets/ folder, or fix the path. File names must match exactly, including capitals.` });
     }
   }
   return problems;
@@ -91,7 +115,7 @@ export async function checkSceneFile(project, app, addonNames) {
   for (const { where, message } of validateScene(scene, { fileExists, addonNames })) {
     problems.push({ file, message: `${where}: ${message}` });
   }
-  problems.push(...await checkAddonSettings(project, file, scene, addonNames));
+  problems.push(...await checkAddonSettings(project, file, scene, addonNames, fileExists));
   return problems;
 }
 

@@ -17,6 +17,7 @@ import { createOrientation } from './orientation/index.js';
 import { createCalibration } from './calibration/index.js';
 import { createMovement } from './steps/index.js';
 import { createSpace, validateScene, formatProblems, walkingArea } from './space/index.js';
+import { checkWatcherSettings } from './addons/watcher/core.js';
 
 /**
  * The addons that exist, each loaded only when scene.js switches it on. A
@@ -24,6 +25,7 @@ import { createSpace, validateScene, formatProblems, walkingArea } from './space
  */
 const ADDONS = {
   timer: () => import('./addons/timer/index.js'),
+  watcher: () => import('./addons/watcher/index.js'),
 };
 
 /** A press shorter than this is a tap, and one kept this long is a hold, in milliseconds. */
@@ -328,6 +330,17 @@ export async function startApp(options) {
 
   let ui = null;
 
+  /** The watcher's approach when time runs out, { seconds }, or null when the app has no watcher or its approach is off. */
+  function watcherApproach() {
+    if (!scene.addons?.watcher) return null;
+    try {
+      return checkWatcherSettings(scene.addons.watcher).approach;
+    } catch {
+      // startAddons reports invalid watcher settings, so there's nothing to wait for.
+      return null;
+    }
+  }
+
   function showFailure(error) {
     console.error(error);
     ui?.hideLoading();
@@ -402,7 +415,12 @@ export async function startApp(options) {
     calibrate,
     onScenario,
     // The scene's own endings come before the app's, for the scene the game ended in.
-    getEnding: (result) => endingFor(scene.endings, entries.find((entry) => entry.id === space.getSceneId())?.endings, result),
+    getEnding: (result) => {
+      const ending = endingFor(scene.endings, entries.find((entry) => entry.id === space.getSceneId())?.endings, result);
+      const approach = result === 'timeout' && !settings.calm ? watcherApproach() : null;
+      // The watcher's reveal comes first: the end screen waits for it, or for a little longer than it takes.
+      return approach ? { ...ending, waitFor: { event: 'watcher:approached', timeoutSeconds: approach.seconds + 1 } } : ending;
+    },
   });
   listen('sound:played', (detail) => {
     if (typeof detail?.caption === 'string') ui.showCaption(detail.caption);
@@ -437,7 +455,8 @@ export async function startApp(options) {
     appRules?.({ ...helpers, events, settings });
     await orientation.start();
     await calibration.start();
-    addons = await startAddons(scene, { events, settings, scene, ...helpers });
+    // The watcher asks the space for its figure, which the space can add before it starts.
+    addons = await startAddons(scene, { events, settings, scene, movement, space: { addActor: space.addActor }, ...helpers });
     app.addons = addons;
     await ui.start();
   } catch (error) {

@@ -358,6 +358,26 @@ try {
   check('the hall\'s endings replace the study\'s title, and the app\'s text fills the rest', hallEnd && hallEnd.includes('Hall cleared') && hallEnd.includes('The door swings open.') && !hallEnd.includes('You got out'), hallEnd);
   check('with no delay, there was no input block', await evaluate('document.querySelector(".tv-ui-block") === null'));
 
+  // Time runs out in the hall, with the watcher on: the end screen waits for her reveal. The page's own
+  // timer is far from timing out, so this sends the same game:ended { result: 'timeout' } the timer sends.
+  const loadedBefore = await countOf('scene:loaded');
+  await clickButton('Back to scenarios');
+  await clickButton('Hall');
+  check('picking the hall again loads it', await waitFor(`window.thinVeilDemo.seen.filter((e) => e.name === "scene:loaded").length > ${loadedBefore}`, 30_000));
+  const watcherStart = await evaluate('window.thinVeilDemo.app.addons.watcher.getPose()');
+  await evaluate('window.endShownAt = null; window.thinVeilDemo.app.events.emit("game:ended", { result: "timeout" }); true');
+  const holding = await waitFor('document.querySelector(".tv-ui-block") !== null', 2000);
+  const notYet = await evaluate('document.querySelector("dialog.tv-ui-end") === null');
+  check('on a timeout with the watcher on, input is blocked and the end screen waits for her', holding && notYet, { holding, notYet });
+  const timeoutEnd = await waitFor('document.querySelector("dialog.tv-ui-end[open]")?.innerText', 30_000);
+  const arrival = await evaluate('({ ended: window.thinVeilDemo.seen.filter((e) => e.name === "game:ended").at(-1).at, approached: window.thinVeilDemo.seen.filter((e) => e.name === "watcher:approached").at(-1)?.at ?? null, shown: window.endShownAt })');
+  const pose = await evaluate('window.thinVeilDemo.app.addons.watcher.getPose()');
+  check('the end screen shows the timeout words, after her reveal or after its fallback', timeoutEnd && timeoutEnd.includes('Out of time') && timeoutEnd.includes('The lights go out.'), timeoutEnd);
+  check('it waited for the watcher: not before the approach could end, and not before her arrival unless the fallback came first',
+    arrival.shown - arrival.ended >= 1900 && (arrival.approached === null ? arrival.shown - arrival.ended >= 2900 : arrival.shown >= arrival.approached - 50), arrival);
+  check('the watcher left her corner for the player', Math.hypot(pose.position[0] - watcherStart.position[0], pose.position[2] - watcherStart.position[2]) > 0.3, { watcherStart, pose });
+  check('the input block is gone after the wait', await evaluate('document.querySelector(".tv-ui-block") === null'));
+
   check('no errors in the console', errors.length === 0, errors);
   const log = await evaluate('window.thinVeilDemo.seen.map((e) => e.name + " " + JSON.stringify(e.detail))');
   console.log(`\nEvents:\n  ${log.join('\n  ')}`);

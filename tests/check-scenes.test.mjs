@@ -27,7 +27,23 @@ test('a valid scene.js passes, and an app without one is skipped', async () => {
 });
 
 test('the addons are the folders in sdk/addons/ with an index.js', () => {
-  assert.deepEqual(addonNamesOf(fixture('scenes')), ['timer']);
+  assert.deepEqual(addonNamesOf(fixture('scenes')), ['ghost', 'timer']);
+});
+
+test('an addon that lists its problems, as the watcher does, has each reported with where it is', async () => {
+  const messages = messagesFor((await checkScenes(fixture('scenes'))).problems, 'apps/broken/scene.js');
+  assert.ok(messages.includes('scene.addons.ghost.position: is needed: [x, y, z] in metres, such as [1.5, 0, -1.8].'), messages.join('\n'));
+});
+
+test('a model an addon draws must exist, and a file named with different case is reported once', async () => {
+  const messages = messagesFor((await checkScenes(fixture('scenes'))).problems, 'apps/broken/scene.js');
+  const missing = messages.filter((message) => message.startsWith('scene.addons.ghost.model:'));
+  assert.equal(missing.length, 1, messages.join('\n'));
+  assert.match(missing[0], /^scene\.addons\.ghost\.model: "assets\/ghost\.glb" doesn't exist\. Add the file to the app's assets\/ folder, or fix the path\. File names must match exactly, including capitals\.$/);
+});
+
+test('addon settings that are valid pass, and the check leaves a valid app alone', async () => {
+  assert.deepEqual(messagesFor((await checkScenes(fixture('scenes'))).problems, 'apps/big/scene.js'), []);
 });
 
 test('a broken scene.js fails with each problem, where it is and how to fix it', async () => {
