@@ -1,13 +1,19 @@
 // createSpace(options): the virtual space from an app's scene.js. It renders
 // the current scene into the container, with the camera driven by
-// orientation and movement. Browser code: the logic lives in ../core/.
+// orientation and movement, and targets objects with the screen center or
+// the hand point. Browser code: the logic lives in ../core/.
 
-import { PerspectiveCamera, Scene, WebGLRenderer } from 'three';
-import { validateScene, formatProblems } from '../core/scene-format.js';
+import { Box3, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import { validateScene, formatProblems, DEFAULTS } from '../core/scene-format.js';
+import { createAbilityState, targetableIds } from '../core/abilities.js';
+import { screenRay, pickTarget, growBox } from '../core/targeting.js';
 import { clampToArea, eyeHeight } from '../core/room.js';
+import { pulseScale } from '../core/motion.js';
 import { buildScene } from './build.js';
+import { createOverlay } from './overlay.js';
 
 const FOV = 70;
+const CENTER = Object.freeze({ x: 0.5, y: 0.5 });
 
 /**
  * @typedef {object} SpaceOptions
@@ -26,10 +32,14 @@ const FOV = 70;
  * @property {() => void} stop  Stops rendering and frees everything.
  * @property {(id: string) => Promise<void>} loadScene  Builds another scene from scene.js and replaces the current one, with fresh object states. Emits scene:loaded { id }.
  * @property {() => string | null} getSceneId  The current scene's id.
+ * @property {() => string | null} getTarget  The id of the object the player is pointing at.
  * @property {() => import('../core/room.js').Area | null} getBounds  The current walking area, which steps takes as `bounds.area`.
  */
 
 const describe = (value) => JSON.stringify(value) ?? String(value);
+
+/** True when the camera sees the hand and reports a usable point. */
+const handPointOf = (state) => (state?.visible && Number.isFinite(state.point?.x) && Number.isFinite(state.point?.y) ? state.point : null);
 
 /**
  * Creates the space. Nothing is drawn until start().
@@ -37,7 +47,7 @@ const describe = (value) => JSON.stringify(value) ?? String(value);
  * @returns {Space}
  */
 export function createSpace(options) {
-  const { scene: file, events, settings = {}, container = document.body, orientation = null, movement = null } = options ?? {};
+  const { scene: file, events, settings = {}, container = document.body, orientation = null, movement = null, hand = null } = options ?? {};
   if (file === null || typeof file !== 'object') {
     throw new TypeError("createSpace(options): options.scene is needed: the object your scene.js exports, from import { scene } from './scene.js'.");
   }
@@ -51,11 +61,20 @@ export function createSpace(options) {
   const world = new Scene();
   const camera = new PerspectiveCamera(FOV, 1, 0.05, 100);
   world.add(camera);
+  const overlay = createOverlay(world);
+  const scratchBox = new Box3();
 
   /** @type {WebGLRenderer | null} */
   let renderer = null;
-  /** @type {{ entry: import('../core/scene-format.js').SceneEntry, built: import('./build.js').BuiltScene } | null} */
+  /**
+   * @type {{ entry: import('../core/scene-format.js').SceneEntry, built: import('./build.js').BuiltScene,
+   *   state: import('../core/abilities.js').AbilityState } | null}
+   */
   let current = null;
+  /** @type {string | null} */
+  let target = null;
+  /** The targetable boxes from the last targeting pass, grown to the minimum size, by id. */
+  let targetBoxes = new Map();
   let startPromise = null;
   /** @type {{ id: string, promise: Promise<void> } | null} */
   let loading = null;
@@ -73,6 +92,47 @@ export function createSpace(options) {
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
+    overlay.setView(camera.fov, camera.aspect);
+  }
+
+  const reduceMotion = () => settings.reduceMotion ?? window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  const readHand = () => {
+    const state = hand?.getState?.();
+    return state && typeof state === 'object' ? state : null;
+  };
+
+  /** The nearest targetable object along the ray through the hand point, or the screen center. */
+  function findTarget(handState) {
+    targetBoxes = new Map();
+    if (!current || loading || current.state.ended) return null;
+    const ray = screenRay({ position: camera.position.toArray(), rotation: camera.quaternion, fov: camera.fov, aspect: camera.aspect }, handPointOf(handState) ?? CENTER);
+    const boxes = [];
+    for (const id of targetableIds(current.state)) {
+      const object = current.built.objects.get(id);
+      if (!object) continue;
+      scratchBox.setFromObject(object.holder);
+      if (scratchBox.isEmpty()) continue;
+      const box = { id, min: scratchBox.min.toArray(), max: scratchBox.max.toArray() };
+      boxes.push(box);
+      targetBoxes.set(id, growBox(box.min, box.max));
+    }
+    return pickTarget(ray, boxes, current.entry.reach ?? DEFAULTS.reach)?.id ?? null;
+  }
+
+  function updateTargeting(handState) {
+    target = findTarget(handState);
+    overlay.setReticle({ visible: handPointOf(handState) === null, active: target !== null });
+    overlay.setOutline(target === null ? null : targetBoxes.get(target) ?? null);
+  }
+
+  function updateMarkers(now) {
+    const ids = new Set(targetableIds(current.state));
+    const scale = pulseScale(now, reduceMotion());
+    for (const [id, object] of current.built.objects) {
+      if (!object.marker) continue;
+      object.marker.visible = ids.has(id);
+      object.marker.scale.setScalar(scale);
+    }
   }
 
   function placeCamera() {
@@ -87,18 +147,25 @@ export function createSpace(options) {
     camera.updateMatrixWorld();
   }
 
-  function frame() {
+  function frame(now) {
     if (!current || !renderer) return;
     placeCamera();
+    updateTargeting(readHand());
+    updateMarkers(now);
+    renderer.clear();
     renderer.render(world, camera);
+    renderer.clearDepth();
+    renderer.render(overlay.scene, overlay.camera);
   }
 
   function swapIn(built) {
+    overlay.release();
     if (current) {
       world.remove(current.built.root);
       current.built.dispose();
     }
-    current = { entry: built.entry, built };
+    target = null;
+    current = { entry: built.entry, built, state: createAbilityState(built.entry) };
     world.add(built.root);
     world.background = built.background;
     renderer.domElement.setAttribute('aria-label', [file.title, built.entry.title].filter(Boolean).join(': '));
@@ -111,6 +178,7 @@ export function createSpace(options) {
       throw new Error(`The space needs WebGL2, and this browser couldn't start it (${error instanceof Error ? error.message : error}). Try current Chrome, Edge, Firefox or Safari, with hardware acceleration on.`);
     }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.autoClear = false;
     const canvas = renderer.domElement;
     canvas.setAttribute('role', 'img');
     Object.assign(canvas.style, { display: 'block', width: '100%', height: '100%', touchAction: 'none', userSelect: 'none', webkitUserSelect: 'none', webkitTouchCallout: 'none' });
@@ -192,11 +260,13 @@ export function createSpace(options) {
     loading = null;
     renderer?.setAnimationLoop(null);
     for (const cleanup of cleanups.splice(0)) cleanup();
+    overlay.dispose();
     if (current) {
       world.remove(current.built.root);
       current.built.dispose();
       current = null;
     }
+    target = null;
     if (renderer) {
       renderer.dispose();
       renderer.forceContextLoss();
@@ -210,6 +280,7 @@ export function createSpace(options) {
     stop,
     loadScene,
     getSceneId: () => current?.entry.id ?? null,
+    getTarget: () => target,
     getBounds: () => (current ? { ...current.built.area } : null),
   };
 }

@@ -214,6 +214,64 @@ async function checkScenes() {
   holder.remove();
 }
 
+const EYE = 1.5;
+const FOV = 70;
+const frames = async (n = 3) => {
+  for (let k = 0; k < n; k++) await new Promise((done) => requestAnimationFrame(() => done()));
+};
+/** Turns the fake orientation to look at a point. */
+function aimAt([x, y, z]) {
+  const dx = x - position.x;
+  const dz = z - position.z;
+  look.yaw = Math.atan2(-dx, -dz);
+  look.pitch = Math.atan2(y - EYE, Math.hypot(dx, dz));
+}
+/** Where a point shows on the screen, from 0 to 1 across and down, for the current look. */
+function screenPoint([x, y, z]) {
+  const [cx, cy, cz] = [x - position.x, y - EYE, z - position.z];
+  // Undo the yaw, then the pitch.
+  const ax = Math.cos(look.yaw) * cx - Math.sin(look.yaw) * cz;
+  const az = Math.sin(look.yaw) * cx + Math.cos(look.yaw) * cz;
+  const by = Math.cos(look.pitch) * cy + Math.sin(look.pitch) * az;
+  const bz = -Math.sin(look.pitch) * cy + Math.cos(look.pitch) * az;
+  const tanHalf = Math.tan((FOV * Math.PI) / 360);
+  const aspect = view.clientWidth / view.clientHeight;
+  return { x: 0.5 + ax / (-bz * tanHalf * aspect) / 2, y: 0.5 - by / (-bz * tanHalf) / 2 };
+}
+const AIM = {
+  dial: [0, 1.45, -1.96],
+  key: [1.45, 0.92, -1.6],
+  chest: [-0.9, 0.2, -1.5],
+  drawer: [1.5, 0.6, -1.36],
+  note: [-1.97, 1.5, -0.5],
+  door: [0, 1.2, 1.95],
+  extinguisher: [1.6, 0.25, 0.8],
+  fire: [1.3, 0.25, 1.5],
+  bareWall: [-1, 2.2, -2],
+};
+async function targetAt(point) {
+  aimAt(point);
+  await frames();
+  return space.getTarget();
+}
+
+async function checkTargeting() {
+  for (const id of ['dial', 'key', 'chest', 'drawer', 'note', 'door']) {
+    const found = await targetAt(AIM[id]);
+    check(`the center ray targets the ${id}`, found === id, found);
+  }
+  check('a bare wall is no target', (await targetAt(AIM.bareWall)) === null);
+  check('the hidden prize in the chest isn\'t targeted', (await targetAt([-0.9, 0.5, -1.5])) === 'chest');
+  aimAt(AIM.dial);
+  handState.point = screenPoint(AIM.chest);
+  handState.visible = true;
+  await frames();
+  check('while the camera sees the hand, its point targets what is under it', space.getTarget() === 'chest', { target: space.getTarget(), point: handState.point });
+  handState.visible = false;
+  await frames();
+  check('without the hand, the center targets again', space.getTarget() === 'dial', space.getTarget());
+}
+
 async function runAuto() {
   await space.start();
   check('start() shows the first scene', space.getSceneId() === 'study', space.getSceneId());
@@ -230,10 +288,16 @@ async function runAuto() {
   check('a broken scene draws nothing', !document.querySelector('canvas + canvas'));
 
   await checkScenes();
-  await space.loadScene(finalScene);
-  look.yaw = finalScene === 'scan' ? -0.5 : 0;
-  look.pitch = -0.35;
-  await wait(300);
+  await space.loadScene('study');
+  await checkTargeting();
+  if (finalScene !== 'study') await space.loadScene(finalScene);
+  if (finalScene === 'scan') {
+    look.yaw = -0.5;
+    look.pitch = -0.1;
+  } else {
+    aimAt(AIM[finalScene === 'study' ? 'key' : 'dial']);
+  }
+  await frames(5);
 }
 
 async function runAll() {
