@@ -21,7 +21,7 @@ For the scene format and helpers, the interview file tells the agent to read the
 
 ## Flow
 
-1. Ask the nine questions one at a time, each with a short example. Ask the two spooky-only questions only for spooky themes. When an answer needs something out of scope, or something the SDK doesn't support, say so and ask for a change.
+1. Ask the ten questions one at a time, each with a short example. Ask the two spooky-only questions only for spooky themes. When an answer needs something out of scope, or something the SDK doesn't support, say so and ask for a change.
 2. Show the summary, with a proposed kebab-case app name. Write nothing until the developer confirms.
 3. Following conventions.md, create `feature/<app-name>` from main, write the spec, and show all three files for one review.
 4. After approval, check the SDK. If it has no scene format yet, stop and say so. Otherwise create the app files and the test, one task at a time. List missing assets instead of faking them.

@@ -11,21 +11,21 @@ ThinVeil is a browser SDK that turns a phone into a window into a virtual space.
 Developers who want to build phone-based experiences in a virtual space, such as games, tours, training or education, without writing sensor, motion or computer-vision code.
 
 ## Who provides what
-- The developer provides the virtual space (its background, look and objects) and what happens when the player interacts. An app describes its space in `scene.js` and reacts to SDK events in `main.js`.
+- The developer provides the virtual space (its background, look and objects) and what happens when the player interacts. An app describes its space in `scene.js`, as one scene or several, and reacts to SDK events in `main.js`.
 - The SDK provides everything else: the sensors, calibration, movement, hand input and object interaction.
 
 ## Components
 - **calibration:** the player stands in the center of their real room and taps Calibrate, or holds still for 2 seconds. Using the gyroscope and motion sensors, the SDK records the current heading as "forward" and the current tilt as "level". The center is the player's position by their word, not measured. Recalibrating resets drift at any time. The compass is optional and only helps with drift.
-- **orientation:** the player looks around by moving the phone. On desktop, dragging with the mouse looks around. On phones, dragging with a finger does too, in seated play.
+- **orientation:** the player looks around by moving the phone. On desktop, dragging with the mouse or pressing the arrow keys looks around. On phones, dragging with a finger does too, in seated play.
 - **steps:** detects steps from the accelerometer and tracks the player's position.
 - **hand:** hand gestures seen by the camera. Every gesture has a touch and mouse fallback.
   - tap (quick pinch): select
   - hold (pinch and keep): pick up
   - use (wrist turn, or bring to a target while holding): use
   - release (open hand): let go
-- **space:** the virtual space, its background, its objects and the sounds it plays. Object abilities: pick up, accept, turn, open, clue.
+- **space:** the virtual space, its room, background and objects, and the sounds it plays. The room is the built-in room, or a room scanned with a phone app and exported as `.glb`, with its walls set in `scene.js`. An app can have several scenes, and the player picks one from a scenario menu. Object abilities: pick up, accept, turn, open, clue. An object can also reject an item with a hint, which apps hear as `object:rejected`.
 - **events:** the events the SDK reports to apps.
-- **ui:** the SDK's screens: start, calibrate, permission, messages and tips, captions, loading, errors and end.
+- **ui:** the SDK's screens: start, scenario menu, calibrate, permission, messages and tips, captions, loading, errors and end. The end screen can show a session report: time, task steps, mistakes, hints and walking. The player can download it as JSON or CSV on the device, and nothing is sent.
 - **addons:** optional extras, kept separate from the core. An app switches them on in `scene.js`. Two so far: a timer and a watcher character.
 
 ## Hand input and privacy
@@ -38,30 +38,35 @@ Developers who want to build phone-based experiences in a virtual space, such as
 - The camera stops when the tab is hidden or the game ends.
 
 ## Accessibility and comfort
-- **Seated play:** the start screen offers "Play seated". It turns on drag to look. In apps where the player walks, it also shows a hold-to-walk button that moves the player the way they're facing. These controls turn on automatically when motion sensors are missing. On desktop, mouse drag looks around, and in walking apps the arrow keys or WASD move.
+- **Seated play:** the start screen offers "Play seated". It turns on drag to look. In apps where the player walks, it also shows a hold-to-walk button that moves the player the way they're facing. These controls turn on automatically when motion sensors are missing. On desktop, mouse drag and the arrow keys look around, and in walking apps the WASD keys walk.
 - **Screens:** real buttons that work with a keyboard and a screen reader. Tips are announced to screen readers. Text is at least 16 px, contrast is at least 4.5:1, and touch targets are at least 44 × 44 px.
 - **Flashes and motion:** nothing flashes more than three times a second. With the device's reduce-motion setting on, sudden effects such as shakes or lunges become fades.
 - **Captions:** every sound that carries meaning, such as the ghost, whispers, a lock clicking or time running out, shows a short caption, so apps work with the sound off. Each sound in `scene.js` has a required caption, which the SDK shows whenever the sound plays.
-- **Content notice:** spooky apps show a one-line content notice on the start screen. Its text is set in `scene.js`.
-- **Calm mode:** spooky apps offer it on the start screen. It keeps the story but turns off the scariest effects (no lunge at the end, a softer ghost, slower darkening) and removes the countdown, so the player can't lose. The SDK tells the app and its addons when calm mode is on.
+- **Content notice:** spooky apps and Fire Drill show a one-line content notice on the start screen. Its text is set in `scene.js`.
+- **Calm mode:** spooky apps offer it on the start screen, and Fire Drill starts in it. It keeps the story but turns off the scariest effects (no lunge at the end, a softer ghost, slower darkening) and removes the countdown, so the player can't lose. In Fire Drill, an optional timer gives a pressure mode. The SDK tells the app and its addons when calm mode is on.
 - **Player settings:** calm mode (where offered), seated play, and sound on or off, all on the start screen. They may be remembered on the device with localStorage. Nothing is sent.
 
 ## Apps
 - **Escape room** (`apps/escape-room/`): the player calibrates in the middle of their real room and stands in a virtual locked room. It's played standing still. The player must solve puzzles and escape before a deadline. A ghost sits in a corner and watches. If time runs out, the ghost catches them in a slow reveal: it moves toward the player over a second or more, with no loud sound, never as a sudden jump scare. The content notice says it contains a ghost, darkness and a countdown, with no gore and no jump scares. It offers calm mode.
-- **Second app** (`apps/second-app/` for now): see Open decisions. It must use the SDK differently from the escape room, for example walking and exploring instead of standing still.
+- **Fire Drill** (`apps/fire-drill/`): fire safety training. Its scenarios share one room, and the player walks around it.
+  - Scenario 1, small fire (must ship): walk to the extinguisher, pick it up, then PASS: Pull the pin, Aim at the base, Squeeze, Sweep.
+  - Scenario 2, kitchen grease fire (ships if scenario 1 is done): choose the lid or the fire blanket, not the water jug, cover the pan, and turn the stove off.
+  - Scenario 3, electrical fire (only if scenarios 1 and 2 are done by Dec 2 evening): open the breaker box, switch it off, choose CO2, not water, then PASS.
+  - A gas leak scenario is for after the hackathon.
+  - Calm mode is the default, and an optional timer gives a pressure mode. A wrong choice shows a calm hint and counts as a mistake, never a scare.
+  - Every sound has a caption, flames stay within 3 flashes per second, and the start screen shows a short content notice about fire.
+  - The end screen shows a session report: time, task steps, mistakes, hints and walking. The player can download it as JSON or CSV on the device. Nothing is sent.
+  - The room is the default built-in room, or a real room scanned with a phone app and exported as `.glb`, with its walls set in `scene.js`. Using a scan of a real room in the demo is a stretch goal for Dec 3 morning.
 
 ## New-app interview
 - `/new-experience-interview` runs `.kiro/steering/new-experience-interview.md`, a manual steering file. Kiro interviews the developer one question at a time, confirms a summary, writes the app's spec, and after the spec is approved creates the app and its test.
 - It takes the scene format from the SDK and never invents fields. Until the SDK defines a scene format, it stops after the app's spec.
 - Keep the scene format and helpers easy to generate and read.
 
-## Open decisions
-- **Second app:** due by the end of Nov 30 (UTC+5:30). While it's open, remind the user at the start of each task. Once it's decided, rename `apps/second-app/`, and update this file and the cut order.
-
 ## Out of scope for this version
-- No server: no backend, accounts, analytics or saved game progress. Only the player's settings are stored, on the device.
+- No server: no backend, accounts, analytics or saved game progress. Only the player's settings are stored, on the device. The session report is saved only when the player downloads it.
 - No camera image on screen and no AR. The space is fully virtual. No WebXR.
-- One player and one space per app. No multiplayer and no moving between scenes.
+- One player per app, and no multiplayer.
 - No physics engine. Objects move only through their abilities.
 - Portrait only on phones. In landscape, the app asks the player to turn the phone upright. Desktop works with any window shape.
 - English only.
@@ -77,22 +82,24 @@ Developers who want to build phone-based experiences in a virtual space, such as
   - deployable as a static site to GitHub Pages, with relative paths only
 
 ## Schedule (UTC+5:30)
-- **Nov 30:** steering and folder structure; check scripts, `serve.mjs` and the two hooks; the new-app interview; `sdk/index.js`, `support.js`, ui, events and a bare space (a camera in a plain room), with only what calibration and orientation need; specs and build for calibration and orientation; decide the second app.
-- **Dec 1:** space and events first; then the escape room's puzzles and the scene check; then steps (with the hold-to-walk button and keys) and hand, each with its part of the recorder. The escape room can be played with touch, so steps and hand can slip without blocking it.
-- **Dec 2:** the timer and watcher addons, added to the escape room before the second app; the second app; polish and fixes from phone testing.
+- **Nov 30:** all SDK components are built in parallel, each in its own git worktree and branch, with its own pull request: orientation (with calibration), steps, hand, space, and events and ui (with the timer addon).
+- **Dec 1:** merge them, then integration (`sdk/index.js`, the scene check, README and KIRO_USAGE.md), then the escape room.
+- **Dec 2:** the watcher addon, then Fire Drill: scenario 1, then 2, then 3.
+- **Dec 3 morning:** the real-room stretch goal, and phone testing.
 - **Dec 3, 12:00 PM:** code freeze. After that, only bug fixes, README, KIRO_USAGE.md, the demo video and the Devpost submission.
 - **Dec 4, 9:00 PM:** final submission target, 6.5 hours before the deadline.
 
 ## If we fall behind
-Tell the user what to cut, following this order. Ask the user before making cut 6 or 7.
+Tell the user what to cut, following this order. Ask the user before making cut 7, 8 or 9.
 
 Never cut:
 - calibration, and orientation with drag to look
 - space with the abilities both apps use, and events
 - touch and mouse input
-- seated play: drag to look, hold-to-walk, arrow keys and WASD
+- hand gestures on phones, which both apps need
+- seated play: drag and the arrow keys to look, and the hold-to-walk button and WASD to walk
 - the start, permission, error and end screens
-- both apps
+- both apps, including Fire Drill's scenario 1
 - the checks that keep the live site working: import map hash, inline code, imports and syntax
 - README, KIRO_USAGE.md, the demo video and the submission
 
@@ -102,7 +109,7 @@ Cut order, first to last:
 3. The low-light tip and the in-app browser message. The "not supported" message stays.
 4. Hand recording in the recorder. Hand tests stay synthetic.
 5. The watcher's animations. The ghost still sits in its corner, and when time runs out it slowly fades in in front of the player.
-6. Walking by real steps. Walking apps use the hold-to-walk button and keys instead.
-7. Hand gestures. Touch and mouse only.
-
-If the second app relies on walking, cuts 6 and 7 swap places.
+6. The real-room scan in the demo. The demo uses the built-in room.
+7. Fire Drill's scenario 3, the electrical fire.
+8. Walking by real steps. The hold-to-walk button and WASD stay.
+9. Fire Drill's scenario 2, the kitchen grease fire.

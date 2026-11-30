@@ -2,9 +2,19 @@
 
 ThinVeil is a browser SDK that turns a phone into a window into a virtual space. The player stands in their real room, looks around by moving the phone, walks by taking real steps, and interacts with virtual objects using their hand in front of the camera.
 
+Remember Google Cardboard? ThinVeil is that, without the cardboard, and with your hands.
+
 It's for developers who want to build phone-based experiences in a virtual space, such as games, tours, training or education, without writing sensor, motion or computer-vision code. The developer provides the virtual space and what happens when the player interacts. The SDK handles the sensors, calibration, movement, hand input and object interaction.
 
 **Status:** early setup. The folders are in place, but the SDK and the apps aren't built yet. ThinVeil is being built for Kiroween 2026, in the Skeleton Crew category.
+
+## Use cases
+
+- Games, such as the escape room in `apps/escape-room/`.
+- Training, such as Fire Drill in `apps/fire-drill/`, or training in your real workplace by scanning it with a phone app.
+- Education and museums.
+- Real estate walkthroughs.
+- Product viewing.
 
 ## Folder layout
 
@@ -21,18 +31,18 @@ thin-veil/
 │   ├── support.js      feature check; a plain script, so it runs even without import maps
 │   ├── shared/         pure helpers used by two or more components, starting with math.js
 │   ├── calibration/    forward, level and center
-│   ├── orientation/    looking around, and drag to look with mouse or touch
-│   ├── steps/          step detection, player position, hold-to-walk and keys
+│   ├── orientation/    looking around, drag to look with mouse or touch, and the arrow keys
+│   ├── steps/          step detection, player position, hold-to-walk and WASD
 │   ├── hand/           gestures from camera, touch and mouse; the hand marker
-│   ├── space/          scene, rendering, object abilities, actions and sound
+│   ├── space/          scenes, rendering, object abilities, actions and sound
 │   ├── events/         events reported to apps, and the on() helpers
-│   ├── ui/             start screen and settings, messages, tips, captions, errors, end screen
+│   ├── ui/             start screen and settings, scenario menu, messages, tips, captions, errors, end screen
 │   └── addons/
 │       ├── timer/      countdown and deadline
 │       └── watcher/    the watcher character
 ├── apps/
 │   ├── escape-room/    index.html, scene.js, main.js, style.css, assets/
-│   └── second-app/     placeholder name until the second app is decided
+│   └── fire-drill/     index.html, scene.js, main.js, style.css, assets/
 ├── vendor/
 │   ├── three/          the Three.js r187 files we use, in its own layout, plus LICENSE
 │   └── mediapipe/      the tasks-vision 1.2.3 files and the hand model, plus LICENSE

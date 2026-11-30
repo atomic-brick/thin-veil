@@ -57,3 +57,13 @@ This file records how Kiro's specs, steering and hooks were used to build ThinVe
 - **One source of truth:** the interview file points to the always-on steering for the spec format, the folder layout, the CSP, captions and the rules for spooky apps, instead of repeating them.
 - **Tests:** `tests/steering.test.mjs` checks every steering file's front matter. The interview must stay `inclusion: manual`, or it would start in every chat, and the four project files must stay `inclusion: always`. The interview itself hasn't been run yet.
 - **Hook fix in the same branch:** `4723839` moved `timeout` from `action` to the hook level in both hook files, where Kiro's docs put it (https://kiro.dev/docs/hooks).
+
+## 5. Building the SDK in five parallel windows (Nov 30, 2026)
+
+**Branches:** `feature/orientation`, `feature/steps`, `feature/hand`, `feature/space` and `feature/events-ui`, all created from main at `32ec9fa`
+**Specs so far:** `.kiro/specs/orientation/` (`047d297`), `.kiro/specs/steps/` (`b76e43c`), `.kiro/specs/space/` (`d0ad0da`) and `.kiro/specs/events-ui/` (`1b65acf`), each its branch's first commit
+
+- **Five windows, five worktrees:** the user split the SDK's core components across five Kiro windows working at the same time: orientation with calibration, steps, hand, space, and events with ui. Each window has its own git worktree and branch, so each one works in its own folder.
+- **Shared contracts in the prompt:** every window's prompt included the same shared contracts. The specs refer to them for each component's factory function, the options it gets, such as the event bus, the heading and the player's settings, and the events it sends. For example, `.kiro/specs/steps/requirements.md` says movement gets the event bus as `options.events` and the heading as `options.getHeading()`, and sends `steps:taken`.
+- **Gaps listed, not decided:** where a spec needs something the contracts don't cover, it lists it for review. `.kiro/specs/space/design.md` proposes a `sound:played` event so the ui can show captions, and asks the ui window to confirm the name of the sound setting.
+- **Spec review before any code:** each window wrote its spec first, and the user reviewed it before any code was written. On the four branches with commits so far, the spec is the first commit. The reviews of the steps and events-ui specs each added a second spec commit before any code: `docs: steps spec additions from review` and `docs: events-ui spec review changes`.

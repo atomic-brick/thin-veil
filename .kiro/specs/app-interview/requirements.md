@@ -17,13 +17,14 @@ A Kiro workflow that creates a new ThinVeil app by interviewing the developer. T
 - 2.2 The agent SHALL ask about these topics, in this order:
   1. the place and theme, which doesn't have to be spooky
   2. the goal, and whether there's a time limit
-  3. the objects and their abilities: pick up, accept, turn, open and clue
-  4. the puzzle chain: what unlocks what
-  5. whether a character watches the player (the watcher addon), and its settings
-  6. whether the player stands still or walks
-  7. the win text, and the lose text if the player can lose
-  8. the sounds, each with a short caption
-  9. the models, textures and sounds the developer already has, and their licenses
+  3. the scenarios: one scene, or several scenarios the player picks from a menu, each with its title, its goal and what's different
+  4. the objects and their abilities: pick up, accept, turn, open and clue
+  5. the puzzle chain: what unlocks what
+  6. whether a character watches the player (the watcher addon), and its settings
+  7. whether the player stands still or walks
+  8. the win text, and the lose text if the player can lose
+  9. the sounds, each with a short caption
+  10. the models, textures and sounds the developer already has, and their licenses
 - 2.3 WHEN the theme is spooky THEN the agent SHALL also ask for the one-line content notice, and what calm mode softens.
 - 2.4 Each question SHALL include a short example answer.
 - 2.5 WHEN an answer needs something that product.md lists as out of scope, or something the SDK doesn't support, THEN the agent SHALL say so and ask the developer to change the answer. It SHALL NOT add scene fields or SDK features.
