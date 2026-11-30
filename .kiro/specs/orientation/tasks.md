@@ -14,7 +14,7 @@ One task per commit, with its box ticked in that commit. Each task that adds pur
   - `tests/orientation-reference.test.mjs`: identity at the calibration pose, turning in place stays level, tilting, roll kept, flat-phone pose, recalibrating after drift
   - Covers 4.2, 4.3, 4.4, 4.5
 
-- [ ] 3. Light smoothing
+- [x] 3. Light smoothing
   - `sdk/orientation/core/smoothing.js`
   - `tests/orientation-smoothing.test.mjs`: first reading, convergence, same result at 30 and 60 readings per second, shortest path, snap after a gap, smoothing off
   - Covers 5.1, 5.2, 5.3
