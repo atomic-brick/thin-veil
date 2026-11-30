@@ -10,6 +10,7 @@ import { scene } from '../apps/fire-drill/scene.js';
 import { validateScene, formatProblems } from '../sdk/space/core/scene-format.js';
 import { walkingArea } from '../sdk/space/core/room.js';
 import { createAbilityState, handleGesture, targetableIds } from '../sdk/space/core/abilities.js';
+import { checkTimerSettings } from '../sdk/addons/timer/core.js';
 
 /** The scene without the fields validateScene doesn't know yet. */
 function withoutEndings(file) {
@@ -185,4 +186,12 @@ test('each scenario has its own endings: "Fire out" for a win, "Time\'s up" for 
       delaySeconds: 0,
     }, `scene "${id}"`);
   }
+});
+
+test('pressure mode: the timer is an optional switch, off by default, with 90 seconds, and there is no calm mode', () => {
+  assert.equal(scene.calmMode, undefined, 'Fire Drill doesn\'t offer calm mode');
+  assert.deepEqual(Object.keys(scene.addons), ['timer'], 'the timer is the only addon');
+  // The integration pull request adds `optional` to the timer, so it's checked here on its own.
+  assert.deepEqual(scene.addons.timer, { seconds: 90, optional: { label: 'Pressure mode', default: false } });
+  assert.deepEqual(checkTimerSettings(scene.addons.timer), { seconds: 90 });
 });

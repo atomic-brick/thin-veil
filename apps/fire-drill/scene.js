@@ -45,6 +45,11 @@ export const scene = {
   title: 'Fire Drill',
   notice: 'Contains small simulated fires. No injuries are shown.',
   walking: true,
+  // No calm mode. Pressure mode is the timer's optional switch on the start
+  // screen, off by default: 90 seconds for each scenario while it's on.
+  addons: {
+    timer: { seconds: 90, optional: { label: 'Pressure mode', default: false } },
+  },
   scenes: [
     {
       id: 'small-fire',
