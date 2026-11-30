@@ -12,7 +12,7 @@
 // them, passes each one what it needs, and runs the flow.
 
 import { createEvents, createRules, createSessionReport } from './events/index.js';
-import { createUi, loadSettings } from './ui/index.js';
+import { createUi, loadSettings, endingFor } from './ui/index.js';
 import { createOrientation } from './orientation/index.js';
 import { createCalibration } from './calibration/index.js';
 import { createMovement } from './steps/index.js';
@@ -383,6 +383,8 @@ export async function startApp(options) {
     onStart,
     calibrate,
     onScenario,
+    // The scene's own endings come before the app's, for the scene the game ended in.
+    getEnding: (result) => endingFor(scene.endings, entries.find((entry) => entry.id === space.getSceneId())?.endings, result),
   });
   listen('sound:played', (detail) => {
     if (typeof detail?.caption === 'string') ui.showCaption(detail.caption);

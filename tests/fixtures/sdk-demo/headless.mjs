@@ -206,6 +206,14 @@ try {
     && ready.includes('SDK demo') && ready.includes('A test page made of shapes') && ready.includes('Your camera is processed on your device'), ready);
   check('the start screen offers calm mode, because scene.calmMode is true', await evaluate('[...document.querySelectorAll("dialog[open] label")].some((l) => /Calm mode/.test(l.textContent))'));
   check('support.js found WebGL2, import maps and modules', await evaluate('window.ThinVeilSupport.ok === true'));
+  // Note when an end screen opens, on the page's clock, to time the wait before it.
+  await evaluate(`(() => {
+    window.endShownAt = null;
+    new MutationObserver(() => {
+      if (window.endShownAt === null && document.querySelector('dialog.tv-ui-end[open]')) window.endShownAt = performance.now();
+    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open'] });
+    return true;
+  })()`);
   // Log every pointer event the page gets, for reading when a check fails.
   await evaluate(`(() => {
     window.ptr = [];
@@ -282,10 +290,26 @@ try {
   check('the chest takes the key', await waitFor('window.thinVeilDemo.seen.some((e) => e.name === "object:accepted" && e.detail.id === "chest")', 3000));
   check('a rule added with on() before startApp() opens the door', await waitFor('window.thinVeilDemo.seen.some((e) => e.name === "object:opened" && e.detail.id === "door")', 3000));
   check('a rule from startApp({ rules }) ends the game with a win', await waitFor('window.thinVeilDemo.seen.some((e) => e.name === "game:ended" && e.detail.result === "win")', 3000));
-  const end = await waitFor('document.querySelector("dialog[open]")?.innerText.includes("Back to scenarios") && document.querySelector("dialog[open]").innerText', 3000);
-  check('the end screen shows the session report, with Back to scenarios', end && end.includes('Well done') && end.includes('Clues'), end);
+
+  // The study's ending waits 3 seconds, with input blocked.
+  const blocked = await waitFor('document.querySelector(".tv-ui-block") !== null', 2000);
+  const early = await evaluate('document.querySelector("dialog.tv-ui-end") === null');
+  check('after game:ended, input is blocked and the end screen waits', blocked && early, { blocked, early });
+  const headingBefore = await heading();
+  await turn(30 * DEG);
+  await key('ArrowLeft', 'ArrowLeft', 37, 300);
+  await sleep(100);
+  const headingAfter = await heading();
+  check('while it waits, dragging and the arrow keys do nothing', Math.abs(headingAfter - headingBefore) < 0.5 * DEG, { before: headingBefore / DEG, after: headingAfter / DEG });
+  const end = await waitFor('document.querySelector("dialog.tv-ui-end[open]")?.innerText', 20_000);
+  check('the end screen shows the study\'s own words, the session report and Back to scenarios',
+    end && end.includes('You got out') && end.includes('The door swings open.') && end.includes('Back to scenarios') && end.includes('Clues') && !end.includes('Well done'), end);
+  const times = await evaluate('({ loaded: window.thinVeilDemo.seen.find((e) => e.name === "scene:loaded").at, ended: window.thinVeilDemo.seen.find((e) => e.name === "game:ended").at, shown: window.endShownAt })');
+  check('the end screen waited the 3 seconds', times.shown - times.ended >= 2900, times);
+  check('the input block is gone once the end screen shows', await evaluate('document.querySelector(".tv-ui-block") === null'));
   const report = await evaluate('window.thinVeilDemo.app.report.getReport()');
   const study = report?.scenes?.[0];
+  check('the report timed the study up to game:ended, not up to the end screen', study && Math.abs(study.seconds - (times.ended - times.loaded) / 1000) < 0.3, { study, times });
   check('the report counts the mistake once, the clue as a clue, and no other hints', study && study.mistakes === 1 && study.clues === 1 && study.hints === 0, { study, timeline: report?.timeline });
   check('the report has the study won, with three steps done', study && study.id === 'study' && study.result === 'win' && study.stepsDone === 3, study);
 
@@ -312,6 +336,12 @@ try {
   check('without motion sensors, the hold-to-walk button shows', walkButton === 'Hold to walk', walkButton);
   const final = await evaluate('window.thinVeilDemo.app.report.getReport()');
   check('the report has both scenes', final?.scenes?.map((s) => s.id).join() === 'study,hall', final?.scenes);
+
+  // The hall's endings replace the study's: its own title, and no pause. The text still comes from the app's.
+  await evaluate('window.endShownAt = null; window.thinVeilDemo.app.helpers.endGame("win"); true');
+  const hallEnd = await waitFor('document.querySelector("dialog.tv-ui-end[open]")?.innerText', 20_000);
+  check('the hall\'s endings replace the study\'s title, and the app\'s text fills the rest', hallEnd && hallEnd.includes('Hall cleared') && hallEnd.includes('The door swings open.') && !hallEnd.includes('You got out'), hallEnd);
+  check('with no delay, there was no input block', await evaluate('document.querySelector(".tv-ui-block") === null'));
 
   check('no errors in the console', errors.length === 0, errors);
   const log = await evaluate('window.thinVeilDemo.seen.map((e) => e.name + " " + JSON.stringify(e.detail))');

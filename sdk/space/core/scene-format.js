@@ -15,8 +15,24 @@ import { SHAPES } from './shapes.js';
  * @property {string} [notice]  A one-line content notice for the start screen, such as 'Contains a ghost, darkness and a countdown.'
  * @property {boolean} [calmMode]  True when the start screen offers calm mode.
  * @property {boolean} [walking]  True when the player walks, so seated play shows the hold-to-walk button.
- * @property {Record<string, object>} [addons]  Addons to switch on, each with its settings, such as `{ timer: { seconds: 600 } }`.
+ * @property {Record<string, object>} [addons]  Addons to switch on, each with its settings, such as `{ timer: { seconds: 600 } }`. An addon's settings can have `optional: { label, default }`, which adds a toggle to the start screen, such as `{ timer: { seconds: 600, optional: { label: 'Pressure mode', default: false } } }`.
+ * @property {Endings} [endings]  The words on the end screen, for every scene. A scene's own `endings` replace these.
  * @property {SceneEntry[]} scenes  At least one. The first one loads first.
+ */
+
+/**
+ * The words on the end screen, and how long to wait before it shows.
+ * @typedef {object} Endings
+ * @property {Ending} [win]  When the game ends with endGame('win').
+ * @property {Ending} [lose]  When it ends with endGame('lose').
+ * @property {Ending} [timeout]  When the timer addon runs out of time.
+ * @property {number} [delaySeconds]  Seconds to wait after the game ends before the end screen shows, from 0 to 60. Input is blocked meanwhile. Default 0.
+ */
+
+/**
+ * @typedef {object} Ending
+ * @property {string} [title]  Such as 'You got out'. Default: the end screen's own title for that result.
+ * @property {string} [text]  A line under the title, such as 'The door swings open.'
  */
 
 /**
@@ -30,6 +46,7 @@ import { SHAPES } from './shapes.js';
  * @property {number} [reach]  How far away, in metres, the player can target objects. Default 3.
  * @property {SceneObject[]} [objects]
  * @property {SceneSound[]} [sounds]
+ * @property {Endings} [endings]  This scene's end screen words. For each result, its title and text replace the app's, and what it leaves out comes from the app's. Its delaySeconds replaces the app's.
  */
 
 /**
@@ -145,9 +162,17 @@ export const DEFAULT_LIGHTS = Object.freeze([
 
 export const ABILITY_NAMES = Object.freeze(['pickUp', 'accept', 'use', 'turn', 'open', 'clue']);
 
+/** The results an ending can be written for: how the game ended. The timer addon ends it with 'timeout'. */
+export const ENDING_RESULTS = Object.freeze(['win', 'lose', 'timeout']);
+
+/** The longest wait before the end screen, in seconds. */
+export const MAX_ENDING_DELAY = 60;
+
 const FIELDS = {
-  file: ['title', 'notice', 'calmMode', 'walking', 'addons', 'scenes'],
-  scene: ['id', 'title', 'room', 'background', 'lighting', 'reach', 'objects', 'sounds'],
+  file: ['title', 'notice', 'calmMode', 'walking', 'addons', 'endings', 'scenes'],
+  scene: ['id', 'title', 'room', 'background', 'lighting', 'reach', 'objects', 'sounds', 'endings'],
+  endings: ['win', 'lose', 'timeout', 'delaySeconds'],
+  ending: ['title', 'text'],
   plainRoom: ['size', 'wallColor', 'floorColor', 'furniture'],
   modelRoom: ['model', 'bounds', 'position', 'rotation', 'scale'],
   furniture: ['shape', 'size', 'color', 'model', 'position', 'rotation', 'scale'],
@@ -318,6 +343,34 @@ export function validateScene(scene, { fileExists, addonNames } = {}) {
     }
     return value;
   };
+  /** Checks the words on the end screen, for the whole app (base '') or for one scene. */
+  const checkEndings = (endings, base) => {
+    const example = "{ win: { title: 'You got out', text: 'The door swings open.' }, delaySeconds: 3 }";
+    if (!isObject(endings)) {
+      report(at(base, 'endings'), `must be an object, such as ${example}. Got ${shown(endings)}.`);
+      return;
+    }
+    unknownFields(endings, FIELDS.endings, at(base, 'endings'));
+    for (const result of ENDING_RESULTS) {
+      const ending = endings[result];
+      if (ending === undefined) continue;
+      const where = at(base, `endings.${result}`);
+      if (!isObject(ending)) {
+        report(where, `must be an object with a title and some text, such as { title: 'You got out', text: 'The door swings open.' }. Got ${shown(ending)}.`);
+        continue;
+      }
+      unknownFields(ending, FIELDS.ending, where);
+      if (ending.title === undefined && ending.text === undefined) {
+        report(where, "needs a title, some text, or both, such as { title: 'You got out' }. Without one, the end screen uses its own title.");
+      }
+      if (ending.title !== undefined) checkText(ending.title, at(base, `endings.${result}.title`), "'You got out'");
+      if (ending.text !== undefined) checkText(ending.text, at(base, `endings.${result}.text`), "'The door swings open.'");
+    }
+    const delay = endings.delaySeconds;
+    if (delay !== undefined && !(isNumber(delay) && delay >= 0 && delay <= MAX_ENDING_DELAY)) {
+      report(at(base, 'endings.delaySeconds'), `must be a number of seconds from 0 to ${MAX_ENDING_DELAY}, such as 3, to wait before the end screen. Got ${shown(delay)}.`);
+    }
+  };
   const checkShapeSize = (shape, size, where) => {
     const example = shape === 'plane' ? '[1.2, 0, 0.8] for a rug, or [0.6, 0.4, 0] for a picture facing ahead' : '[0.4, 0.3, 0.2]';
     if (!(Array.isArray(size) && size.length === 3 && size.every(isNumber))) {
@@ -376,6 +429,7 @@ export function validateScene(scene, { fileExists, addonNames } = {}) {
   if (scene.notice !== undefined) checkText(scene.notice, 'notice', "'Contains a ghost, darkness and a countdown.'");
   if (scene.calmMode !== undefined) checkBoolean(scene.calmMode, 'calmMode');
   if (scene.walking !== undefined) checkBoolean(scene.walking, 'walking');
+  if (scene.endings !== undefined) checkEndings(scene.endings, '');
 
   if (scene.addons !== undefined) {
     if (!isObject(scene.addons)) {
@@ -411,6 +465,7 @@ export function validateScene(scene, { fileExists, addonNames } = {}) {
       sceneIds.add(entry.id);
     }
     if (!isText(entry.title)) report(at(base, 'title'), `needs a title, which the scenario menu shows, such as 'Kitchen fire'. Got ${shown(entry.title)}.`);
+    if (entry.endings !== undefined) checkEndings(entry.endings, base);
 
     // Room
     const room = entry.room;

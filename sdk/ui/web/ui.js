@@ -2,7 +2,7 @@
 // runs the taps that need a user gesture, and keeps the player's settings.
 // The texts, the settings rules and the report rows live in ../core.js.
 
-import { SETTING_NAMES, checkSetting, calibrationText } from '../core.js';
+import { SETTING_NAMES, checkSetting, calibrationText, endingFor } from '../core.js';
 import { el, button } from './dom.js';
 import { createMessages } from './messages.js';
 import { saveSettings } from './settings.js';
@@ -35,6 +35,18 @@ const LANDSCAPE_PHONE = '(orientation: landscape) and (pointer: coarse) and (max
  * @property {(id: string) => void} [onScenario]  Runs when the player picks a scenario.
  * @property {{ getReport: () => any, toJson: () => string, toCsv: () => string }} [report]
  *   The session report, for the end screen and its downloads.
+ * @property {(result: string) => Ending} [getEnding]
+ *   What the end screen says for a result, asked when the game ends. Without it, the screen uses its own titles and shows at once.
+ */
+
+/**
+ * What to show when the game ends, and how long to wait first.
+ * @typedef {object} Ending
+ * @property {string} title  The end screen's heading.
+ * @property {string} text  A line under it, or ''.
+ * @property {number} delaySeconds  How long to wait after game:ended before the end screen shows, with input blocked. 0 shows it at once.
+ * @property {{ event: string, timeoutSeconds: number }} [waitFor]
+ *   Wait for this event instead of the delay, such as watcher:approached, but no longer than timeoutSeconds.
  */
 
 /**
@@ -87,8 +99,11 @@ function loadStylesheet() {
 export function createUi(options) {
   const {
     events, settings, title = 'ThinVeil', contentNotice = '', offerCalm = false,
-    onStart = () => {}, calibrate = null, scenarios = [], onScenario = () => {}, report = null,
+    onStart = () => {}, calibrate = null, scenarios = [], onScenario = () => {}, report = null, getEnding = null,
   } = options ?? /** @type {any} */ ({});
+  if (getEnding !== null && typeof getEnding !== 'function') {
+    throw new TypeError(`createUi(options): options.getEnding is ${describeValue(getEnding)}, not a function. Pass a function from a result to { title, text, delaySeconds }, such as (result) => endingFor(scene.endings, null, result).`);
+  }
   if (!events || typeof events.on !== 'function' || typeof events.emit !== 'function') {
     throw new TypeError(`createUi(options): options.events is ${describeValue(events)}, not an events bus. Pass the bus that createEvents() returns.`);
   }
@@ -117,6 +132,8 @@ export function createUi(options) {
   let started = false;
   let upright = null;
   let landscapeQuery = null;
+  /** The wait before the end screen: its timer, its event listener, and what undoes the input block. */
+  let pendingEnd = null;
 
   function applySettings() {
     root.classList.toggle('tv-ui-reduce-motion', settings.reduceMotion === true);
@@ -300,7 +317,60 @@ export function createUi(options) {
     for (const url of downloadUrls.splice(0)) URL.revokeObjectURL(url);
   }
 
-  function showEnd(result) {
+  /**
+   * Blocks the space, the arrow keys and the Settings button, until the returned function is called.
+   * A transparent window-sized layer takes new presses, so they don't reach the space. A key press in
+   * the capture phase stops before the space or orientation hear it. A press or a key already in
+   * progress finishes normally, so nothing gets stuck.
+   */
+  function blockInput() {
+    const blocker = el('div', { className: 'tv-ui-block', attrs: { 'aria-hidden': 'true' } });
+    Object.assign(blocker.style, { position: 'fixed', top: '0', right: '0', bottom: '0', left: '0', zIndex: '20', touchAction: 'none' });
+    const stopKey = (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    root.append(blocker);
+    window.addEventListener('keydown', stopKey, true);
+    if (settingsButton) settingsButton.inert = true;
+    return () => {
+      blocker.remove();
+      window.removeEventListener('keydown', stopKey, true);
+      if (settingsButton) settingsButton.inert = false;
+    };
+  }
+
+  function cancelPendingEnd() {
+    if (!pendingEnd) return;
+    const { timer, remove, unblock } = pendingEnd;
+    pendingEnd = null;
+    clearTimeout(timer);
+    remove?.();
+    unblock();
+  }
+
+  /**
+   * Shows the end screen when it's time: at once, after the ending's delay, or
+   * when its event comes. During a wait, input is blocked.
+   */
+  function showEndWhenReady(result, ending) {
+    const wait = ending.waitFor ?? null;
+    const seconds = wait ? wait.timeoutSeconds : ending.delaySeconds;
+    if (!(seconds > 0)) {
+      // Wait a microtask, so the other listeners, such as the report, have recorded the end.
+      queueMicrotask(() => {
+        if (started) showEnd(result, ending);
+      });
+      return;
+    }
+    const done = () => {
+      cancelPendingEnd();
+      if (started) showEnd(result, ending);
+    };
+    pendingEnd = { unblock: blockInput(), timer: setTimeout(done, seconds * 1000), remove: wait ? events.on(wait.event, done) : null };
+  }
+
+  function showEnd(result, ending = endingFor(null, null, result)) {
     // Close the last screen first, so its downloads are revoked before new ones are made.
     closeScreen();
     revokeDownloads();
@@ -314,7 +384,7 @@ export function createUi(options) {
     const next = scenarios.length > 0
       ? { text: 'Back to scenarios', onClick: showMenu }
       : { text: 'Play again', onClick: () => location.reload() };
-    openScreen(endScreen({ result, report: report ? report.getReport() : null, downloads, next }), revokeDownloads);
+    openScreen(endScreen({ result, title: ending.title, text: ending.text, report: report ? report.getReport() : null, downloads, next }), revokeDownloads);
   }
 
   async function start() {
@@ -329,11 +399,11 @@ export function createUi(options) {
       const text = detail?.text;
       if (typeof text === 'string' && text !== '') messages?.showHint(text);
     }));
-    removers.push(events.on('game:ended', ({ result }) => {
-      // Wait until the other listeners, such as the report, have recorded the end.
-      queueMicrotask(() => {
-        if (started) showEnd(typeof result === 'string' ? result : '');
-      });
+    removers.push(events.on('game:ended', (detail) => {
+      // One end screen: a second game:ended during the wait changes nothing.
+      if (pendingEnd) return;
+      const result = typeof detail?.result === 'string' ? detail.result : '';
+      showEndWhenReady(result, getEnding ? getEnding(result) : endingFor(null, null, result));
     }));
     if (typeof matchMedia === 'function') {
       landscapeQuery = matchMedia(LANDSCAPE_PHONE);
@@ -353,6 +423,7 @@ export function createUi(options) {
   }
 
   function stop() {
+    cancelPendingEnd();
     for (const remove of removers.splice(0)) remove();
     landscapeQuery?.removeEventListener('change', updateUpright);
     landscapeQuery = null;

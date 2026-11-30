@@ -10,6 +10,7 @@ const WATCHED = [
   'calibration:completed', 'scene:loaded', 'object:picked', 'object:accepted', 'object:rejected', 'object:opened',
   'hint:shown', 'sound:played', 'steps:taken', 'game:ended', 'hand:tapped', 'hand:held',
 ];
+/** Each watched event with its detail and the time it happened, on the page's clock. */
 const seen = [];
 
 // A rule added before startApp(), as most apps will write them.
@@ -20,7 +21,7 @@ const app = await startApp({
   // Rules can also come as a function, called once with the helpers.
   rules: (sdk) => {
     sdk.on('object:opened', 'door', () => sdk.endGame('win'));
-    for (const name of WATCHED) sdk.on(name, (detail) => seen.push({ name, detail }));
+    for (const name of WATCHED) sdk.on(name, (detail) => seen.push({ name, detail, at: performance.now() }));
   },
 });
 

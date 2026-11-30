@@ -35,8 +35,14 @@ ui.showMenu();
 ```
 
 - `askPermission('motion' | 'camera', request)` explains the permission and calls `request()` inside the Allow tap. It resolves `true` when `request()` returns or resolves to `true` or `'granted'`.
-- `showCaption(text)` shows a caption when captions are on. `showHint(text)` shows a hint and emits `hint:shown { text }`. An `object:rejected` event with a `hint` shows it too.
+- `showCaption(text)` shows a caption when captions are on. Hints show only from `hint:shown { text }`, which the space sends for clues, locked objects and rejections. `showHint(text)` is for an app's own hints: it emits `hint:shown { text }`, and the listener shows it, so each hint shows once.
 - `showLoading(text, fraction)` and `hideLoading()` show and hide a small indicator that doesn't block play. `fraction` is from 0 to 1, or left out.
 - `showError(message)` shows the error screen with a Reload button.
 - `setSetting(name, value)` and the toggles change the shared settings object, save it and emit `ui:setting-changed { name, value }`. Turning sound off doesn't turn captions off.
 - On `game:ended { result }`, the end screen shows the report, with downloads as JSON and CSV made on the device, and "Back to scenarios" or "Play again".
+
+## The end screen's words and delay
+
+`createUi({ getEnding })` takes a function from a result (`'win'`, `'lose'` or `'timeout'`) to `{ title, text, delaySeconds }`, and optionally `waitFor: { event, timeoutSeconds }`. `endingFor(appEndings, sceneEndings, result)` makes that object from the `endings` in `scene.js`: for each of the title and the text, the scene's ending comes first, then the app's, then the end screen's own title ("Well done", "Not this time", "Time's up") and no text. `sdk/index.js` does this for every app.
+
+When the game ends, the ui waits `delaySeconds`, or for `waitFor.event` (at most `waitFor.timeoutSeconds`), before it shows the end screen. While it waits, input is blocked: a transparent layer takes new presses, the arrow keys don't reach the space, and the Settings button is inert. A press or key already in progress finishes normally, so nothing gets stuck. The session report records the end at `game:ended`, not when the end screen shows.

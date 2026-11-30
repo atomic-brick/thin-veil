@@ -10,6 +10,12 @@ export const scene = {
   calmMode: true,
   walking: true,
   addons: { timer: { seconds: 600 } },
+  // The words on the end screen, with a 3 second pause for the player to see what happened.
+  endings: {
+    win: { title: 'You got out', text: 'The door swings open.' },
+    timeout: { title: 'Out of time', text: 'The lights go out.' },
+    delaySeconds: 3,
+  },
   scenes: [
     {
       id: 'study',
@@ -43,6 +49,8 @@ export const scene = {
       id: 'hall',
       title: 'Hall',
       room: { size: [4, 2.6, 8], wallColor: '#4b4a3a' },
+      // This scene's endings replace the app's: its own title for a win and no pause. The win's text still comes from the app's.
+      endings: { win: { title: 'Hall cleared' }, delaySeconds: 0 },
       objects: [
         { id: 'sign', shape: 'plane', size: [0.6, 0.3, 0], position: [0, 1.6, -3.9], color: '#2e7d32', abilities: { clue: { text: 'Walk to the end of the hall.' } } },
       ],

@@ -109,13 +109,15 @@ function table(caption, headings, rows) {
  * The end screen: the result, the session report with its downloads, and what's next.
  * @param {{
  *   result: string,
+ *   title?: string,
+ *   text?: string,
  *   report: { totals: object, scenes: object[], timeline: object[] } | null,
  *   downloads: Array<{ text: string, url: string, filename: string }>,
  *   next: { text: string, onClick: () => void },
- * }} options  `report` is what the session report's getReport() returns, or null without a report.
+ * }} options  `title` and `text` are the ending's words, and the result's own title shows without them. `report` is what the session report's getReport() returns, or null without a report.
  * @returns {HTMLDialogElement}
  */
-export function endScreen({ result, report, downloads, next }) {
+export function endScreen({ result, title = '', text = '', report, downloads, next }) {
   const children = [];
   if (report) {
     children.push(table('Your session', SCENE_HEADINGS, sceneRows(report)));
@@ -130,7 +132,7 @@ export function endScreen({ result, report, downloads, next }) {
     attrs: { href: url, download: filename },
   }));
   children.push(actions([...links, button(next.text, next.onClick, { primary: true })]));
-  return screen('tv-ui-end', resultTitle(result), [], children);
+  return screen('tv-ui-end', title || resultTitle(result), [{ text }], children);
 }
 
 /**

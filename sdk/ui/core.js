@@ -117,7 +117,29 @@ export function formatDuration(seconds) {
  * @returns {string}
  */
 export function resultTitle(result) {
-  return { win: 'Well done', lose: 'Not this time', timeout: 'Time\'s up' }[result] ?? 'The end';
+  const titles = { win: 'Well done', lose: 'Not this time', timeout: 'Time\'s up' };
+  return Object.hasOwn(titles, result) ? titles[result] : 'The end';
+}
+
+/** The longest wait before the end screen, in seconds. The scene check holds scene.js to the same limit. */
+export const MAX_END_DELAY = 60;
+
+/**
+ * What the end screen says, and how long to wait before it shows. For each
+ * of the title and the text, a scene's ending comes first, then the app's,
+ * then the end screen's own title for the result, and no text. The scene's
+ * delaySeconds comes before the app's, and the default is 0.
+ * @param {object | null | undefined} appEndings  scene.endings from scene.js.
+ * @param {object | null | undefined} sceneEndings  The current scene's own endings.
+ * @param {string} result  How the game ended: 'win', 'lose', 'timeout' or another result.
+ * @returns {{ title: string, text: string, delaySeconds: number }}
+ */
+export function endingFor(appEndings, sceneEndings, result) {
+  const words = (value) => (typeof value === 'string' && value.trim() !== '' ? value : null);
+  const own = (endings) => (endings && typeof endings === 'object' && Object.hasOwn(endings, result) ? endings[result] : null);
+  const field = (name) => words(own(sceneEndings)?.[name]) ?? words(own(appEndings)?.[name]);
+  const seconds = [sceneEndings?.delaySeconds, appEndings?.delaySeconds].find((value) => typeof value === 'number' && Number.isFinite(value) && value >= 0);
+  return { title: field('title') ?? resultTitle(result), text: field('text') ?? '', delaySeconds: Math.min(seconds ?? 0, MAX_END_DELAY) };
 }
 
 /**
