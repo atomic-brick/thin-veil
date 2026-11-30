@@ -244,6 +244,9 @@ try {
   const pressure = await toggle('Pressure mode');
   const idle = await evaluate('window.thinVeilDemo.app.addons.timer.getRemaining()');
   check('the start screen has the Pressure mode toggle, off to start with, and the timer isn\'t counting', pressure && pressure.checked === false && idle === null, { pressure, idle });
+  const handToggle = await toggle('Hand mode (uses the camera)');
+  const cameraOn = await evaluate('window.thinVeilDemo.app.hand.camera.isOn()');
+  check('the start screen has the Hand mode toggle, off to start with, and the camera is off', handToggle && handToggle.checked === false && cameraOn === false, { handToggle, cameraOn });
   await mouse('mousePressed', pressure.x, pressure.y);
   await mouse('mouseReleased', pressure.x, pressure.y);
   const saved = await waitFor('window.thinVeilDemo.app.settings.timer === true && Object.keys(localStorage).filter((k) => k.startsWith("thin-veil:settings"))', 5000);

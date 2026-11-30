@@ -6,7 +6,7 @@ Remember Google Cardboard? ThinVeil is that, without the cardboard, and with you
 
 It's for developers who want to build phone-based experiences in a virtual space, such as games, tours, training or education, without writing sensor, motion or computer-vision code. The developer provides the virtual space and what happens when the player interacts. The SDK handles the sensors, calibration, movement, hand input and object interaction.
 
-**Status:** being built for Kiroween 2026, in the Skeleton Crew category. The SDK's components are joined in `sdk/index.js`, and touch and mouse stand in for the camera hand until the hand component is added. The two apps are in progress.
+**Status:** being built for Kiroween 2026, in the Skeleton Crew category. The SDK's components are joined in `sdk/index.js`: touch and mouse always work as hand gestures, and the camera hand is on once the player turns on hand mode. The two apps are in progress.
 
 ## Use cases
 
@@ -59,6 +59,7 @@ The page needs `sdk/support.js` (it says why when a browser can't run ThinVeil),
 - **Shapes or models:** an object can be a built-in shape, as above, or a `.glb` model, so an app can be played before it has any assets.
 - **Addons:** `addons: { timer: { seconds: 600 } }` adds a countdown that ends the game with `timeout`. Add `optional: { label: 'Pressure mode', default: false }` to make it the player's choice, with a toggle on the start screen. `addons: { watcher: { position: [1.5, 0, -2], parts: [...] } }` adds a figure that watches, and comes to the player when time runs out. See each addon's README.
 - **Endings:** `endings` sets the end screen's title and text for `win`, `lose` and `timeout`, and a pause before it. A scene can have its own.
+- **Hand input:** touch and mouse are hand gestures on every device: a tap selects, a long press picks up, and a long press on nothing while holding an object lets go. The start and settings screens have a "Hand mode (uses the camera)" toggle, off to start with. Turning it on, after calibrating, shows the camera explanation, and the camera starts only when the player taps Allow. Touch and mouse keep working with it on, and if the camera fails the SDK says why and turns the toggle off. Nothing is sent.
 - **Settings:** the player's settings are saved on the device under a key with the app's folder in it, so two apps don't share them. An app that doesn't set `calmMode: true` shows no calm mode toggle.
 - **A copy to start from:** `tests/fixtures/sdk-demo/` is a small app made only of shapes, with two scenes, rules, endings, the timer and the watcher. `node tests/fixtures/sdk-demo/headless.mjs` plays it through in a headless Edge or Chrome.
 

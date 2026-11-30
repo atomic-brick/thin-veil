@@ -17,7 +17,7 @@ import { createOrientation } from './orientation/index.js';
 import { createCalibration } from './calibration/index.js';
 import { createMovement } from './steps/index.js';
 import { createSpace, validateScene, formatProblems, walkingArea } from './space/index.js';
-import { createPointerHand } from './hand/index.js';
+import { createHand, createPointerHand, shouldStartHand } from './hand/index.js';
 import { checkWatcherSettings } from './addons/watcher/core.js';
 
 /**
@@ -62,10 +62,13 @@ const ADDONS = {
  * @property {object} calibration
  * @property {object | null} movement  Null unless scene.walking is true.
  * @property {object} space
- * @property {object} hand  Touch and mouse as hand gestures.
+ * @property {object} hand  What the space reads: { getState, camera, pointer, stop }. `camera` is the camera hand, off until the player turns on hand mode. `pointer` is touch and mouse, always on.
  * @property {Record<string, object>} addons  Each started addon, by name.
  * @property {() => void} stop  Stops everything and removes the space.
  */
+
+/** The toggle that turns the camera hand on. It is the camera opt-in, on phones and on desktops. */
+const HAND_SETTING = { name: 'hand', label: 'Hand mode (uses the camera)', default: false };
 
 /** The running app, for the rule helpers. */
 let active = null;
@@ -200,7 +203,7 @@ export async function startApp(options) {
   // from this app's own settings: the key has the app's folder in it, so two apps don't share them.
   let extraSettings;
   try {
-    extraSettings = optionalSettingsOf(scene.addons);
+    extraSettings = [...optionalSettingsOf(scene.addons), HAND_SETTING];
   } catch (error) {
     throw failEarly(error);
   }
@@ -231,16 +234,44 @@ export async function startApp(options) {
     })
     : null;
 
-  // Touch and mouse turn presses on the space into hand:tapped, hand:held and
-  // hand:released. The space reads hand.getState() and hears the hand:* events.
-  // The pointer hand needs the space's target and held object, and the space
-  // needs the pointer hand, so these two read `space` only when a press ends.
-  const hand = createPointerHand({
+  let ui = null;
+
+  // Hand input, two ways, both sending hand:* events. Touch and mouse always
+  // work: presses on the space become hand:tapped, hand:held and hand:released.
+  // The camera hand loads nothing and opens no camera until the player turns
+  // hand mode on (see syncHand). The space reads hand.getState(): the camera's
+  // while it sees a hand, touch and mouse otherwise.
+  // The pointer hand reads `space` only when a press ends, after it exists.
+  const pointerHand = createPointerHand({
     element: host,
     emit: (name, detail) => events.emit(name, detail),
     getTarget: () => space.getTarget(),
     getHeld: () => space.getHeld(),
   });
+  const cameraHand = createHand({
+    // The low-light tip is about the room's light, not the task, so it's a message, not a hint the report counts.
+    emit: (name, detail) => {
+      if (name === 'hint:shown' && detail?.kind === 'camera') ui?.showMessage(detail.text);
+      else events.emit(name, detail);
+    },
+    // The camera couldn't reopen after the tab came back: say why, and turn hand mode off.
+    onError: (error) => {
+      ui?.setSetting('hand', false);
+      ui?.showMessage(error.message);
+    },
+  });
+  const hand = {
+    getState() {
+      const camera = cameraHand.getState();
+      return camera.visible && camera.point && Number.isFinite(camera.pinch) ? camera : pointerHand.getState();
+    },
+    camera: cameraHand,
+    pointer: pointerHand,
+    stop() {
+      cameraHand.destroy();
+      pointerHand.stop();
+    },
+  };
 
   const space = createSpace({ scene, events, settings, container: host, orientation, movement, hand });
   const rules = createRules({
@@ -257,8 +288,6 @@ export async function startApp(options) {
     playSound: space.playSound,
     stopSound: space.stopSound,
   };
-
-  let ui = null;
 
   /** The watcher's approach when time runs out, { seconds }, or null when the app has no watcher or its approach is off. */
   function watcherApproach() {
@@ -316,20 +345,78 @@ export async function startApp(options) {
     else whileLoading(space.loadScene(id));
   }
 
+  let handAsking = false;
+  let gameEnded = false;
+
+  /**
+   * Asks for the camera when the player has turned hand mode on, calibrated and has a scene
+   * showing. The explanation shows first, and the camera starts in the Allow tap. A refusal or
+   * a failure turns hand mode off and says why, without the error screen: touch and mouse work.
+   */
+  async function askForCamera() {
+    handAsking = true;
+    let failure = null;
+    try {
+      const started = await ui.askPermission('camera', async () => {
+        ui.showLoading('Loading hand tracking');
+        try {
+          return await cameraHand.start({ optIn: true });
+        } catch (error) {
+          // askPermission turns a rejection into false, so the reason is kept here.
+          failure = error;
+          return false;
+        } finally {
+          ui.hideLoading();
+        }
+      });
+      if (started && settings.hand !== true) cameraHand.stop();
+      if (!started) {
+        ui.setSetting('hand', false);
+        ui.showMessage(failure ? failure.message : 'Hand mode is off. Touch and mouse still work.');
+      }
+    } catch (error) {
+      ui.setSetting('hand', false);
+      ui.showMessage(error instanceof Error ? error.message : String(error));
+    } finally {
+      handAsking = false;
+    }
+  }
+
+  function syncHand() {
+    const state = {
+      wanted: settings.hand === true, on: cameraHand.isOn(), asking: handAsking, calibrated, sceneShown, ended: gameEnded,
+    };
+    if (shouldStartHand(state)) askForCamera();
+  }
+
   listen('calibration:completed', () => {
     calibrated = true;
     if (sceneShown) movement?.start();
+    syncHand();
   });
   listen('scene:loaded', () => {
     sceneShown = true;
-    if (!movement) return;
-    // Each scene has its own walking area, and the player starts at its centre.
-    const area = space.getBounds();
-    movement.setBounds(area ? { area } : undefined);
-    movement.setPosition({ x: 0, z: 0 });
-    if (calibrated) movement.start();
+    gameEnded = false;
+    if (movement) {
+      // Each scene has its own walking area, and the player starts at its centre.
+      const area = space.getBounds();
+      movement.setBounds(area ? { area } : undefined);
+      movement.setPosition({ x: 0, z: 0 });
+      if (calibrated) movement.start();
+    }
+    syncHand();
   });
-  listen('game:ended', () => movement?.stop());
+  listen('game:ended', () => {
+    gameEnded = true;
+    movement?.stop();
+    // The camera stops when the game ends. The setting stays, so the next scene asks again.
+    cameraHand.stop();
+  });
+  listen('ui:setting-changed', ({ name, value }) => {
+    if (name !== 'hand') return;
+    if (value === true) syncHand();
+    else cameraHand.stop();
+  });
 
   ui = createUi({
     events,

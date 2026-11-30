@@ -140,7 +140,7 @@ This replaces the fallback in requirement 5, which now lives in `sdk/hand/pointe
 **User story:** As a player, I want to use my hand in front of the camera, only when I choose, and to be told plainly when it doesn't work.
 
 1. `sdk/index.js` SHALL create the hand with `createHand()` when the app starts. Creating it SHALL load nothing and open no camera.
-2. The start screen and the settings screen SHALL have a toggle "Hand tracking (uses the camera)", off to start with. It is the camera opt-in, on phones and on desktops.
+2. The start screen and the settings screen SHALL have a toggle "Hand mode (uses the camera)", off to start with. It is the camera opt-in, on phones and on desktops.
 3. WHEN the toggle is on, the player has calibrated, and a scene is showing THEN the SDK SHALL show the camera permission explanation, and call `hand.start({ optIn: true })` in the Allow tap, with the loading indicator "Loading hand tracking" until it settles. Camera permission SHALL be asked at no other time.
 4. WHEN the player declines, or `start()` fails THEN the toggle SHALL turn off, the SDK SHALL show the reason with `ui.showMessage()`, and touch and mouse SHALL keep working. The error screen SHALL not open.
 5. WHEN the toggle is turned off, the game ends, or the app stops THEN the SDK SHALL call `hand.stop()`.
