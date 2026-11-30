@@ -82,9 +82,9 @@ Developers who want to build phone-based experiences in a virtual space, such as
   - deployable as a static site to GitHub Pages, with relative paths only
 
 ## Schedule (UTC+5:30)
-- **Nov 30:** all SDK components are built in parallel, each in its own git worktree and branch, with its own pull request: orientation (with calibration), steps, hand, space, and events and ui.
+- **Nov 30:** all SDK components are built in parallel, each in its own git worktree and branch, with its own pull request: orientation (with calibration), steps, hand, space, and events and ui (with the timer addon).
 - **Dec 1:** merge them, then integration (`sdk/index.js`, the scene check, README and KIRO_USAGE.md), then the escape room.
-- **Dec 2:** the timer and watcher addons, then Fire Drill: scenario 1, then 2, then 3.
+- **Dec 2:** the watcher addon, then Fire Drill: scenario 1, then 2, then 3.
 - **Dec 3 morning:** the real-room stretch goal, and phone testing.
 - **Dec 3, 12:00 PM:** code freeze. After that, only bug fixes, README, KIRO_USAGE.md, the demo video and the Devpost submission.
 - **Dec 4, 9:00 PM:** final submission target, 6.5 hours before the deadline.
