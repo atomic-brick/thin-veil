@@ -1,0 +1,261 @@
+/* The SDK's screens. Text is at least 16px, text contrast at least 4.5:1,
+   and every button, link, summary and toggle at least 44 x 44 px.
+   tests/ui-css.test.mjs checks these rules and the color pairs below. */
+
+.tv-ui {
+  --tv-text: #f4f1ea;
+  --tv-muted: #c9c3b8;
+  --tv-bg: #15131a;
+  --tv-surface: #24202b;
+  --tv-accent: #f2c14e;
+  --tv-accent-text: #15131a;
+  --tv-focus: #8fd3ff;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: max(16px, 1rem);
+  line-height: 1.5;
+  color: var(--tv-text);
+}
+
+/* Screens: native dialogs, opened with showModal(). */
+.tv-ui-screen {
+  box-sizing: border-box;
+  width: min(92vw, 34rem);
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  margin: auto;
+  padding: 1.5rem;
+  border: 2px solid var(--tv-muted);
+  border-radius: 12px;
+  background: var(--tv-bg);
+  color: var(--tv-text);
+  font-size: max(16px, 1rem);
+}
+
+.tv-ui-screen::backdrop {
+  background: rgb(0 0 0 / 70%);
+}
+
+.tv-ui-screen h2 {
+  margin: 0 0 0.75rem;
+  font-size: max(16px, 1.5rem);
+  line-height: 1.25;
+}
+
+.tv-ui-screen h3 {
+  margin: 1.25rem 0 0.5rem;
+  font-size: max(16px, 1.125rem);
+}
+
+.tv-ui-screen p {
+  margin: 0 0 1rem;
+}
+
+.tv-ui-notice {
+  padding: 0.75rem 1rem;
+  border-left: 4px solid var(--tv-accent);
+  background: var(--tv-surface);
+  color: var(--tv-text);
+}
+
+.tv-ui-muted {
+  color: var(--tv-muted);
+}
+
+/* Buttons and links that look like buttons. */
+.tv-ui-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+
+.tv-ui-button {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.625rem 1.25rem;
+  border: 2px solid var(--tv-text);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--tv-text);
+  font: inherit;
+  font-size: max(16px, 1rem);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.tv-ui-button-primary {
+  border-color: var(--tv-accent);
+  background: var(--tv-accent);
+  color: var(--tv-accent-text);
+}
+
+.tv-ui-button:focus-visible,
+.tv-ui-toggle:focus-within,
+.tv-ui summary:focus-visible {
+  outline: 3px solid var(--tv-focus);
+  outline-offset: 3px;
+}
+
+/* Settings: each toggle is a checkbox inside its label, so the whole row is the target. */
+.tv-ui-settings {
+  margin: 0 0 1rem;
+  padding: 0;
+  border: 0;
+}
+
+.tv-ui-settings legend {
+  margin-bottom: 0.25rem;
+  padding: 0;
+  font-weight: 600;
+}
+
+.tv-ui-toggle {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.25rem 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.tv-ui-toggle input {
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--tv-accent);
+}
+
+/* The settings button, shown during play. */
+.tv-ui-settings-button {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  right: calc(12px + env(safe-area-inset-right, 0px));
+  z-index: 10;
+  border-color: var(--tv-text);
+  background: var(--tv-bg);
+}
+
+/* Captions, hints and the loading indicator: live regions that stay in place, so screen readers announce them. */
+.tv-ui-message {
+  box-sizing: border-box;
+  position: fixed;
+  left: 50%;
+  z-index: 10;
+  max-width: min(90vw, 36rem);
+  padding: 0.625rem 1rem;
+  border-radius: 8px;
+  background: var(--tv-surface);
+  color: var(--tv-text);
+  font-size: max(16px, 1rem);
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 8px);
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.tv-ui-message-shown {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.tv-ui-caption {
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+}
+
+.tv-ui-hint {
+  top: calc(72px + env(safe-area-inset-top, 0px));
+  border: 2px solid var(--tv-accent);
+}
+
+.tv-ui-loading {
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.tv-ui-loading progress {
+  width: 6rem;
+  height: 0.75rem;
+  accent-color: var(--tv-accent);
+}
+
+/* The end screen's report. */
+.tv-ui-table-wrap {
+  overflow-x: auto;
+}
+
+.tv-ui-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: max(16px, 1rem);
+}
+
+.tv-ui-table th,
+.tv-ui-table td {
+  padding: 0.375rem 0.5rem;
+  border-bottom: 1px solid var(--tv-muted);
+  text-align: left;
+  vertical-align: top;
+}
+
+.tv-ui summary {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tv-ui-menu {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tv-ui-menu .tv-ui-button {
+  width: 100%;
+}
+
+/* The upright message covers the whole screen. */
+.tv-ui-upright {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  display: grid;
+  place-items: center;
+  text-align: center;
+}
+
+.tv-ui-upright:not([open]) {
+  display: none;
+}
+
+/* Reduce motion: messages fade without moving. */
+.tv-ui-reduce-motion .tv-ui-message {
+  transform: translate(-50%, 0);
+  transition: opacity 0.3s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tv-ui .tv-ui-message {
+    transform: translate(-50%, 0);
+    transition: opacity 0.3s ease;
+  }
+}
