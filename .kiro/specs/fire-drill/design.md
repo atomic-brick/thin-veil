@@ -2,7 +2,7 @@
 
 ## Approach
 
-`scene.js` defines the room once, as a `room` constant with its furniture, and three scenes that reuse it, each with its own objects and endings. It uses the scene format from `sdk/space/core/scene-format.js`, plus `endings` from the integration pull request. `main.js` adds each scenario's rules with the helpers from `sdk/events/` (`on`, `show`, `hide`, `open` and `endGame`), and a small timer for the flame pulse. The SDK already provides walking, the scenario menu and the session report.
+`scene.js` defines the room once, as a `room` constant with its furniture, and three scenes that reuse it, each with its own objects and endings. It uses the scene format from `sdk/space/core/scene-format.js`, plus two things from the integration pull request: per-scene `endings`, and the timer addon's `optional` switch. `main.js` adds each scenario's rules with the helpers from `sdk/events/` (`on`, `show`, `hide`, `open` and `endGame`), and a small timer for the flame pulse. The SDK already provides walking, the scenario menu and the session report.
 
 ## Room
 
@@ -24,6 +24,7 @@ Light office walls and a grey floor, a red extinguisher, and orange and yellow f
 - **Wrong choices:** `use`'s `wrongHint` and `accept`'s `hint` both emit `object:rejected` and `hint:shown`, so the session report counts a mistake.
 - **Grease fire:** the pan has `accept: { accepts: ['fire-blanket', 'pan-lid'], hint }`. An accepted item is used up, so `main.js` shows a matching cover shape on the pan. The knob has `turn: { steps: 2 }`, where `value` 1 is off.
 - **Electrical fire:** the breaker box's cover has `open: { slide }`, and the switch has `turn: { steps: 2 }` and starts hidden. While the power is on, the fire is `socket-fire-live`, with only a clue. When the switch is off, `main.js` swaps it for `socket-fire`, which has `use`.
+- **Pressure mode:** `addons: { timer: { seconds: 90, optional: { label: 'Pressure mode', default: false } } }`. The start screen shows the switch, off by default, and the SDK saves it for this app only. While it's off there's no countdown. While it's on, every `scene:loaded` starts a full 90 seconds. Fire Drill doesn't set `calmMode`, so the start screen doesn't offer calm mode.
 - **Pulse:** every 0.6 seconds, `main.js` swaps each burning fire's two tip shapes with `show` and `hide`. It skips the pulse when `settings.reduceMotion` is on, and stops it when the fire is out.
 
 ```js
@@ -37,7 +38,7 @@ on('object:completed', 'bin-fire', () => { hide('bin-flame-inner'); hide('bin-fi
 
 ## Endings
 
-Every ending has `delaySeconds: 0`. Timeouts only happen in pressure mode.
+Each scene sets its own `endings` in its scene entry, which would override app-level endings, and Fire Drill sets none at the app level. Every ending has `delaySeconds: 0`. Timeouts only happen in pressure mode.
 
 | Scenario | Win: "Fire out" | Timeout: "Time's up" |
 |---|---|---|
@@ -47,8 +48,7 @@ Every ending has `delaySeconds: 0`. Timeouts only happen in pressure mode.
 
 ## Gaps in the SDK, and dependencies
 
-- **Calm by default:** `sdk/ui/core.js` starts calm mode off, every app on the site shares the player's settings, and the toggle is called "Calm mode". No app can start in calm mode or rename the toggle. Until the SDK can, Fire Drill has no timer and no toggle (5.3).
-- **Endings per scenario:** this spec assumes the integration pull request lets each scene set its own `endings`. If it's only per app, the win texts can't name each scenario's steps.
+- **Integration pull request:** per-scene `endings`, the timer addon's `optional` switch, and settings saved per app. None of them is on main yet.
 - **No cones or animation:** the flames are stretched spheres, and the pulse is `main.js` swapping shapes.
 - **Aiming wrong:** nothing happens when the extinguisher is used on nothing, so there's no event for a hint. The target is only the base, and tapping the fire shows the tip.
 - **Water on the bin fire:** water does work on a paper fire, so the hint only points to the extinguisher. It still counts as a mistake, because every `wrongHint` does.
@@ -57,5 +57,5 @@ Every ending has `delaySeconds: 0`. Timeouts only happen in pressure mode.
 
 ## Testing
 
-- `tests/fire-drill.test.mjs` imports `scene.js` and `validateScene`. It checks that there are no problems, that every scene has the shared room, and the ids, abilities, texts and endings of each scenario.
-- By hand, for each scenario: on desktop with the mouse, on a phone with touch and with the hand, seated with the hold-to-walk button, and with reduce motion on.
+- `tests/fire-drill.test.mjs` imports `scene.js` and `validateScene`. It checks that there are no problems, that every scene has the shared room, the ids, abilities, texts and endings of each scenario, and the timer settings.
+- By hand, for each scenario: on desktop with the mouse, on a phone with touch and with the hand, seated with the hold-to-walk button, with reduce motion on, and with pressure mode on and off.

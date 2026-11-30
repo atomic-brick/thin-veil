@@ -1,8 +1,8 @@
 # Fire Drill: requirements
 
-Fire safety training in `apps/fire-drill/`, as product.md describes it. The player walks around one shared office kitchen and puts out fires in scenarios picked from the scenario menu. It's training, not a scary app: calm by default, with calm hints for wrong choices. Everything is built-in shapes, with no model, image or sound files in this version.
+Fire safety training in `apps/fire-drill/`, as product.md describes it. The player walks around one shared office kitchen and puts out fires in scenarios picked from the scenario menu. It's training, not a scary app: there's no time limit unless the player turns on pressure mode, and wrong choices get calm hints. Everything is built-in shapes, with no model, image or sound files in this version.
 
-The app files wait for `sdk/index.js`. The endings need the `endings` option that the integration pull request is adding to `scene.js`. Scenario 3 is optional, and pressure mode waits for an SDK option (see requirement 5).
+The app files wait for `sdk/index.js`. Per-scene `endings` and the timer addon's optional switch come with the integration pull request. Scenario 3 is optional.
 
 ## 1. The app and the room
 
@@ -48,13 +48,15 @@ The app files wait for `sdk/index.js`. The endings need the `endings` option tha
 - 4.5 WHEN the power is off THEN the player SHALL put the fire out with PASS, as in 2.4 and 2.7, and WHEN it's out THEN `main.js` SHALL end the game with a win.
 - 4.6 WHEN the player uses the water jug on the fire after the power is off THEN the app SHALL show "Never use water on an electrical fire.", and the session report SHALL count a mistake.
 
-## 5. Calm by default, and pressure mode
+## 5. Pressure mode
 
 **User story:** As a trainee, I want to practise without a time limit, and add one when I'm ready.
 
-- 5.1 WHILE pressure mode is off, which is the default, there SHALL be no countdown, and the player SHALL NOT be able to run out of time.
-- 5.2 WHERE the SDK lets an app start in calm mode and name its toggle "Pressure mode", the start screen SHALL offer pressure mode, and turning it on SHALL start the timer addon with 90 seconds for each scenario.
-- 5.3 Until the SDK supports 5.2, `scene.js` SHALL leave out the timer addon and `calmMode`.
+- 5.1 `scene.js` SHALL NOT offer calm mode, so it SHALL leave out `calmMode`.
+- 5.2 `scene.js` SHALL switch on the timer addon as an optional switch, `timer: { seconds: 90, optional: { label: 'Pressure mode', default: false } }`, so the start screen offers "Pressure mode", off by default.
+- 5.3 WHILE pressure mode is off, there SHALL be no countdown, and the player SHALL NOT be able to run out of time.
+- 5.4 WHILE pressure mode is on, each scenario SHALL start with a full 90-second countdown.
+- 5.5 The player's choice SHALL be saved on the device for Fire Drill only, since the SDK saves settings per app.
 
 ## 6. Flames and comfort
 
@@ -69,7 +71,7 @@ The app files wait for `sdk/index.js`. The endings need the `endings` option tha
 
 **User story:** As a trainee, I want to know what I did right and see my report, so that I can improve.
 
-- 7.1 Each scenario SHALL set its own `endings`, with `delaySeconds: 0`: a win titled "Fire out", with a text naming what the player did right, and a timeout titled "Time's up", with a calm tip, for pressure mode. The texts are in design.md.
+- 7.1 Each scene SHALL set its own `endings` in its scene entry, with `delaySeconds: 0`, and `scene.js` SHALL set no app-level endings: a win titled "Fire out", with a text naming what the player did right, and a timeout titled "Time's up", with a calm tip, for pressure mode. The texts are in design.md.
 - 7.2 WHEN a scenario ends THEN the end screen SHALL show the session report, with its JSON and CSV downloads made on the device, and "Back to scenarios".
 
 ## 8. Files and checks
@@ -77,6 +79,6 @@ The app files wait for `sdk/index.js`. The endings need the `endings` option tha
 **User story:** As the developer, I want the app to follow the repo's rules, so that it works on the live site.
 
 - 8.1 `apps/fire-drill/` SHALL have `index.html`, `scene.js`, `main.js`, `style.css`, `README.md` and `assets/`, following structure.md and the CSP in tech.md.
-- 8.2 `tests/fire-drill.test.mjs` SHALL import `scene.js`, check that `validateScene` finds no problems, and check the scenes, the shared room, the objects, their abilities, the hint and clue texts and the endings against this spec.
+- 8.2 `tests/fire-drill.test.mjs` SHALL import `scene.js`, check that `validateScene` finds no problems, and check the scenes, the shared room, the objects, their abilities, the hint and clue texts, the endings and the timer settings against this spec.
 - 8.3 The app's README SHALL list real models and sounds as optional later upgrades, each sound with a caption.
 - 8.4 `npm test` and `npm run check` SHALL pass.

@@ -1,6 +1,6 @@
 # Fire Drill: tasks
 
-Every task waits for `sdk/index.js`. Tasks that set `endings` also need the integration pull request. Tasks 9 and 10 are optional, and task 11 waits for an SDK option.
+Every task waits for `sdk/index.js`. Tasks that set `endings` or the timer also need the integration pull request. Tasks 9 and 10 are optional.
 
 - [ ] 1. `apps/fire-drill/scene.js`: the title, notice and `walking`, the shared room with its furniture, and the "Small fire" scene with its objects and endings. (1.1–1.5, 2.1–2.6, 6.1, 7.1)
 - [ ] 2. `tests/fire-drill.test.mjs`: the app settings, the shared room and "Small fire". (8.2)
@@ -12,5 +12,5 @@ Every task waits for `sdk/index.js`. Tasks that set `endings` also need the inte
 - [ ] 8. "Kitchen grease fire" rules in `main.js`: the cover and the win. (3.2, 3.5)
 - [ ] 9. Optional: "Electrical fire" in `scene.js`, with its tests. (4.1, 4.2, 4.4, 4.6, 7.1, 8.2)
 - [ ] 10. Optional: "Electrical fire" rules in `main.js`: the switch inside the box, the swap to `socket-fire`, and the win. (4.2, 4.3, 4.5)
-- [ ] 11. Pressure mode, once the SDK supports it: the toggle, and the timer addon with 90 seconds. (5.1, 5.2)
+- [ ] 11. Pressure mode in `scene.js`: the timer addon with 90 seconds and its optional "Pressure mode" switch, off by default, with no `calmMode`. Add its checks to the tests. (5.1–5.5, 8.2)
 - [ ] 12. Run `npm test` and `npm run check`, and play each scenario by hand: mouse, touch, hand, seated and reduce motion. (6.4, 7.2, 8.4)
