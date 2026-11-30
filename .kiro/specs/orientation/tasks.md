@@ -19,7 +19,7 @@ One task per commit, with its box ticked in that commit. Each task that adds pur
   - `tests/orientation-smoothing.test.mjs`: first reading, convergence, same result at 30 and 60 readings per second, shortest path, snap after a gap, smoothing off
   - Covers 5.1, 5.2, 5.3
 
-- [ ] 4. Seated look: drag, arrow keys and look modes
+- [x] 4. Seated look: drag, arrow keys and look modes
   - `sdk/orientation/core/look.js`
   - `tests/orientation-look.test.mjs`: drag and key directions, tilt limit, 8 px threshold, Left/Right only with sensors, nothing when seated is off, ignored keys and targets, the 100 ms cap, recentering
   - Covers 4.6, 5.4, 6.1, 6.2, 6.3, 6.4, 6.5, 6.6
