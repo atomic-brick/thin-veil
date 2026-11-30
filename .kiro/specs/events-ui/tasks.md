@@ -8,7 +8,7 @@ One task per commit. Each commit ticks its own box. `npm.cmd test` and `npm.cmd 
 - [x] 4. Report export: `reportToJson` and `reportToCsv` in `report.js`, with tests for quoting and the formula prefix. Covers 3.9–3.10.
 - [x] 5. Events public API: `sdk/events/web.js` (browser clock and `generatedAt`), `sdk/events/index.js` and the README. Covers 3.8–3.9.
 - [x] 6. UI core: `sdk/ui/core.js` with `parseSettings`, `serializeSettings`, `checkSetting`, display times, durations, result titles, report rows and texts, and `tests/ui-core.test.mjs`. Covers 4.4, 4.7, 4.9, 4.10, 5.1, 5.5.
-- [ ] 7. UI stylesheet: `sdk/ui/ui.css`, and `tests/ui-css.test.mjs` for 16 px text, 44 × 44 targets and 4.5:1 contrast. Covers 4.15, 4.16.
+- [x] 7. UI stylesheet: `sdk/ui/ui.css`, and `tests/ui-css.test.mjs` for 16 px text, 44 × 44 targets and 4.5:1 contrast. Covers 4.15, 4.16.
 - [ ] 8. Settings in the browser: `sdk/ui/web/settings.js` with `loadSettings()` and `saveSettings()`. Covers 5.1, 5.3, 5.4.
 - [ ] 9. Captions, hint toast and loading indicator: `sdk/ui/web/dom.js` and `sdk/ui/web/messages.js`. Covers 4.9–4.11, 4.14.
 - [ ] 10. Start screen, settings and permission prompts: `sdk/ui/web/screens.js` and `sdk/ui/web/ui.js`, with the settings button, the settings screen and Recalibrate. Covers 4.1–4.3, 4.5, 4.14, 5.2, 5.3.
