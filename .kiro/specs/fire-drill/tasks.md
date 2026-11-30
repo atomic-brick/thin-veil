@@ -8,7 +8,7 @@ Every task waits for `sdk/index.js`. Tasks that set `endings` or the timer also 
 - [ ] 4. `main.js`: the flame pulse, off with reduce motion and stopped when a fire is out. (6.2, 6.3)
 - [ ] 5. `apps/fire-drill/index.html` and `style.css`: the page, its import map, and the CSP with the import map's hash. (8.1)
 - [ ] 6. `apps/fire-drill/README.md`: what the app is, how to play each scenario, and real models and sounds as optional later upgrades. (8.3)
-- [ ] 7. "Kitchen grease fire" in `scene.js`, with its tests. (3.1, 3.3, 3.4, 7.1, 8.2)
+- [x] 7. "Kitchen grease fire" in `scene.js`, with its tests. (3.1, 3.3, 3.4, 7.1, 8.2)
 - [ ] 8. "Kitchen grease fire" rules in `main.js`: the cover and the win. (3.2, 3.5)
 - [ ] 9. Optional: "Electrical fire" in `scene.js`, with its tests. (4.1, 4.2, 4.4, 4.6, 7.1, 8.2)
 - [ ] 10. Optional: "Electrical fire" rules in `main.js`: the switch inside the box, the swap to `socket-fire`, and the win. (4.2, 4.3, 4.5)

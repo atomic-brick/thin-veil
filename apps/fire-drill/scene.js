@@ -93,5 +93,42 @@ export const scene = {
         { id: 'stove-knob', ...STOVE_KNOB },
       ],
     },
+    {
+      id: 'grease-fire',
+      title: 'Kitchen grease fire',
+      room,
+      endings: {
+        win: { title: 'Fire out', text: 'You smothered the pan instead of using water, and turned off the heat.' },
+        timeout: { title: "Time's up", text: 'Cover the pan with the lid or the fire blanket, then turn off the heat. Never use water.' },
+        delaySeconds: 0,
+      },
+      objects: [
+        // The pan takes the lid or the fire blanket. Anything else, such as
+        // the water jug, shows the hint, which counts as a mistake.
+        {
+          id: 'pan',
+          ...PAN,
+          abilities: { accept: { accepts: ['fire-blanket', 'pan-lid'], hint: 'Water makes grease fires spread. Try smothering it.' } },
+        },
+        // main.js hides the flames when the pan is covered, and swaps the tips to pulse.
+        { id: 'pan-flame-outer', shape: 'sphere', size: [0.26, 0.4, 0.26], position: [0.5, 1.15, -2.2], color: ORANGE },
+        { id: 'pan-flame-inner', shape: 'sphere', size: [0.16, 0.28, 0.16], position: [0.5, 1.11, -2.2], color: YELLOW },
+        { id: 'pan-flame-tip-a', shape: 'sphere', size: [0.09, 0.2, 0.09], position: [0.52, 1.4, -2.2], color: AMBER },
+        { id: 'pan-flame-tip-b', shape: 'sphere', size: [0.09, 0.18, 0.09], position: [0.48, 1.37, -2.18], color: ORANGE, hidden: true },
+        // An accepted item is used up, so main.js shows a matching cover on the pan.
+        { id: 'pan-cover-blanket', shape: 'box', size: [0.44, 0.03, 0.44], position: [0.5, 0.995, -2.2], color: FIRE_BLANKET.color, hidden: true },
+        { id: 'pan-cover-lid', ...PAN_LID, position: [0.5, 0.99, -2.2], hidden: true },
+
+        { id: 'fire-blanket', ...FIRE_BLANKET, abilities: { pickUp: true } },
+        { id: 'pan-lid', ...PAN_LID, abilities: { pickUp: true } },
+        { id: 'water-jug', ...WATER_JUG, abilities: { pickUp: true } },
+        // Upright is on. A quarter turn lays it flat, which is off: value 1 or 3.
+        { id: 'stove-knob', ...STOVE_KNOB, abilities: { turn: { steps: 4 } } },
+
+        // Scenery in this scenario.
+        { id: 'extinguisher-mount', ...EXTINGUISHER },
+        { id: 'pin', ...PIN },
+      ],
+    },
   ],
 };
