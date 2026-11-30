@@ -4,7 +4,7 @@
 
 This spec joins the SDK components into the one file apps import, `sdk/index.js`. It also adds the feature check in `sdk/support.js`, the scene check, a test page that runs the whole flow, and the root landing page, and it makes the fixes the components' integration notes ask for. It follows `.kiro/specs/{orientation,steps,events-ui,space}/integration-notes.md`.
 
-Out of scope: hand tracking (the hand branch is open, so a small touch and mouse fallback stands in for it), the watcher addon, the apps themselves, changes to `sdk/space/` and `sdk/hand/`, and moving helpers into `sdk/shared/`. The notes say to move them later, once a second component needs them.
+Out of scope at first: hand tracking (the hand branch was open, so a small touch and mouse fallback stood in for it) and the watcher addon. Requirements 13 to 16 added the watcher and the hand later. Also out of scope: the apps themselves, changes to `sdk/space/` and `sdk/hand/`, and moving helpers into `sdk/shared/`. The notes say to move them later, once a second component needs them.
 
 ## Requirements
 
@@ -121,4 +121,35 @@ Out of scope: hand tracking (the hand branch is open, so a small touch and mouse
 3. WHEN the toggle is off THEN the timer SHALL not show or run. WHEN it's turned on, and the player has calibrated and the game hasn't ended, THEN the timer SHALL start a full countdown. WHEN it's turned off during play THEN the timer SHALL hide and stop. Calm mode still stops the countdown.
 4. WHEN `scene.calmMode` isn't true THEN the start screen SHALL show no calm toggle, and calm mode SHALL be off.
 5. The player's settings SHALL be saved on the device under a key that includes the app's folder, such as `thin-veil:settings:apps/fire-drill`, so two apps don't share them.
+
+### Requirement 14: Touch and mouse gestures in the SDK
+
+**User story:** As a player on a phone without the camera, I want to tap, hold and let go with my finger or the mouse.
+
+This replaces the fallback in requirement 5, which now lives in `sdk/hand/pointer.js` instead of `sdk/index.js`, and adds release. It follows the recommendation in `.kiro/specs/hand/integration-notes.md`.
+
+1. WHEN the player presses and lifts within 400 ms without moving more than 8 px THEN the SDK SHALL emit `hand:tapped { point }`, where `point` is where the press was, from 0 to 1 across and down the space.
+2. WHEN the player keeps a press for 400 ms without moving more than 8 px, and holds nothing, or there is an object under the center THEN the SDK SHALL emit `hand:held { point }`.
+3. WHEN the player keeps such a press while holding an object and nothing is under the center THEN the SDK SHALL emit `hand:released { point }`, which lets go of the object.
+4. WHEN the press moves more than 8 px THEN it SHALL count as a drag to look, and emit nothing.
+5. WHEN a hold is kept THEN `getState().pinch` SHALL be 1 until the pointer lifts, and it SHALL be 0 otherwise.
+6. Touch and mouse SHALL work the same whether hand tracking is on or off, and a tap by finger and a pinch by camera SHALL each give one `hand:tapped`.
+
+### Requirement 15: Hand input from the camera
+
+**User story:** As a player, I want to use my hand in front of the camera, only when I choose, and to be told plainly when it doesn't work.
+
+1. `sdk/index.js` SHALL create the hand with `createHand()` when the app starts. Creating it SHALL load nothing and open no camera.
+2. The start screen and the settings screen SHALL have a toggle "Hand tracking (uses the camera)", off to start with. It is the camera opt-in, on phones and on desktops.
+3. WHEN the toggle is on, the player has calibrated, and a scene is showing THEN the SDK SHALL show the camera permission explanation, and call `hand.start({ optIn: true })` in the Allow tap, with the loading indicator "Loading hand tracking" until it settles. Camera permission SHALL be asked at no other time.
+4. WHEN the player declines, or `start()` fails THEN the toggle SHALL turn off, the SDK SHALL show the reason with `ui.showMessage()`, and touch and mouse SHALL keep working. The error screen SHALL not open.
+5. WHEN the toggle is turned off, the game ends, or the app stops THEN the SDK SHALL call `hand.stop()`.
+6. WHEN the camera sees the hand THEN the space SHALL read the camera's state, and otherwise the touch and mouse state.
+7. WHEN the game ended and a scene loads again THEN, with the toggle on, the SDK SHALL ask for the camera again.
+8. WHEN the hand sends `hint:shown { kind: 'camera' }`, such as the low-light tip, THEN the SDK SHALL show its text with `ui.showMessage()` and not send it on, so the session report doesn't count it as a hint.
+
+### Requirement 16: Messages that aren't hints
+
+1. `ui.showMessage(text)` SHALL show the text in the same place as a hint, announced to screen readers, and emit nothing.
+2. WHEN `text` isn't some text THEN it SHALL do nothing.
 

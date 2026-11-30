@@ -61,6 +61,29 @@ For each addon in `scene.addons` whose `core.js` exports a `check<Name>Settings`
 - **The end screen waits for it.** For a `timeout`, with the watcher's approach on and calm mode off, `getEnding` adds `waitFor: { event: 'watcher:approached', timeoutSeconds: approach.seconds + 1 }`. The ui then waits for that event, or the timeout, instead of the delay.
 - **The scenes check.** An addon's `core.js` can export `<name>Problems(settings)`, which returns `{ where, message }` for each problem, as the watcher's does, or `check<Name>Settings`, which throws, as the timer's does. The check calls whichever it finds, and reports a watcher `model` that doesn't exist through the same exact-case lookup as scene models.
 
+## Touch and mouse gestures
+
+`createPointerHand({ element, emit, getTarget, getHeld })` in `sdk/hand/pointer.js` is the fallback that was in `sdk/index.js`, with release added. It is the one place that turns presses into `hand:*` events, and the hand component exports it. The press rules come from the space demo (`tests/fixtures/space-demo/demo.js`), which keeps its own copy so its scripted check stays as it is.
+
+- **Tap, hold, drag.** A press under 400 ms without 8 px of movement is `hand:tapped`. A press kept 400 ms is `hand:held`. Movement of 8 px makes it a drag, which orientation handles. How long a press lasted comes from the events' own `timeStamp`, so a slow frame can't turn a tap into a hold.
+- **Release.** A hold on nothing, while the player holds an object, is `hand:released`. A hold on a target stays `hand:held`, which picks up, swaps or offers the held object, as the space's gesture table says. Lifting the pointer after a hold sends nothing, because the space already ends the hold on `pointerup`.
+- **State.** `getState()` is `{ visible: false, pinch, point: { x: 0.5, y: 0.5 }, wristTurn: 0 }`, with `pinch` 1 during a hold. The point is the center, because the space targets the center ray when the hand isn't visible.
+- **Events carry `{ point }`**, the press position in the element, as the hand component's events do.
+- **Testing.** The adapter takes the element, and the window to listen on, as options, so a test in Node drives it with plain event targets and a fake timer.
+
+## The camera hand in `sdk/index.js`
+
+- **One hand object for the space.** `hand` is `{ getState, stop }`: it returns the camera's state while the camera sees a hand, and the pointer's state otherwise. Both feed the same events bus.
+- **Creating.** `createHand({ emit, onError })` runs at start. Its `emit` sends everything to the bus, except `hint:shown` with `kind: 'camera'`, which goes to `ui.showMessage()`.
+- **Opt-in.** `sdk/index.js` adds a toggle named `hand`, labelled "Hand tracking (uses the camera)", to the app's own toggles (`extraSettings`), so it shows on the start and settings screens and is saved with the app's settings. `optionalSettingsOf` is unchanged, and the name `hand` is reserved in `scene.addons`.
+- **When it starts.** A function `syncHand()` runs when the toggle changes, on `calibration:completed` and on `scene:loaded`. With the toggle on, calibrated, a scene showing, the game not ended and the hand not on, it asks for the camera. A flag stops it from asking twice at once.
+- **Asking.** `ui.askPermission('camera', request)` with a `request` that shows the loading indicator, calls `hand.start({ optIn: true })` and catches its error, because `askPermission` turns a rejection into `false` and would lose the message. A failure turns the toggle off with `ui.setSetting('hand', false)` and shows the message.
+- **Stopping.** `hand.stop()` on `game:ended`, when the toggle turns off, and in `stop()`. The setting stays on after a game ends, so the next `scene:loaded` asks again.
+
+## Messages
+
+`ui.showMessage(text)` calls the same toast as hints, without `hint:shown`. A message and a hint share the place, and the newest replaces the older one.
+
 ## Landing page
 
 `index.html` at the root has `default-src 'self'` and no scripts, plus a small `index.css`. The imports check fails a link to a folder with no `index.html`, and neither app has one yet. So the page lists both apps by name and description, and each app's pull request adds its link, marked by a comment in the page.

@@ -30,3 +30,12 @@ One task per commit, with its box ticked in that commit. `npm test` and `npm run
   - Covers 8.4
 - [x] 10. Docs: `product.md`, README "Using the SDK", `KIRO_USAGE.md`
   - Covers 9.1–9.3
+- [ ] 11. Touch and mouse gestures in `sdk/hand/pointer.js`, with release; `sdk/index.js` uses it
+  - Tests: `tests/hand-pointer.test.mjs`
+  - Covers 14.1–14.6
+- [ ] 12. `ui.showMessage(text)`
+  - Browser code, so it is checked by hand and in the sdk demo's headless run (`tests/fixtures/sdk-demo/headless.mjs`)
+  - Covers 16.1, 16.2
+- [ ] 13. The camera hand in `sdk/index.js`: the opt-in toggle, permission, loading, errors, stop and the camera hint
+  - `shouldStartHand(state)`, the pure rule for when to ask for the camera, goes in `sdk/hand/core.js`. Tests: `tests/integration-hand.test.mjs`. The camera itself is tested by hand, with the device checklist.
+  - Covers 15.1–15.8
