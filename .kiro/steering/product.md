@@ -89,15 +89,16 @@ Developers who want to build phone-based experiences in a virtual space, such as
 - **Dec 4, 9:00 PM:** final submission target, 6.5 hours before the deadline.
 
 ## If we fall behind
-Tell the user what to cut, following this order. Ask the user before making cut 6 or 7.
+Tell the user what to cut, following this order. Ask the user before making cut 7, 8 or 9.
 
 Never cut:
 - calibration, and orientation with drag to look
 - space with the abilities both apps use, and events
 - touch and mouse input
+- hand gestures on phones, which both apps need
 - seated play: drag and the arrow keys to look, and the hold-to-walk button and WASD to walk
 - the start, permission, error and end screens
-- both apps
+- both apps, including Fire Drill's scenario 1
 - the checks that keep the live site working: import map hash, inline code, imports and syntax
 - README, KIRO_USAGE.md, the demo video and the submission
 
@@ -107,7 +108,7 @@ Cut order, first to last:
 3. The low-light tip and the in-app browser message. The "not supported" message stays.
 4. Hand recording in the recorder. Hand tests stay synthetic.
 5. The watcher's animations. The ghost still sits in its corner, and when time runs out it slowly fades in in front of the player.
-6. Walking by real steps. Walking apps use the hold-to-walk button and keys instead.
-7. Hand gestures. Touch and mouse only.
-
-If the second app relies on walking, cuts 6 and 7 swap places.
+6. The real-room scan in the demo. The demo uses the built-in room.
+7. Fire Drill's scenario 3, the electrical fire.
+8. Walking by real steps. The hold-to-walk button and WASD stay.
+9. Fire Drill's scenario 2, the kitchen grease fire.
