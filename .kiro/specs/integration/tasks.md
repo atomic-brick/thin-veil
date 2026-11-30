@@ -13,7 +13,7 @@ One task per commit, with its box ticked in that commit. `npm test` and `npm run
 - [x] 4. Scene check with `validateScene`
   - `scripts/checks/scenes.mjs`, `tests/check-scenes.test.mjs` and its fixtures. The Scenes row in `scripts/README.md` isn't in this task's files, so it's listed in the pull request.
   - Covers 7.1–7.4
-- [ ] 5. Test page `tests/fixtures/sdk-demo/`, its headless run, and `tests/integration-demo.test.mjs`
+- [x] 5. Test page `tests/fixtures/sdk-demo/`, its headless run, and `tests/integration-demo.test.mjs`
   - Covers 8.1–8.3
 - [ ] 6. Custom endings and the end screen delay
   - `endings` in `validateScene`, `endingFor()` in the ui, the end screen's title and text, the delay with input blocked, and the demo's checks for them
