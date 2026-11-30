@@ -132,9 +132,14 @@ try {
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);
 } finally {
+  const exited = new Promise((done) => child.once('exit', done));
   child.kill();
+  await Promise.race([exited, sleep(5000)]);
   for (const server of servers) server.close();
-  await sleep(500);
-  rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  try {
+    rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+  } catch {
+    console.log(`\nCouldn't remove the browser's temporary profile at ${profile}. It's safe to delete.`);
+  }
 }
 process.exitCode = failed ? 1 : 0;

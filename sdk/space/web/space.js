@@ -3,12 +3,14 @@
 // orientation and movement, and targets objects with the screen center or
 // the hand point. Browser code: the logic lives in ../core/.
 
-import { Box3, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import { Box3, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
 import { validateScene, formatProblems, DEFAULTS } from '../core/scene-format.js';
-import { createAbilityState, targetableIds } from '../core/abilities.js';
+import {
+  createAbilityState, targetableIds, handleGesture, updateUse, applyAction, endGame as endGameState, markEnded,
+} from '../core/abilities.js';
 import { screenRay, pickTarget, growBox } from '../core/targeting.js';
 import { clampToArea, eyeHeight } from '../core/room.js';
-import { pulseScale } from '../core/motion.js';
+import { pulseScale, progressAt, openPose, turnAngle, OPEN_MS, TURN_MS, AXES } from '../core/motion.js';
 import { buildScene } from './build.js';
 import { createOverlay } from './overlay.js';
 
@@ -32,7 +34,13 @@ const CENTER = Object.freeze({ x: 0.5, y: 0.5 });
  * @property {() => void} stop  Stops rendering and frees everything.
  * @property {(id: string) => Promise<void>} loadScene  Builds another scene from scene.js and replaces the current one, with fresh object states. Emits scene:loaded { id }.
  * @property {() => string | null} getSceneId  The current scene's id.
+ * @property {(id: string) => void} show  Shows a hidden object.
+ * @property {(id: string) => void} hide  Hides an object. A held object goes back to its place first.
+ * @property {(id: string) => void} open  Unlocks and opens an object with the open ability. Emits object:opened { id }.
+ * @property {(id: string, text: string) => void} setText  Changes a clue's text.
+ * @property {(result: 'win' | 'lose') => void} endGame  Emits game:ended { result }, once per scene. Gestures do nothing after it until the next scene loads.
  * @property {() => string | null} getTarget  The id of the object the player is pointing at.
+ * @property {() => string | null} getHeld  The id of the object the player holds.
  * @property {() => import('../core/room.js').Area | null} getBounds  The current walking area, which steps takes as `bounds.area`.
  */
 
@@ -75,6 +83,9 @@ export function createSpace(options) {
   let target = null;
   /** The targetable boxes from the last targeting pass, grown to the minimum size, by id. */
   let targetBoxes = new Map();
+  /** Open and turn animations in progress, by object id and kind. */
+  const animations = new Map();
+  const axis = new Vector3();
   let startPromise = null;
   /** @type {{ id: string, promise: Promise<void> } | null} */
   let loading = null;
@@ -147,10 +158,89 @@ export function createSpace(options) {
     camera.updateMatrixWorld();
   }
 
+  function animate(key, duration, step) {
+    const start = performance.now();
+    const reduce = reduceMotion();
+    step(progressAt(start, start, duration, reduce));
+    animations.set(key, { start, duration, reduce, step });
+  }
+
+  function runAnimations(now) {
+    for (const [key, { start, duration, reduce, step }] of animations) {
+      const t = progressAt(start, now, duration, reduce);
+      step(t);
+      if (t >= 1) animations.delete(key);
+    }
+  }
+
+  /** Shows what a state change looks like. */
+  function play(effect) {
+    const object = current.built.objects.get(effect.id);
+    if (!object) return;
+    const { holder, opener, turner, def } = object;
+    switch (effect.type) {
+      case 'pick':
+        overlay.hold(holder);
+        break;
+      case 'return':
+        overlay.release();
+        break;
+      case 'consume':
+        overlay.release();
+        holder.visible = false;
+        break;
+      case 'show':
+        holder.visible = true;
+        break;
+      case 'hide':
+        holder.visible = false;
+        break;
+      case 'open': {
+        const ability = def.abilities.open;
+        // A slide is in metres along the object's own axes, whatever its scale.
+        const scale = typeof def.scale === 'number' ? [def.scale, def.scale, def.scale] : def.scale ?? [1, 1, 1];
+        animate(`${def.id}:open`, OPEN_MS, (t) => {
+          const pose = openPose(ability, t);
+          opener.position.set(pose.offset[0] / scale[0], pose.offset[1] / scale[1], pose.offset[2] / scale[2]);
+          opener.quaternion.setFromAxisAngle(axis.fromArray(pose.axis), pose.angle);
+        });
+        break;
+      }
+      case 'turn': {
+        const { steps, axis: name = DEFAULTS.turnAxis } = def.abilities.turn;
+        const turnAxis = new Vector3().fromArray(AXES[name]);
+        animate(`${def.id}:turn`, TURN_MS, (t) => turner.quaternion.setFromAxisAngle(turnAxis, turnAngle(steps, effect.from, effect.to, t)));
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
+  /** Shows the effects, then emits the events, so listeners see the space as it now is. */
+  function apply({ events: list, effects }) {
+    for (const effect of effects) play(effect);
+    for (const { name, detail } of list) events.emit(name, detail);
+  }
+
+  function onGesture(gesture) {
+    if (!current || loading) return;
+    let targetId = null;
+    if (gesture !== 'lost' && gesture !== 'lifted') {
+      placeCamera();
+      targetId = findTarget(readHand());
+    }
+    apply(handleGesture(current.state, gesture, targetId));
+  }
+
   function frame(now) {
     if (!current || !renderer) return;
     placeCamera();
-    updateTargeting(readHand());
+    const handState = readHand();
+    updateTargeting(handState);
+    if (!loading) apply(updateUse(current.state, { now, targetId: target, hand: handState }));
+    if (!current || !renderer) return;
+    runAnimations(now);
     updateMarkers(now);
     renderer.clear();
     renderer.render(world, camera);
@@ -160,6 +250,7 @@ export function createSpace(options) {
 
   function swapIn(built) {
     overlay.release();
+    animations.clear();
     if (current) {
       world.remove(current.built.root);
       current.built.dispose();
@@ -225,8 +316,44 @@ export function createSpace(options) {
     const entry = sceneId === undefined ? file.scenes[0] : entryById(sceneId);
     if (!entry) throw new Error(`start(${describe(sceneId)}): there's no scene with that id. Scenes: ${sceneIds()}.`);
     createRenderer();
+    listen();
     await load(entry, mine);
     if (mine === generation) renderer.setAnimationLoop(frame);
+  }
+
+  /** Listens on the bus until stop(). */
+  function subscribe(name, fn) {
+    const off = events.on(name, fn);
+    cleanups.push(typeof off === 'function' ? off : () => events.off?.(name, fn));
+  }
+
+  function listen() {
+    for (const gesture of ['tapped', 'held', 'used', 'released', 'lost']) subscribe(`hand:${gesture}`, () => onGesture(gesture));
+    subscribe('game:ended', () => {
+      if (current) markEnded(current.state);
+    });
+    const lifted = () => onGesture('lifted');
+    window.addEventListener('pointerup', lifted, { passive: true });
+    window.addEventListener('pointercancel', lifted, { passive: true });
+    cleanups.push(() => {
+      window.removeEventListener('pointerup', lifted);
+      window.removeEventListener('pointercancel', lifted);
+    });
+  }
+
+  /** Runs an action from main.js on the current scene. */
+  function act(name, id, text) {
+    if (!current) throw new Error(`${name}(${describe(id)}): the space hasn't started. Call start() first, and wait for it.`);
+    if (typeof id !== 'string' || id === '') {
+      throw new TypeError(`${name}(id): id must be the id of an object in scene.js, such as 'brass-key'. Got ${describe(id)}.`);
+    }
+    apply(applyAction(current.state, name, id, text));
+  }
+
+  /** @type {Space['endGame']} */
+  function endGame(result) {
+    if (!current) throw new Error(`endGame(${describe(result)}): the space hasn't started. Call start() first, and wait for it.`);
+    apply(endGameState(current.state, result));
   }
 
   /** @type {Space['loadScene']} */
@@ -279,8 +406,14 @@ export function createSpace(options) {
     start,
     stop,
     loadScene,
+    show: (id) => act('show', id),
+    hide: (id) => act('hide', id),
+    open: (id) => act('open', id),
+    setText: (id, text) => act('setText', id, text),
+    endGame,
     getSceneId: () => current?.entry.id ?? null,
     getTarget: () => target,
+    getHeld: () => current?.state.held ?? null,
     getBounds: () => (current ? { ...current.built.area } : null),
   };
 }

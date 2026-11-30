@@ -63,6 +63,20 @@ const hand = {
 const space = createSpace({ scene, events, settings, container: view, orientation, movement, hand });
 const gesture = (name) => events.emit(`hand:${name}`, {});
 
+// The demo's rules, as an app's main.js would write them.
+events.on('object:accepted', ({ id }) => {
+  if (id === 'chest') {
+    space.open('door');
+    space.show('prize');
+  }
+});
+events.on('object:completed', ({ id }) => {
+  if (id === 'fire') space.hide('fire');
+});
+events.on('hint:shown', ({ text }) => {
+  $('#hint').textContent = text;
+});
+
 // Drag to look, and a tap or a long press on the view.
 let press = null;
 view.addEventListener('pointerdown', (event) => {
@@ -272,6 +286,145 @@ async function checkTargeting() {
   check('without the hand, the center targets again', space.getTarget() === 'dial', space.getTarget());
 }
 
+const mark = () => seen.length;
+/** Events since `start`, leaving out the hand:* events the demo itself sends, unless asked for by name. */
+const since = (start, name) => seen.slice(start).filter((event) => (name === undefined ? !event.name.startsWith('hand:') : event.name === name));
+const details = (start, name) => since(start, name).map((event) => event.detail);
+async function gestureAt(id, name) {
+  aimAt(AIM[id]);
+  await frames();
+  gesture(name);
+  await frames(2);
+}
+/** Turns the fake wrist back and forth for `ms`, as a sweep. */
+function sweep(ms) {
+  const start = performance.now();
+  return new Promise((done) => {
+    const timer = setInterval(() => {
+      const t = performance.now() - start;
+      handState.wristTurn = 0.3 * Math.sin((2 * Math.PI * t) / 800);
+      if (t >= ms) {
+        clearInterval(timer);
+        done();
+      }
+    }, 30);
+  });
+}
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+async function checkGestures() {
+  let start = mark();
+  await gestureAt('note', 'tapped');
+  check('a tap on a clue shows its hint', same(details(start, 'hint:shown'), [{ id: 'note', text: 'The chest takes a brass key.', kind: 'clue' }]), details(start));
+
+  start = mark();
+  await gestureAt('drawer', 'tapped');
+  check('a tap opens the drawer', same(details(start, 'object:opened'), [{ id: 'drawer' }]), details(start));
+  await wait(700);
+  check('an open drawer can\'t be targeted', (await targetAt(AIM.drawer)) !== 'drawer');
+
+  start = mark();
+  await gestureAt('dial', 'tapped');
+  await gestureAt('dial', 'tapped');
+  check('taps turn the dial a step at a time', same(details(start, 'object:turned'), [{ id: 'dial', value: 1 }, { id: 'dial', value: 2 }]), details(start));
+
+  start = mark();
+  await gestureAt('door', 'tapped');
+  check('a locked door shows its hint', same(details(start, 'hint:shown'), [{ id: 'door', text: 'The door is locked. Try the chest.', kind: 'locked' }]), details(start));
+
+  start = mark();
+  await gestureAt('key', 'tapped');
+  check('a tap never picks up', since(start).length === 0 && space.getHeld() === null, details(start));
+
+  start = mark();
+  await gestureAt('extinguisher', 'held');
+  check('a hold picks up', same(details(start, 'object:picked'), [{ id: 'extinguisher' }]) && space.getHeld() === 'extinguisher');
+  gesture('lost');
+  check('a lost hand keeps the held object', space.getHeld() === 'extinguisher');
+  start = mark();
+  await gestureAt('chest', 'tapped');
+  check('the wrong object is rejected, with the hint, and kept', same(since(start).map((event) => [event.name, event.detail]), [
+    ['object:rejected', { id: 'chest', item: 'extinguisher', hint: 'The chest needs a key.' }],
+    ['hint:shown', { id: 'chest', text: 'The chest needs a key.', kind: 'rejected' }],
+  ]) && space.getHeld() === 'extinguisher', details(start));
+
+  start = mark();
+  await gestureAt('key', 'held');
+  check('a hold on another object swaps them', space.getHeld() === 'key' && same(details(start, 'object:picked'), [{ id: 'key' }]));
+
+  start = mark();
+  await gestureAt('chest', 'tapped');
+  check('the chest accepts the key, and the rules open the door and show the prize', same(since(start).map((event) => event.name), ['object:accepted', 'object:opened']) && same(details(start, 'object:accepted'), [{ id: 'chest', item: 'key' }]) && same(details(start, 'object:opened'), [{ id: 'door' }]), details(start));
+  check('an accepted object is used up', space.getHeld() === null);
+  check('show() makes the hidden prize targetable', (await targetAt([-0.9, 0.5, -1.5])) === 'prize', space.getTarget());
+
+  await gestureAt('extinguisher', 'held');
+  handState.pinch = 0.95;
+  aimAt(AIM.fire);
+  handState.point = { x: 0.5, y: 0.5 };
+  handState.visible = true;
+  handState.wristTurn = 0.1;
+  start = mark();
+  await wait(600);
+  check('with sweep on, a still wrist makes no progress', since(start, 'object:used').length === 0, since(start, 'object:used').length);
+  start = mark();
+  const began = performance.now();
+  await sweep(2600);
+  const used = since(start, 'object:used');
+  const seconds = (performance.now() - began) / 1000;
+  check('Squeeze and Sweep completes the fire', same(details(start, 'object:completed'), [{ id: 'fire', item: 'extinguisher' }]), details(start, 'object:completed'));
+  check('object:used goes out at most 10 times a second', used.length > 5 && used.length <= Math.ceil(seconds * 10), `${used.length} in ${seconds.toFixed(1)} s`);
+  check('progress grows from 0 to 1', used.every((event, k) => k === 0 || event.detail.progress > used[k - 1].detail.progress) && used.every((event) => event.detail.progress > 0 && event.detail.progress <= 1));
+  check('the rules hide the fire, so it can\'t be targeted', (await targetAt(AIM.fire)) !== 'fire');
+  handState.visible = false;
+  handState.pinch = 0;
+  gesture('released');
+  check('letting go puts the held object back', space.getHeld() === null);
+}
+
+async function checkActions() {
+  space.setText('note', 'The code is 4 1 7.');
+  let start = mark();
+  await gestureAt('note', 'tapped');
+  check('setText() changes a clue', details(start, 'hint:shown')[0]?.text === 'The code is 4 1 7.');
+  space.hide('note');
+  check('hide() makes an object untargetable', (await targetAt(AIM.note)) === null);
+  space.show('note');
+  check('show() brings it back', (await targetAt(AIM.note)) === 'note');
+  const thrown = (fn) => {
+    try {
+      fn();
+      return null;
+    } catch (error) {
+      return error.message;
+    }
+  };
+  check('an action on an unknown id names the action, the id and the scene', /^show\("nope"\): there's no object "nope" in scene "study"/.test(thrown(() => space.show('nope'))), thrown(() => space.show('nope')));
+  check('open() on an object that can\'t open says so', /can't be opened/.test(thrown(() => space.open('note'))));
+  check('endGame() takes only win or lose', /must be 'win' or 'lose'/.test(thrown(() => space.endGame('draw'))));
+
+  start = mark();
+  space.endGame('win');
+  space.endGame('lose');
+  check('endGame() ends the game once', same(details(start, 'game:ended'), [{ result: 'win' }]), details(start));
+  start = mark();
+  await gestureAt('dial', 'tapped');
+  check('gestures do nothing after the game ends', since(start).length === 0, details(start));
+
+  await space.loadScene('study');
+  start = mark();
+  await gestureAt('dial', 'tapped');
+  check('a new scene starts fresh, after the game ended', same(details(start, 'object:turned'), [{ id: 'dial', value: 1 }]), details(start));
+
+  await gestureAt('extinguisher', 'held');
+  aimAt(AIM.fire);
+  window.dispatchEvent(new PointerEvent('pointerup'));
+  start = mark();
+  await wait(500);
+  check('a lifted pointer ends the hold, so the fire gets no use', since(start, 'object:used').length === 0 && space.getHeld() === 'extinguisher');
+  gesture('released');
+}
+
 async function runAuto() {
   await space.start();
   check('start() shows the first scene', space.getSceneId() === 'study', space.getSceneId());
@@ -290,7 +443,13 @@ async function runAuto() {
   await checkScenes();
   await space.loadScene('study');
   await checkTargeting();
-  if (finalScene !== 'study') await space.loadScene(finalScene);
+  await checkGestures();
+  await checkActions();
+  await space.loadScene(finalScene);
+  if (finalScene === 'study') {
+    await gestureAt('drawer', 'tapped');
+    await gestureAt('key', 'held');
+  }
   if (finalScene === 'scan') {
     look.yaw = -0.5;
     look.pitch = -0.1;
