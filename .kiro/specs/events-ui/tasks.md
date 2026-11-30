@@ -5,7 +5,7 @@ One task per commit. Each commit ticks its own box. `npm.cmd test` and `npm.cmd 
 - [x] 1. Events bus: `sdk/events/core/bus.js` with `createEvents()`, and `tests/events-bus.test.mjs`. Covers 1.1–1.9.
 - [x] 2. Rule helpers: `sdk/events/core/rules.js` with `createRules({ events, actions })`, and `tests/events-rules.test.mjs`. Covers 2.1–2.9.
 - [x] 3. Report core: `sdk/events/core/report.js` with the scenes, the timeline, walking by source, `summarize` and `trackReport({ events, now })`, and `tests/events-report.test.mjs` with a replayed event log. Covers 3.1–3.8.
-- [ ] 4. Report export: `reportToJson` and `reportToCsv` in `report.js`, with tests for quoting and the formula prefix. Covers 3.9–3.10.
+- [x] 4. Report export: `reportToJson` and `reportToCsv` in `report.js`, with tests for quoting and the formula prefix. Covers 3.9–3.10.
 - [ ] 5. Events public API: `sdk/events/web.js` (browser clock and `generatedAt`), `sdk/events/index.js` and the README. Covers 3.8–3.9.
 - [ ] 6. UI core: `sdk/ui/core.js` with `parseSettings`, `serializeSettings`, `checkSetting`, display times, durations, result titles, report rows and texts, and `tests/ui-core.test.mjs`. Covers 4.4, 4.7, 4.9, 4.10, 5.1, 5.5.
 - [ ] 7. UI stylesheet: `sdk/ui/ui.css`, and `tests/ui-css.test.mjs` for 16 px text, 44 × 44 targets and 4.5:1 contrast. Covers 4.15, 4.16.

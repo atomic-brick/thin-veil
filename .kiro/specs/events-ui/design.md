@@ -48,7 +48,7 @@ A `Map` from name to a `Set` of listeners. `emit` copies the set, then calls eac
 
 `summarize` returns `{ totals, scenes, timeline }` in seconds, rounded to 0.1. `reportToJson(summary, generatedAt)` adds the time it was made. `reportToCsv(summary)` writes the scenes table, an empty line, and the timeline table.
 
-`trackReport({ events, now })` subscribes to the eight events, stamps each with `now()` in milliseconds, and returns `{ stop, getReport, toJson(generatedAt), toCsv }`. `web.js` exports `createSessionReport({ events })`, which passes `performance.now()` and makes `generatedAt` with `new Date().toISOString()`, so the core never reads the clock. Its `start()` returns a Promise, as the contract says.
+`trackReport({ events, now })` subscribes to the report's events, stamps each with `now()` in milliseconds, and returns `{ stop, getReport }`. `web.js` exports `createSessionReport({ events })`, which passes `performance.now()`, and whose `toJson()` makes `generatedAt` with `new Date().toISOString()`, so the core never reads the clock. Its `start()` returns a Promise, as the contract says.
 
 The UI never imports events. It gets the report object as `options.report` and calls its `getReport`, `toJson` and `toCsv`.
 

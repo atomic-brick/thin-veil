@@ -3,7 +3,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createEvents } from '../sdk/events/core/bus.js';
-import { createReportState, recordEvent, summarize, trackReport } from '../sdk/events/core/report.js';
+import {
+  createReportState, recordEvent, summarize, trackReport, reportToJson, reportToCsv, csvField,
+} from '../sdk/events/core/report.js';
 
 /** Replays [time, name, detail] events into a new report. */
 function replay(log) {
@@ -154,4 +156,58 @@ test('trackReport records events from the bus with the clock it is given, until 
 test('trackReport needs a bus and a clock', () => {
   assert.throws(() => trackReport({ now: () => 0 }), /^TypeError: trackReport\(\{ events, now \}\): events is undefined, not an events bus\./);
   assert.throws(() => trackReport({ events: createEvents(), now: 5 }), /^TypeError: trackReport\(\{ events, now \}\): now is 5, not a function\./);
+});
+
+test('the JSON has the time it was made, the totals, the scenes and the timeline', () => {
+  const report = summarize(replay(SESSION), 20000);
+  const json = reportToJson(report, '2026-11-30T10:00:00.000Z');
+  const parsed = JSON.parse(json);
+  assert.deepEqual(Object.keys(parsed), ['generatedAt', 'totals', 'scenes', 'timeline']);
+  assert.deepEqual(parsed, { generatedAt: '2026-11-30T10:00:00.000Z', ...report });
+});
+
+test('the CSV has the scenes table with a total row, an empty line, and the timeline table', () => {
+  const report = summarize(replay(SESSION.slice(0, 10)), 20000);
+  assert.equal(reportToCsv(report), [
+    'number,scene,result,seconds,steps_done,mistakes,hints,walking_steps,walking_sensor,walking_button,walking_keys',
+    '1,kitchen-fire,win,10,4,1,1,5,3,2,0',
+    'total,,,10,4,1,1,5,3,2,0',
+    '',
+    'scene_number,scene,seconds,event,id,item,text',
+    '1,kitchen-fire,2,object:picked,extinguisher,,',
+    '1,kitchen-fire,3.5,object:rejected,door,extinguisher,Feel the door first',
+    '1,kitchen-fire,3.6,hint:shown,,,Feel the door first',
+    '1,kitchen-fire,6,object:accepted,door,extinguisher,',
+    '1,kitchen-fire,7,object:opened,door,,',
+    '1,kitchen-fire,8.1,object:turned,valve,,',
+    '',
+  ].join('\r\n'));
+});
+
+test('an empty report still has both headers and a total row', () => {
+  const lines = reportToCsv(summarize(createReportState(), 0)).split('\r\n');
+  assert.deepEqual(lines.slice(1), ['total,,,0,0,0,0,0,0,0,0', '', 'scene_number,scene,seconds,event,id,item,text', '']);
+});
+
+test('CSV fields with commas, quotes or line breaks are quoted', () => {
+  assert.equal(csvField('Feel the door, then open it'), '"Feel the door, then open it"');
+  assert.equal(csvField('The "red" valve'), '"The ""red"" valve"');
+  assert.equal(csvField('two\nlines'), '"two\nlines"');
+  assert.equal(csvField('plain'), 'plain');
+  assert.equal(csvField(3.5), '3.5');
+});
+
+test('CSV text that a spreadsheet could run as a formula gets a \' in front, but numbers don\'t', () => {
+  assert.equal(csvField('=HYPERLINK("x")'), '"\'=HYPERLINK(""x"")"');
+  assert.equal(csvField('+1'), '\'+1');
+  assert.equal(csvField('-1'), '\'-1');
+  assert.equal(csvField('@SUM(A1)'), '\'@SUM(A1)');
+  assert.equal(csvField('\tcmd'), '\'\tcmd');
+  assert.equal(csvField('\rcmd'), '"\'\rcmd"');
+  assert.equal(csvField(-1), '-1');
+});
+
+test('a hint with a formula in it can\'t run when the CSV is opened', () => {
+  const report = summarize(replay([[0, 'hint:shown', { text: '=1+1' }]]), 1000);
+  assert.match(reportToCsv(report), /\r\n1,scene 1,0,hint:shown,,,'=1\+1\r\n$/);
 });

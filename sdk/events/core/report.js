@@ -213,3 +213,58 @@ export function trackReport({ events, now } = /** @type {any} */ ({})) {
     getReport: () => summarize(state, now()),
   };
 }
+
+/** The columns of the CSV's scenes table. */
+export const SCENE_COLUMNS = ['number', 'scene', 'result', 'seconds', 'steps_done', 'mistakes', 'hints',
+  'walking_steps', 'walking_sensor', 'walking_button', 'walking_keys'];
+
+/** The columns of the CSV's timeline table. */
+export const TIMELINE_COLUMNS = ['scene_number', 'scene', 'seconds', 'event', 'id', 'item', 'text'];
+
+/**
+ * The report as JSON, for the download.
+ * @param {Report} report  From summarize().
+ * @param {string} generatedAt  When it was made, such as new Date().toISOString().
+ * @returns {string}
+ */
+export function reportToJson(report, generatedAt) {
+  return `${JSON.stringify({ generatedAt, ...report }, null, 2)}\n`;
+}
+
+/**
+ * One CSV field. Text a spreadsheet could run as a formula gets a ' in
+ * front, and a field with a comma, quote or line break is quoted.
+ * @param {string | number} value
+ * @returns {string}
+ */
+export function csvField(value) {
+  if (typeof value === 'number') return String(value);
+  let field = String(value ?? '');
+  if (/^[=+\-@\t\r]/.test(field)) field = `'${field}`;
+  if (/[",\r\n]/.test(field)) field = `"${field.replace(/"/g, '""')}"`;
+  return field;
+}
+
+const csvRow = (values) => values.map(csvField).join(',');
+
+const walkingCells = (walking) => [walking.total, walking.sensor, walking.button, walking.keys];
+
+/**
+ * The report as CSV, for the download: the scenes table with a total row,
+ * an empty line, and the timeline table. Lines end with CRLF, as RFC 4180 says.
+ * @param {Report} report  From summarize().
+ * @returns {string}
+ */
+export function reportToCsv(report) {
+  const { totals, scenes, timeline } = report;
+  const lines = [
+    csvRow(SCENE_COLUMNS),
+    ...scenes.map((scene) => csvRow([scene.number, scene.id, scene.result, scene.seconds, scene.stepsDone,
+      scene.mistakes, scene.hints, ...walkingCells(scene.walking)])),
+    csvRow(['total', '', '', totals.seconds, totals.stepsDone, totals.mistakes, totals.hints, ...walkingCells(totals.walking)]),
+    '',
+    csvRow(TIMELINE_COLUMNS),
+    ...timeline.map((entry) => csvRow([entry.sceneNumber, entry.scene, entry.seconds, entry.event, entry.id, entry.item, entry.text])),
+  ];
+  return `${lines.join('\r\n')}\r\n`;
+}
