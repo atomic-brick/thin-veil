@@ -7,6 +7,7 @@
 //   node tests/fixtures/space-demo/headless.mjs
 //   node tests/fixtures/space-demo/headless.mjs --screenshot shot.png
 //   node tests/fixtures/space-demo/headless.mjs --screenshot shot.png --scene scan
+//   node tests/fixtures/space-demo/headless.mjs --page tests/fixtures/watcher-demo/
 //
 // Set BROWSER to the browser's executable if it isn't found.
 
@@ -40,9 +41,11 @@ const option = (name) => {
 };
 const screenshot = option('--screenshot') === null ? null : resolve(option('--screenshot') || 'space-demo.png');
 const scene = option('--scene');
+/** Another demo page that follows the same ?auto convention, such as tests/fixtures/watcher-demo/. */
+const page = (option('--page') || 'tests/fixtures/space-demo/').replace(/^\/+/, '');
 const port = Number(process.env.PORT ?? 8093);
 const debugPort = port + 1;
-const url = `http://localhost:${port}/tests/fixtures/space-demo/?auto${scene ? `&scene=${encodeURIComponent(scene)}` : ''}`;
+const url = `http://localhost:${port}/${page}?auto${scene ? `&scene=${encodeURIComponent(scene)}` : ''}`;
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
 /** A minimal DevTools protocol client over the page's WebSocket. */

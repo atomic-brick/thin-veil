@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-1VEff7L2JoKWMMnzQMB2Qg33Tkjmq+w5jWWhjTnWepM='; img-src 'self' blob:; connect-src 'self' blob:">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Watcher demo</title>
+<link rel="stylesheet" href="demo.css">
+<script type="importmap">{ "imports": { "three": "../../../vendor/three/build/three.module.js", "three/addons/": "../../../vendor/three/examples/jsm/" } }</script>
+<script type="module" src="demo.js"></script>
+</head>
+<body>
+<main>
+  <div id="view" class="view"></div>
+  <section class="panel" aria-label="Demo controls">
+    <div class="buttons">
+      <button type="button" id="timeout">Time runs out</button>
+      <button type="button" id="reset">Load the scene again</button>
+      <button type="button" id="move">Step sideways</button>
+      <label><input type="checkbox" id="calm"> Calm mode</label>
+      <label><input type="checkbox" id="reduce"> Reduce motion</label>
+    </div>
+    <ol id="log" class="log" aria-label="Events, newest first"></ol>
+  </section>
+  <pre id="result" class="result"></pre>
+</main>
+</body>
+</html>
