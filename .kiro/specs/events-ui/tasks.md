@@ -2,7 +2,7 @@
 
 One task per commit. Each commit ticks its own box. `npm.cmd test` and `npm.cmd run check` pass before each push.
 
-- [ ] 1. Events bus: `sdk/events/core/bus.js` with `createEvents()`, and `tests/events-bus.test.mjs`. Covers 1.1–1.9.
+- [x] 1. Events bus: `sdk/events/core/bus.js` with `createEvents()`, and `tests/events-bus.test.mjs`. Covers 1.1–1.9.
 - [ ] 2. Rule helpers: `sdk/events/core/rules.js` with `createRules({ events, actions })`, and `tests/events-rules.test.mjs`. Covers 2.1–2.9.
 - [ ] 3. Report core: `sdk/events/core/report.js` with the scenes, the timeline, walking by source, `summarize` and `trackReport({ events, now })`, and `tests/events-report.test.mjs` with a replayed event log. Covers 3.1–3.8.
 - [ ] 4. Report export: `reportToJson` and `reportToCsv` in `report.js`, with tests for quoting and the formula prefix. Covers 3.9–3.10.
