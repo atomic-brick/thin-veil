@@ -1,0 +1,383 @@
+// The watcher addon's logic: the settings check, turning toward the player,
+// and the approach when time runs out. Pure: time comes in as a parameter,
+// in milliseconds.
+
+/** The fastest the watcher turns: 30° per second, in radians. */
+export const MAX_TURN_RATE = Math.PI / 6;
+/** How close the approach comes, in metres. */
+export const STOP_DISTANCE = 0.8;
+export const DEFAULT_APPROACH_SECONDS = 2;
+/** A longer frame counts as this long, so the watcher never jumps after a tab switch. */
+export const MAX_FRAME_MS = 100;
+/** How fast opacity comes back to 1 when an approach stops part way, per second. */
+const RECOVER_RATE = 1;
+
+const SHAPES = ['box', 'cylinder', 'sphere', 'plane'];
+const FIELDS = ['position', 'parts', 'model', 'turnToPlayer', 'approach'];
+const PART_FIELDS = ['shape', 'size', 'color', 'position', 'rotation'];
+const APPROACH_FIELDS = ['seconds'];
+
+/** @typedef {[number, number, number]} Vec3 */
+/** @typedef {{ x: number, z: number }} Ground  A position on the floor, as movement.getPosition() returns it. */
+
+/**
+ * One built-in shape of the watcher's figure.
+ * @typedef {object} WatcherPart
+ * @property {'box' | 'cylinder' | 'sphere' | 'plane'} shape
+ * @property {Vec3} size  [x, y, z] in metres. A plane has exactly one 0.
+ * @property {string} [color]  '#rrggbb'.
+ * @property {Vec3} position  The part's center, in metres from the figure's feet, with +z its front.
+ * @property {Vec3} [rotation]  Degrees around x, y and z.
+ */
+
+/**
+ * The watcher's settings in scene.js, under addons.watcher.
+ * @typedef {object} WatcherSettings
+ * @property {Vec3} position  Where the figure's feet are, in metres from the calibration spot.
+ * @property {WatcherPart[]} [parts]  The figure, made of built-in shapes.
+ * @property {string} [model]  Or a model, such as 'assets/ghost.glb', facing +z.
+ * @property {boolean} [turnToPlayer]  Slowly turn to face the player. Default false.
+ * @property {{ seconds: number } | false} [approach]  When time runs out, glide to the player over this many seconds. Default { seconds: 2 }; false for none.
+ */
+
+/**
+ * @typedef {object} CheckedSettings
+ * @property {Vec3} position
+ * @property {WatcherPart[] | null} parts
+ * @property {string | null} model
+ * @property {boolean} turnToPlayer
+ * @property {{ seconds: number } | null} approach
+ */
+
+const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+const isNumber = (value) => typeof value === 'number' && Number.isFinite(value);
+const isVec3 = (value) => Array.isArray(value) && value.length === 3 && value.every(isNumber);
+const shown = (value) => {
+  if (value === undefined) return 'nothing';
+  const text = JSON.stringify(value) ?? String(value);
+  return text.length > 40 ? `${text.slice(0, 37)}...` : text;
+};
+
+function editDistance(a, b) {
+  let previous = Array.from({ length: b.length + 1 }, (_, k) => k);
+  for (let i = 1; i <= a.length; i++) {
+    const current = [i];
+    for (let k = 1; k <= b.length; k++) {
+      current[k] = Math.min(previous[k] + 1, current[k - 1] + 1, previous[k - 1] + (a[i - 1] === b[k - 1] ? 0 : 1));
+    }
+    previous = current;
+  }
+  return previous[b.length];
+}
+
+function suggest(name, candidates) {
+  const lower = String(name).toLowerCase();
+  const best = candidates.map((c) => [c, editDistance(lower, c.toLowerCase())]).sort((a, b) => a[1] - b[1])[0];
+  return best && best[1] <= Math.max(1, Math.min(2, Math.floor(lower.length / 3))) ? ` Did you mean "${best[0]}"?` : '';
+}
+
+/**
+ * Every problem with the watcher's settings. An empty list means they're valid.
+ * @param {unknown} settings
+ * @returns {{ where: string, message: string }[]}
+ */
+export function watcherProblems(settings) {
+  const problems = [];
+  const report = (where, message) => problems.push({ where, message });
+  if (!isObject(settings)) {
+    report('settings', `must be an object, such as { position: [1.5, 0, -1.8], parts: [...] }. Got ${shown(settings)}.`);
+    return problems;
+  }
+  const unknown = (value, allowed, base) => {
+    for (const key of Object.keys(value)) {
+      if (!allowed.includes(key)) report(base ? `${base}.${key}` : key, `"${key}" isn't a field here.${suggest(key, allowed)} Fields here: ${allowed.join(', ')}.`);
+    }
+  };
+  unknown(settings, FIELDS, '');
+
+  if (!isVec3(settings.position)) {
+    report('position', `is needed: [x, y, z] in metres from the calibration spot, where the figure's feet are, such as [1.5, 0, -1.8]. Got ${shown(settings.position)}.`);
+  }
+
+  const { parts, model } = settings;
+  if (parts !== undefined && model !== undefined) {
+    report('model', 'is set, and so is parts. Use one: parts made of built-in shapes, or a .glb model.');
+  } else if (parts === undefined && model === undefined) {
+    report('parts', "is needed, or a model: the figure, such as parts: [{ shape: 'cylinder', size: [0.5, 1, 0.45], position: [0, 0.5, 0], color: '#6f6f73' }].");
+  } else if (parts !== undefined) {
+    if (!Array.isArray(parts) || parts.length === 0) {
+      report('parts', `must be a list of at least one shape. Got ${shown(parts)}.`);
+    } else {
+      parts.forEach((part, k) => {
+        const base = `parts[${k}]`;
+        if (!isObject(part)) {
+          report(base, `must be an object, such as { shape: 'sphere', size: [0.2, 0.24, 0.21], position: [0, 1.6, 0] }. Got ${shown(part)}.`);
+          return;
+        }
+        unknown(part, PART_FIELDS, base);
+        if (!SHAPES.includes(part.shape)) {
+          report(`${base}.shape`, `${typeof part.shape === 'string' ? `"${part.shape}" isn't a shape.${suggest(part.shape, SHAPES)}` : `is needed. Got ${shown(part.shape)}.`} Shapes are box, cylinder, sphere and plane.`);
+        } else if (!isVec3(part.size)) {
+          report(`${base}.size`, `is needed: [x, y, z] in metres, such as [0.2, 0.24, 0.21]. Got ${shown(part.size)}.`);
+        } else if (part.shape === 'plane') {
+          if (part.size.filter((n) => n === 0).length !== 1 || part.size.some((n) => n < 0)) {
+            report(`${base}.size`, `must have exactly one 0, across the plane's flat side, and two sizes above 0, such as [0.3, 0.4, 0]. Got ${shown(part.size)}.`);
+          }
+        } else if (!part.size.every((n) => n > 0)) {
+          report(`${base}.size`, `must have three sizes above 0. A flat shape is a plane. Got ${shown(part.size)}.`);
+        }
+        if (part.color !== undefined && !(typeof part.color === 'string' && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(part.color))) {
+          report(`${base}.color`, `must be a color such as '#e9e4dc'. Got ${shown(part.color)}.`);
+        }
+        if (!isVec3(part.position)) {
+          report(`${base}.position`, `is needed: the part's center in metres from the figure's feet, such as [0, 1.6, 0] for a head. Got ${shown(part.position)}.`);
+        }
+        if (part.rotation !== undefined && !isVec3(part.rotation)) {
+          report(`${base}.rotation`, `must be [x, y, z] in degrees, such as [0, 0, 10]. Got ${shown(part.rotation)}.`);
+        }
+      });
+    }
+  } else if (typeof model !== 'string' || !/^assets\/([a-z0-9][a-z0-9._-]*\/)*[a-z0-9][a-z0-9._-]*\.glb$/.test(model) || model.split('/').includes('..')) {
+    report('model', `must be a .glb file in the app's assets/ folder, with lowercase letters, digits and hyphens, such as 'assets/ghost.glb'. Got ${shown(model)}.`);
+  }
+
+  if (settings.turnToPlayer !== undefined && typeof settings.turnToPlayer !== 'boolean') {
+    report('turnToPlayer', `must be true or false. Got ${shown(settings.turnToPlayer)}.`);
+  }
+  const { approach } = settings;
+  if (approach !== undefined && approach !== false) {
+    if (!isObject(approach)) {
+      report('approach', `must be { seconds: 2 }, or false for no approach. Got ${shown(approach)}.`);
+    } else {
+      unknown(approach, APPROACH_FIELDS, 'approach');
+      if (approach.seconds !== undefined && !(isNumber(approach.seconds) && approach.seconds > 0)) {
+        report('approach.seconds', `must be how long the glide takes, above 0, such as 2. Got ${shown(approach.seconds)}.`);
+      }
+    }
+  }
+  return problems;
+}
+
+/**
+ * Checks the settings and fills in the defaults.
+ * @param {unknown} settings
+ * @returns {CheckedSettings}
+ */
+export function checkWatcherSettings(settings) {
+  const problems = watcherProblems(settings);
+  if (problems.length > 0) {
+    throw new TypeError(`Watcher addon: the settings in scene.js (addons.watcher) have ${problems.length === 1 ? '1 problem' : `${problems.length} problems`}:\n${problems.map(({ where, message }) => `- ${where}: ${message}`).join('\n')}`);
+  }
+  const s = /** @type {WatcherSettings} */ (settings);
+  return {
+    position: [s.position[0], s.position[1], s.position[2]],
+    parts: s.parts ? s.parts.map((part) => ({ ...part })) : null,
+    model: s.model ?? null,
+    turnToPlayer: s.turnToPlayer === true,
+    approach: s.approach === false ? null : { seconds: s.approach?.seconds ?? DEFAULT_APPROACH_SECONDS },
+  };
+}
+
+/**
+ * An angle in (−π, π].
+ * @param {number} angle
+ */
+export function wrapAngle(angle) {
+  const turned = angle - 2 * Math.PI * Math.floor((angle + Math.PI) / (2 * Math.PI));
+  return turned === -Math.PI ? Math.PI : turned;
+}
+
+/**
+ * The yaw that faces from one point to another on the floor: 0 faces +z, and
+ * a positive yaw turns toward +x, as a rotation about +y does. null when the
+ * points are the same.
+ * @param {Vec3} from
+ * @param {Ground} to
+ * @returns {number | null}
+ */
+export function yawToward(from, to) {
+  const dx = to.x - from[0];
+  const dz = to.z - from[2];
+  if (Math.hypot(dx, dz) < 1e-6) return null;
+  return Math.atan2(dx, dz);
+}
+
+/**
+ * Turns toward a yaw along the shorter way round, by at most `rate × seconds`.
+ * @param {number} yaw
+ * @param {number} target
+ * @param {number} seconds
+ * @param {number} [rate]  Radians per second.
+ */
+export function turnToward(yaw, target, seconds, rate = MAX_TURN_RATE) {
+  const difference = wrapAngle(target - yaw);
+  const step = Math.max(0, rate * seconds);
+  if (Math.abs(difference) <= step) return wrapAngle(target);
+  return wrapAngle(yaw + Math.sign(difference) * step);
+}
+
+/**
+ * Starts and stops with speed 0: 3t² − 2t³, clamped to 0 to 1.
+ * @param {number} t
+ */
+export function smoothstep(t) {
+  const x = Math.min(1, Math.max(0, t));
+  return x * x * (3 - 2 * x);
+}
+
+/**
+ * @typedef {object} ApproachPlan
+ * @property {Vec3} from
+ * @property {Vec3} to  STOP_DISTANCE from the player, on the line between them, or `from` when already that close.
+ * @property {number | null} faceYaw  The yaw that faces the player from `to`.
+ * @property {number} durationMs
+ */
+
+/**
+ * Where the approach goes.
+ * @param {Vec3} from
+ * @param {Ground} player
+ * @param {number} seconds
+ * @returns {ApproachPlan}
+ */
+export function planApproach(from, player, seconds) {
+  const dx = player.x - from[0];
+  const dz = player.z - from[2];
+  const distance = Math.hypot(dx, dz);
+  /** @type {Vec3} */
+  let to = [from[0], from[1], from[2]];
+  if (distance > STOP_DISTANCE) {
+    const share = 1 - STOP_DISTANCE / distance;
+    to = [from[0] + dx * share, from[1], from[2] + dz * share];
+  }
+  return { from: [from[0], from[1], from[2]], to, faceYaw: yawToward(to, player), durationMs: seconds * 1000 };
+}
+
+/**
+ * Where the watcher is during the approach. Normally it glides, starting and
+ * stopping slowly. With reduce motion it never moves while it can be seen: it
+ * fades out in its place over the first third, then fades in at the stop point.
+ * @param {ApproachPlan} plan
+ * @param {number} elapsedMs
+ * @param {boolean} reduceMotion
+ * @returns {{ position: Vec3, opacity: number, atStop: boolean, done: boolean }}
+ */
+export function approachPose(plan, elapsedMs, reduceMotion) {
+  const t = plan.durationMs > 0 ? Math.min(1, Math.max(0, elapsedMs / plan.durationMs)) : 1;
+  const { from, to } = plan;
+  if (!reduceMotion) {
+    const k = smoothstep(t);
+    return { position: [from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k, from[2] + (to[2] - from[2]) * k], opacity: 1, atStop: t >= 1, done: t >= 1 };
+  }
+  if (t < 1 / 3) return { position: [...from], opacity: 1 - smoothstep(t * 3), atStop: false, done: false };
+  return { position: [...to], opacity: smoothstep((t - 1 / 3) * 1.5), atStop: true, done: t >= 1 };
+}
+
+/**
+ * @typedef {object} WatcherState
+ * @property {CheckedSettings} settings
+ * @property {boolean} calm
+ * @property {boolean} reduceMotion
+ * @property {Vec3} position
+ * @property {number} yaw
+ * @property {number} opacity
+ * @property {'watching' | 'approaching' | 'arrived' | 'stopped'} phase  stopped: calm mode stopped an approach part way.
+ * @property {{ plan: ApproachPlan | null, elapsed: number, reduce: boolean } | null} approach
+ * @property {number | null} last  The last frame time.
+ */
+
+const ORIGIN = Object.freeze({ x: 0, z: 0 });
+
+/**
+ * The watcher in its place, facing the calibration spot.
+ * @param {CheckedSettings} settings
+ * @param {{ calm?: boolean, reduceMotion?: boolean }} [modes]
+ * @returns {WatcherState}
+ */
+export function createWatcher(settings, { calm = false, reduceMotion = false } = {}) {
+  return {
+    settings,
+    calm,
+    reduceMotion,
+    position: [...settings.position],
+    yaw: yawToward(settings.position, ORIGIN) ?? 0,
+    opacity: 1,
+    phase: 'watching',
+    approach: null,
+    last: null,
+  };
+}
+
+/**
+ * Applies an event to the watcher.
+ * @param {WatcherState} state  Changed in place.
+ * @param {'game:ended' | 'scene:loaded' | 'calm' | 'reduceMotion'} name  calm and reduceMotion come from ui:setting-changed.
+ * @param {any} [detail]  For game:ended, its detail. For calm and reduceMotion, the new value.
+ * @returns {{ approached: { arrived: boolean } | null }}  What to emit as watcher:approached, if anything.
+ */
+export function watcherEvent(state, name, detail) {
+  switch (name) {
+    case 'game:ended':
+      if (detail?.result === 'timeout' && state.phase === 'watching' && state.settings.approach && !state.calm) {
+        state.phase = 'approaching';
+        state.approach = { plan: null, elapsed: 0, reduce: state.reduceMotion };
+      }
+      return { approached: null };
+    case 'scene:loaded':
+      Object.assign(state, createWatcher(state.settings, { calm: state.calm, reduceMotion: state.reduceMotion }), { last: state.last });
+      return { approached: null };
+    case 'calm':
+      state.calm = detail === true;
+      if (state.calm && state.phase === 'approaching') {
+        state.phase = 'stopped';
+        state.approach = null;
+        return { approached: { arrived: false } };
+      }
+      return { approached: null };
+    case 'reduceMotion':
+      state.reduceMotion = detail === true;
+      return { approached: null };
+    default:
+      throw new TypeError(`watcherEvent(state, name): name is ${shown(name)}. Use game:ended, scene:loaded, calm or reduceMotion.`);
+  }
+}
+
+/**
+ * Moves the watcher on by one frame.
+ * @param {WatcherState} state  Changed in place.
+ * @param {{ now: number, player?: Ground | null }} input  The frame time, and the player's position, or null for the calibration spot.
+ * @returns {{ position: Vec3, yaw: number, opacity: number, approached: { arrived: boolean } | null }}
+ */
+export function watcherFrame(state, { now, player = null }) {
+  const dt = state.last === null ? 0 : Math.min(Math.max(now - state.last, 0), MAX_FRAME_MS);
+  state.last = now;
+  const seconds = dt / 1000;
+  const target = player && isNumber(player.x) && isNumber(player.z) ? player : ORIGIN;
+  const face = () => {
+    const wanted = yawToward(state.position, target);
+    if (wanted !== null) state.yaw = turnToward(state.yaw, wanted, seconds);
+  };
+  let approached = null;
+
+  if (state.phase === 'approaching' && state.approach) {
+    const approach = state.approach;
+    if (approach.plan === null) approach.plan = planApproach(state.position, target, state.settings.approach.seconds);
+    else approach.elapsed += dt;
+    const pose = approachPose(approach.plan, approach.elapsed, approach.reduce);
+    state.position = pose.position;
+    state.opacity = pose.opacity;
+    if (!approach.reduce) face();
+    else if (pose.atStop && approach.plan.faceYaw !== null) state.yaw = approach.plan.faceYaw;
+    if (pose.done) {
+      state.phase = 'arrived';
+      state.approach = null;
+      state.opacity = 1;
+      approached = { arrived: true };
+    }
+  } else {
+    const turning = !state.calm && !state.reduceMotion && (state.phase === 'arrived' || (state.phase === 'watching' && state.settings.turnToPlayer));
+    if (turning) face();
+    state.opacity = Math.min(1, state.opacity + RECOVER_RATE * seconds);
+  }
+  return { position: [...state.position], yaw: state.yaw, opacity: state.opacity, approached };
+}
