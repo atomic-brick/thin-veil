@@ -1,0 +1,43 @@
+# Integration: design
+
+## `sdk/index.js`
+
+`startApp({ scene, rules, container = document.body })` is browser code that wires the components together. It returns a promise of the running app, `{ events, settings, ui, space, orientation, calibration, movement, report, addons, stop }`. The test page uses that object to check the flow.
+
+1. **Check first.** If `window.ThinVeilSupport.ok` is false, `sdk/support.js` has already shown its message, so nothing starts. Then `validateScene(scene)` runs. With problems, `ui.showError()` shows `formatProblems(problems)` and the promise rejects.
+2. **Create.** In order: the events bus and `loadSettings()`, the session report, a host `<div>` for the canvas that fills the container, orientation (drag on the host), calibration, movement (only when `scene.walking`), the space (in the host), the rules (with the space's actions), and the ui.
+3. **Addons.** A table maps each built addon's name to a static `import()`, so the imports check can follow it. A name that isn't in the table throws an error naming the addon and the fix. Each addon gets `start(sdk, settings)`, with `sdk = { events, settings, scene, on, show, hide, open, setText, endGame, playSound, stopSound }`.
+4. **Flow:**
+   - Start tap (`ui.onStart`): `orientation.requestPermission()`, then `ui.askCalibration()`.
+   - Calibrate tap (`ui.calibrate`): `calibration.calibrate()`. In a one-scene app, the first calibration also calls `space.start()` in the same tap, so sound unlocks, and shows "Loading the space" until `scene:loaded`.
+   - Several scenes: after `calibration:completed`, `ui.showMenu()`. A pick calls `space.start(id)` the first time and `space.loadScene(id)` after that, both inside the tap.
+   - `scene:loaded`: `movement.setBounds({ area: space.getBounds() })`, `movement.setPosition({ x: 0, z: 0 })`, and `movement.start()` once calibrated.
+   - `game:ended`: `movement.stop()`. The ui shows the end screen with the report.
+   - `sound:played`: `ui.showCaption(caption)`.
+   - A failed `space.start()` or `loadScene()` shows the error screen.
+5. **Rules.** The module keeps the current app's rules. `on()` before `startApp()` is queued and added when the app starts. Actions before the space starts throw an error saying to wait for `startApp()`.
+6. **Hand.** One clearly marked block: `const hand = null`, plus `createPointerGestures()`, a small touch and mouse fallback on the host element. A press under 400 ms without moving 8 px emits `hand:tapped`. A press kept 400 ms emits `hand:held`. A press that moves 8 px is a drag to look, which orientation handles. The hand component replaces this block later: pass it as `hand` and drop the fallback.
+
+## Fixes in the components
+
+- **ui** (`sdk/ui/web/ui.js`): show hints from `hint:shown`, and stop listening to `object:rejected`. `showHint(text)` only emits `hint:shown { text }`, and the listener shows it, so a hint shows once.
+- **report** (`sdk/events/core/report.js`): `hint:shown` with kind `rejected` is skipped, because its `object:rejected` already counted it as a mistake, with its hint text. Kind `clue` counts as a clue, and other hints count as hints. Scenes and totals get `clues`, the timeline gets `kind`, and the CSV gets a `clues` column and a `kind` column. The ui's end screen adds a Clues column and shows "Clue: ...".
+- **settings:** `sound` is already in the settings (events-ui PR #6). Nothing to change.
+- **steps** (`sdk/steps/core/walk.js`, `web.js`): the walker gets `setBounds(bounds)`, checked with `checkBounds`, and `setPosition(point)`, which also clears a glide in progress. `createMovement()` passes both through.
+
+## Scene check
+
+`checkScenes` becomes async. For each `apps/<app>/scene.js`, it imports the file by URL, with a query string so a changed file is read again. It reports an import error or a missing `scene` export, then runs `validateScene(scene, { fileExists, addonNames })`:
+
+- `fileExists` uses the project's exact-case file set. A path that differs only by case gets a message naming the file's real case.
+- `addonNames` are the folders under `sdk/addons/`.
+
+For each addon in `scene.addons` whose `core.js` exports a `check<Name>Settings` function, such as the timer's `checkTimerSettings`, a thrown error becomes a problem. The size notes and the warning stay. The fixture apps get one valid and one invalid `scene.js`.
+
+## Test page
+
+`tests/fixtures/sdk-demo/` has `index.html` (CSP, import map, `sdk/support.js`), `main.js` (`startApp` with rules), `scene.js` (two shapes-only scenes, so the scenario menu shows), `demo.css` and `headless.mjs`. The headless script starts the repo's server and headless Edge or Chrome with software WebGL, and drives the page over the DevTools protocol with real mouse events: Start, Calibrate, the scenario pick, a drag, a tap, a hold, and the end screen. Then it reads the app object. `tests/integration-demo.test.mjs` runs the page checks and validates the scene, as the space demo's test does.
+
+## Landing page
+
+`index.html` at the root has `default-src 'self'` and no scripts, plus a small `index.css`. The imports check fails a link to a folder with no `index.html`, and neither app has one yet. So the page lists both apps by name and description, and each app's pull request adds its link, marked by a comment in the page.
