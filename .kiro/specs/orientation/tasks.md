@@ -29,7 +29,7 @@ One task per commit, with its box ticked in that commit. Each task that adds pur
   - `tests/orientation-sensors.test.mjs`: available, missing after 1000 ms, missing at once when denied or unsupported, waiting for permission, null readings ignored, a late check
   - Covers 2.1, 2.2, 2.3, 2.4, 2.5, 2.7
 
-- [ ] 6. createOrientation
+- [x] 6. createOrientation
   - `sdk/orientation/web.js`, `sdk/orientation/index.js`, `sdk/orientation/README.md`
   - Permission in the tap, sensor listeners and the status timer, drag on `options.element`, keys on `window`, the seated setting and `ui:setting-changed`, getters, `stop()` cleanup
   - Covers 1.1, 1.2, 1.3, 1.4, 2.6, 6.7, 6.8, 7.1, 7.3
