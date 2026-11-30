@@ -24,6 +24,7 @@ const FOV = 70;
  * @typedef {object} Space
  * @property {(sceneId?: string) => Promise<void>} start  Validates the scene and shows the first scene, or the one named. Call it in the Start tap, so sound can play.
  * @property {() => void} stop  Stops rendering and frees everything.
+ * @property {(id: string) => Promise<void>} loadScene  Builds another scene from scene.js and replaces the current one, with fresh object states. Emits scene:loaded { id }.
  * @property {() => string | null} getSceneId  The current scene's id.
  * @property {() => import('../core/room.js').Area | null} getBounds  The current walking area, which steps takes as `bounds.area`.
  */
@@ -56,6 +57,8 @@ export function createSpace(options) {
   /** @type {{ entry: import('../core/scene-format.js').SceneEntry, built: import('./build.js').BuiltScene } | null} */
   let current = null;
   let startPromise = null;
+  /** @type {{ id: string, promise: Promise<void> } | null} */
+  let loading = null;
   let generation = 0;
   const cleanups = [];
 
@@ -123,6 +126,26 @@ export function createSpace(options) {
     });
   }
 
+  /** Builds the scene completely, then swaps it in. A failed build keeps the current scene. */
+  function load(entry, mine) {
+    const promise = (async () => {
+      let built;
+      try {
+        built = await buildScene(entry);
+      } finally {
+        if (loading?.promise === promise) loading = null;
+      }
+      if (mine !== generation) {
+        built.dispose();
+        return;
+      }
+      swapIn(built);
+      events.emit('scene:loaded', { id: entry.id });
+    })();
+    loading = { id: entry.id, promise };
+    return promise;
+  }
+
   async function run(sceneId, mine) {
     const problems = validateScene(file);
     if (problems.length > 0) {
@@ -134,13 +157,20 @@ export function createSpace(options) {
     const entry = sceneId === undefined ? file.scenes[0] : entryById(sceneId);
     if (!entry) throw new Error(`start(${describe(sceneId)}): there's no scene with that id. Scenes: ${sceneIds()}.`);
     createRenderer();
-    const built = await buildScene(entry);
-    if (mine !== generation) {
-      built.dispose();
-      return;
+    await load(entry, mine);
+    if (mine === generation) renderer.setAnimationLoop(frame);
+  }
+
+  /** @type {Space['loadScene']} */
+  function loadScene(id) {
+    if (!current || !renderer) return Promise.reject(new Error(`loadScene(${describe(id)}): the space hasn't started. Call start() first, and wait for it.`));
+    const entry = entryById(id);
+    if (!entry) return Promise.reject(new Error(`loadScene(${describe(id)}): there's no scene with that id. Scenes: ${sceneIds()}.`));
+    if (loading) {
+      if (loading.id === id) return loading.promise;
+      return Promise.reject(new Error(`loadScene(${describe(id)}): scene "${loading.id}" is still loading. Wait for that loadScene() to finish first.`));
     }
-    swapIn(built);
-    renderer.setAnimationLoop(frame);
+    return load(entry, generation);
   }
 
   /** @type {Space['start']} */
@@ -159,6 +189,7 @@ export function createSpace(options) {
   function stop() {
     generation++;
     startPromise = null;
+    loading = null;
     renderer?.setAnimationLoop(null);
     for (const cleanup of cleanups.splice(0)) cleanup();
     if (current) {
@@ -177,6 +208,7 @@ export function createSpace(options) {
   return {
     start,
     stop,
+    loadScene,
     getSceneId: () => current?.entry.id ?? null,
     getBounds: () => (current ? { ...current.built.area } : null),
   };

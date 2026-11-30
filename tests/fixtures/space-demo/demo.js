@@ -8,7 +8,10 @@ import { axisAngle, multiply } from '../../../sdk/space/core/math.js';
 import { scene } from './scene.js';
 
 const $ = (selector) => document.querySelector(selector);
-const auto = new URLSearchParams(window.location.search).has('auto');
+const query = new URLSearchParams(window.location.search);
+const auto = query.has('auto');
+/** The scene the scripted check ends on, for screenshots. */
+const finalScene = query.get('scene') ?? 'study';
 const view = $('#view');
 
 // Events: the shared contract's bus, logging every event.
@@ -173,6 +176,44 @@ const check = (name, pass, details) => {
   if (!pass) report.ok = false;
 };
 
+const count = (name, id) => seen.filter((event) => event.name === name && (id === undefined || event.detail.id === id)).length;
+const failure = (promise) => promise.then(() => null, (error) => error);
+
+async function checkScenes() {
+  check('start() emits scene:loaded for the first scene', count('scene:loaded', 'study') === 1);
+  const unknown = await failure(space.loadScene('attic'));
+  check('loadScene() with an unknown id names the scenes that exist', /loadScene\("attic"\): there's no scene with that id\. Scenes: "study", "scan"/.test(unknown?.message), unknown?.message);
+  const first = space.loadScene('scan');
+  const again = space.loadScene('scan');
+  const other = await failure(space.loadScene('study'));
+  check('loadScene() of the scene that is loading returns the same promise', first === again);
+  check('loadScene() of another scene while one loads says so', /scene "scan" is still loading/.test(other?.message), other?.message);
+  await first;
+  check('loadScene() swaps in the room model and emits scene:loaded', space.getSceneId() === 'scan' && count('scene:loaded', 'scan') === 1);
+  check('a room model\'s walking area is its bounds', JSON.stringify(space.getBounds()) === JSON.stringify({ minX: -1.5, maxX: 1.5, minZ: -1.2, maxZ: 1.2 }), space.getBounds());
+
+  const holder = document.createElement('div');
+  holder.className = 'view';
+  document.body.append(holder);
+  const twoScenes = {
+    scenes: [
+      { id: 'ok', title: 'OK', room: { size: [3, 2.5, 3] } },
+      { id: 'broken', title: 'Broken', room: { size: [3, 2.5, 3] }, objects: [{ id: 'ghost', model: 'assets/missing.glb', position: [0, 1, -1] }] },
+    ],
+  };
+  const other2 = createSpace({ scene: twoScenes, events: createEvents(), container: holder });
+  await other2.start();
+  const broken = await failure(other2.loadScene('broken'));
+  check('a model that fails to load names the file, the object and the scene', /"assets\/missing\.glb" for object "ghost" in scene "broken"/.test(broken?.message), broken?.message);
+  check('a failed load keeps the current scene', other2.getSceneId() === 'ok');
+  other2.stop();
+  check('stop() removes the canvas', holder.querySelector('canvas') === null);
+  const later = createSpace({ scene: twoScenes, events: createEvents(), container: holder });
+  const missing = await failure(later.start('broken'));
+  check('start(sceneId) loads that scene first', /object "ghost" in scene "broken"/.test(missing?.message), missing?.message);
+  holder.remove();
+}
+
 async function runAuto() {
   await space.start();
   check('start() shows the first scene', space.getSceneId() === 'study', space.getSceneId());
@@ -187,6 +228,12 @@ async function runAuto() {
   const problem = await broken.start().then(() => null, (error) => error);
   check('a broken scene rejects start() with every problem', problem?.problems?.length === 3 && /scene\.js has 3 problems/.test(problem.message), problem?.message);
   check('a broken scene draws nothing', !document.querySelector('canvas + canvas'));
+
+  await checkScenes();
+  await space.loadScene(finalScene);
+  look.yaw = finalScene === 'scan' ? -0.5 : 0;
+  look.pitch = -0.35;
+  await wait(300);
 }
 
 async function runAll() {
@@ -201,6 +248,7 @@ async function runAll() {
 }
 
 if (auto) {
+  document.body.classList.add('auto');
   window.spaceDemoErrors = [];
   window.addEventListener('error', (event) => window.spaceDemoErrors.push(String(event.message)));
   window.addEventListener('unhandledrejection', (event) => window.spaceDemoErrors.push(String(event.reason)));

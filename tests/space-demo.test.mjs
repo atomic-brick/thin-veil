@@ -13,6 +13,7 @@ import { checkPaths } from '../scripts/checks/paths.mjs';
 import { checkImports } from '../scripts/checks/imports.mjs';
 import { validateScene } from '../sdk/space/core/scene-format.js';
 import { scene } from './fixtures/space-demo/scene.js';
+import { makeAssets } from './fixtures/space-demo/make-assets.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const DEMO = 'tests/fixtures/space-demo';
@@ -73,4 +74,42 @@ test('the demo scene is valid, and every file it names exists', () => {
     }
   };
   assert.deepEqual(validateScene(scene, { fileExists: exists }), []);
+});
+
+test('the committed demo assets are exactly what make-assets.mjs makes', () => {
+  for (const [name, bytes] of Object.entries(makeAssets())) {
+    assert.ok(readFileSync(`${root}${DEMO}/assets/${name}`).equals(bytes), `${name} differs. Run node ${DEMO}/make-assets.mjs again.`);
+  }
+});
+
+test('each demo model is a valid glTF 2.0 binary', () => {
+  for (const [name, bytes] of Object.entries(makeAssets())) {
+    if (!name.endsWith('.glb')) continue;
+    assert.equal(bytes.readUInt32LE(0), 0x46546c67, `${name}: magic`);
+    assert.equal(bytes.readUInt32LE(4), 2, `${name}: version`);
+    assert.equal(bytes.readUInt32LE(8), bytes.length, `${name}: length`);
+    const jsonLength = bytes.readUInt32LE(12);
+    assert.equal(bytes.readUInt32LE(16), 0x4e4f534a, `${name}: JSON chunk`);
+    const json = JSON.parse(bytes.subarray(20, 20 + jsonLength).toString('utf8'));
+    const binStart = 20 + jsonLength;
+    assert.equal(bytes.readUInt32LE(binStart + 4), 0x004e4942, `${name}: BIN chunk`);
+    assert.equal(bytes.readUInt32LE(binStart), json.buffers[0].byteLength, `${name}: BIN length`);
+    assert.equal(json.asset.version, '2.0');
+    for (const view of json.bufferViews) assert.ok(view.byteOffset + view.byteLength <= json.buffers[0].byteLength, `${name}: buffer view in range`);
+    for (const primitive of json.meshes[0].primitives) {
+      const position = json.accessors[primitive.attributes.POSITION];
+      const indices = json.accessors[primitive.indices];
+      assert.equal(position.count, 24);
+      assert.equal(indices.count, 36);
+      assert.ok(position.min.every((min, axis) => min <= position.max[axis]));
+    }
+  }
+});
+
+test('the demo\'s silent sound is a run of MPEG-1 Layer III frames', () => {
+  const bytes = makeAssets()['silent.mp3'];
+  assert.equal(bytes.length % 417, 0);
+  for (let offset = 0; offset < bytes.length; offset += 417) {
+    assert.deepEqual([...bytes.subarray(offset, offset + 4)], [0xff, 0xfb, 0x90, 0xc0]);
+  }
 });

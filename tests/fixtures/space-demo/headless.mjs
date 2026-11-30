@@ -4,6 +4,7 @@
 //
 //   node tests/fixtures/space-demo/headless.mjs
 //   node tests/fixtures/space-demo/headless.mjs --screenshot shot.png
+//   node tests/fixtures/space-demo/headless.mjs --screenshot shot.png --scene scan
 //
 // Set BROWSER to the browser's executable if it isn't found.
 
@@ -31,12 +32,16 @@ if (!browser) {
   process.exit(1);
 }
 
-const flag = process.argv.indexOf('--screenshot');
-const screenshot = flag === -1 ? null : resolve(process.argv[flag + 1] ?? 'space-demo.png');
+const option = (name) => {
+  const at = process.argv.indexOf(name);
+  return at === -1 ? null : process.argv[at + 1] ?? '';
+};
+const screenshot = option('--screenshot') === null ? null : resolve(option('--screenshot') || 'space-demo.png');
+const scene = option('--scene');
 const port = Number(process.env.PORT ?? 8093);
 const servers = await startServer({ root, port, log: false });
 const profile = mkdtempSync(join(tmpdir(), 'space-demo-'));
-const url = `http://localhost:${port}/tests/fixtures/space-demo/?auto`;
+const url = `http://localhost:${port}/tests/fixtures/space-demo/?auto${scene ? `&scene=${encodeURIComponent(scene)}` : ''}`;
 const common = [
   '--headless=new', '--no-first-run', '--no-default-browser-check', '--disable-extensions', `--user-data-dir=${profile}`,
   '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--window-size=420,860', '--virtual-time-budget=60000',
