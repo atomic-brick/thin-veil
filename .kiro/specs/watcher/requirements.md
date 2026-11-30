@@ -23,10 +23,10 @@ An optional addon: a character in the scene that watches the player, such as the
 
 **User story:** As a player whose time ran out, I want the watcher to come to me slowly, never as a jump scare.
 
-3.1 WHEN `game:ended` arrives with `result: 'timeout'` and the approach is on THEN the watcher SHALL glide from where it is to the point 0.8 m from the player on the line between them, over `approach.seconds`, turning to face the player on the way.
+3.1 WHEN `game:ended` arrives with `result: 'timeout'` and the approach is on THEN the watcher SHALL glide from where it is to the point 0.8 m from the player on the line between them, over `approach.seconds`. It SHALL turn to face the player on the way and after it stops, still by at most 30° per second.
 3.2 The glide SHALL start and stop smoothly: its speed SHALL be 0 at both ends, with no sudden movement.
 3.3 IF the watcher is already within 0.8 m of the player THEN it SHALL stay where it is and turn to face the player.
-3.4 WHEN the approach finishes THEN the addon SHALL emit `watcher:approached`, once, so the app or the ui can show the end screen after the reveal.
+3.4 WHEN the approach ends THEN the addon SHALL emit `watcher:approached { arrived }`, once: `arrived` is true when it reached the stop point, and false when calm mode stopped it. The app or the ui can show the end screen after it.
 3.5 The watcher SHALL never play a sound.
 3.6 A second `game:ended` during or after the approach, or a `game:ended` with another result, SHALL change nothing.
 3.7 WHEN `scene:loaded` arrives THEN the watcher SHALL be back in its place, facing the calibration spot, fully visible.
@@ -47,5 +47,5 @@ An optional addon: a character in the scene that watches the player, such as the
 5.2 The addon SHALL need `sdk.events` and `sdk.space.addActor(look)`, which puts a figure in the scene and returns `{ setPose({ position, yaw, opacity }), remove() }`. `sdk.movement.getPosition()` and `sdk.settings` are optional. Without `sdk.space.addActor` or `sdk.events`, `start` SHALL reject with an error that says what's missing and where it comes from.
 5.3 WHEN `stop()` is called THEN the addon SHALL remove the figure, its listeners and its frame loop.
 5.4 The addon SHALL NOT import Three.js or another component. The turn limit, the approach path and timing, and the settings check SHALL be pure, in `core.js`, tested in `tests/watcher-*.test.mjs`.
-5.5 A demo page SHALL show the watcher, with a stand-in for `addActor`, and a scripted check SHALL run in a headless browser.
+5.5 A demo page in `tests/fixtures/watcher-demo/` SHALL show the watcher, with a stand-in for `addActor`, pass the CSP, inline, paths and imports checks in a test, and run a scripted check in a headless browser.
 5.6 `.kiro/specs/watcher/integration-notes.md` SHALL describe the `addActor` contract the space needs, the wiring for `sdk/index.js`, the scene check and the end screen.

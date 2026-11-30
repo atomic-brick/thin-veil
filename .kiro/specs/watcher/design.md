@@ -8,9 +8,12 @@ sdk/addons/watcher/
 ├── core.js     settings check, yaw toward the player, the turn limit, the approach path and timing, the watcher state (pure)
 ├── web.js      start(sdk, settings): the figure, the frame loop and the events
 └── README.md
-tests/watcher-core.test.mjs
-tests/fixtures/space-demo/watcher.html, watcher.js, actor-host.js   the demo page and a stand-in for addActor
+tests/watcher-core.test.mjs       the pure logic
+tests/watcher-demo.test.mjs       the demo page passes the page checks
+tests/fixtures/watcher-demo/      index.html, demo.js, demo.css, and actor-host.js, a stand-in for addActor
 ```
+
+The demo has its own folder, so the space demo's test doesn't pick up its imports. It reuses the space demo's headless runner, which gets a `--page` option. That's the only change outside this addon's files.
 
 ## Why `sdk.space.addActor`
 
@@ -30,7 +33,7 @@ The space doesn't have `addActor` yet, and this task can't change `sdk/space/`. 
 - `yawToward(from, player)` is `atan2(dx, dz)`, so 0 faces +z.
 - `turnToward(yaw, target, seconds, maxRate)` moves along the shorter arc by at most `maxRate × seconds`, without overshooting.
 - `planApproach(from, yaw, player, seconds)` returns the stop point 0.8 m from the player on the line between them, or the same point when it's already that close, and the yaw that faces the player from there.
-- `approachPose(plan, elapsed, reduceMotion)`: normally, position and yaw follow a smoothstep-shaped ease (`3t² − 2t³`, whose speed is 0 at both ends). With reduce motion, opacity goes from 1 to 0 at the start point over the first third, then from 0 to 1 at the stop point over the rest.
+- `approachPose(plan, elapsed)`: normally, the position follows a smoothstep ease (`3t² − 2t³`, whose speed is 0 at both ends), and the yaw keeps turning toward the player with `turnToward`, so it never turns faster than 30° per second. With reduce motion, fixed when the approach starts, opacity goes from 1 to 0 at the start point over the first third, then from 0 to 1 at the stop point, already facing the player, over the rest. Elapsed time adds up capped frame times, so a tab switch can't skip the glide.
 - `createWatcher(settings, { calm, reduceMotion })`, `watcherFrame(state, { now, player })` and `watcherEvent(state, name, detail)` hold the state between frames. A frame returns `{ position, yaw, opacity, approached }`, where `approached` is true once, on the frame the approach ends. Frames over 0.1 s count as 0.1 s.
 
 ## Browser code (`web.js`)
@@ -39,4 +42,4 @@ The space doesn't have `addActor` yet, and this task can't change `sdk/space/`. 
 
 ## Testing
 
-`tests/watcher-core.test.mjs` covers the settings, the turn limit (30° per second, shorter way round, the frame cap), the approach path (stop point, already close, speed 0 at both ends), the reduce-motion fade (it never moves while visible), calm mode, a second timeout, other results and `scene:loaded`. The demo page `tests/fixtures/space-demo/watcher.html?auto` runs the addon against the stand-in host and a fake player, and checks the same behavior from the poses the host receives. `headless.mjs --page watcher.html` runs it in headless Edge, and screenshots show the figure.
+`tests/watcher-core.test.mjs` covers the settings, the turn limit (30° per second, shorter way round, the frame cap), the approach path (stop point, already close, speed 0 at both ends), the reduce-motion fade (it never moves while visible), calm mode, a second timeout, other results and `scene:loaded`. The demo page `tests/fixtures/watcher-demo/?auto` runs the addon against the stand-in host and a fake player, and checks the same behavior from the poses the host receives, plus that nothing plays a sound. `node tests/fixtures/space-demo/headless.mjs --page tests/fixtures/watcher-demo/` runs it in headless Edge, and screenshots show the figure.
