@@ -15,5 +15,5 @@ One task per commit. Each commit ticks its own box. `npm.cmd test` and `npm.cmd 
 - [x] 11. Calibration prompt, scenario menu and end screen with the report and downloads. Covers 4.4, 4.6–4.8.
 - [x] 12. Error screen and upright message, then `sdk/ui/index.js` and the README. Covers 4.12, 4.13.
 - [x] 13. Timer core: `sdk/addons/timer/core.js` with the settings check, the state machine and `formatClock`, and `tests/timer-core.test.mjs`. Covers 6.1–6.5.
-- [ ] 14. Timer in the browser: `sdk/addons/timer/web.js`, `index.js`, `timer.css`, the README, and `tests/timer-css.test.mjs`. Covers 6.2–6.7.
+- [x] 14. Timer in the browser: `sdk/addons/timer/web.js`, `index.js`, `timer.css`, the README, and `tests/timer-css.test.mjs`. Covers 6.2–6.7.
 - [ ] 15. Integration notes: `.kiro/specs/events-ui/integration-notes.md` with the wiring for `sdk/index.js`, the assumptions in design.md, the helpers that may move to `sdk/shared/`, and Kiro usage. Then the pull request.
