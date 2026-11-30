@@ -28,7 +28,7 @@ Ask these in order. Ask 10 and 11 only when the theme is spooky, such as ghosts,
    Example: "Turning the globe opens the drawer. The drawer holds the key. The key opens the door, and that's the win."
 5. **Watcher.** Should a character watch the player? If so, what is it, where is it, and what does it do? In spooky apps, its ending is a slow reveal, never a sudden jump scare (see product.md).
    Example: "No." Or: "A ghost in the far corner that slowly comes closer when time runs out."
-6. **Standing or walking.** Does the player stand still in the middle of their room, or walk around? Walking apps also get the hold-to-walk button, and the arrow keys and WASD, for seated play.
+6. **Standing or walking.** Does the player stand still in the middle of their room, or walk around? Walking apps also get the hold-to-walk button and the WASD keys, for seated play.
    Example: "Walk. The exhibits are spread around a hall."
 7. **Win and lose text.** What does the player read when they win? And when they lose, if they can lose?
    Example: "Win: 'The door creaks open.' Lose: 'The candles go out.'"

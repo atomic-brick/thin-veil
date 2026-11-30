@@ -16,8 +16,8 @@ thin-veil/
 │   ├── support.js      feature check; a plain script, so it runs even without import maps
 │   ├── shared/         pure helpers used by two or more components, starting with math.js
 │   ├── calibration/    forward, level and center
-│   ├── orientation/    looking around, and drag to look with mouse or touch
-│   ├── steps/          step detection, player position, hold-to-walk and keys
+│   ├── orientation/    looking around, drag to look with mouse or touch, and the arrow keys
+│   ├── steps/          step detection, player position, hold-to-walk and WASD
 │   ├── hand/           gestures from camera, touch and mouse; the hand marker
 │   ├── space/          scenes, rendering, object abilities, actions and sound
 │   ├── events/         events reported to apps, and the on() helpers

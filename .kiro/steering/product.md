@@ -16,7 +16,7 @@ Developers who want to build phone-based experiences in a virtual space, such as
 
 ## Components
 - **calibration:** the player stands in the center of their real room and taps Calibrate, or holds still for 2 seconds. Using the gyroscope and motion sensors, the SDK records the current heading as "forward" and the current tilt as "level". The center is the player's position by their word, not measured. Recalibrating resets drift at any time. The compass is optional and only helps with drift.
-- **orientation:** the player looks around by moving the phone. On desktop, dragging with the mouse looks around. On phones, dragging with a finger does too, in seated play.
+- **orientation:** the player looks around by moving the phone. On desktop, dragging with the mouse or pressing the arrow keys looks around. On phones, dragging with a finger does too, in seated play.
 - **steps:** detects steps from the accelerometer and tracks the player's position.
 - **hand:** hand gestures seen by the camera. Every gesture has a touch and mouse fallback.
   - tap (quick pinch): select
@@ -38,7 +38,7 @@ Developers who want to build phone-based experiences in a virtual space, such as
 - The camera stops when the tab is hidden or the game ends.
 
 ## Accessibility and comfort
-- **Seated play:** the start screen offers "Play seated". It turns on drag to look. In apps where the player walks, it also shows a hold-to-walk button that moves the player the way they're facing. These controls turn on automatically when motion sensors are missing. On desktop, mouse drag looks around, and in walking apps the arrow keys or WASD move.
+- **Seated play:** the start screen offers "Play seated". It turns on drag to look. In apps where the player walks, it also shows a hold-to-walk button that moves the player the way they're facing. These controls turn on automatically when motion sensors are missing. On desktop, mouse drag and the arrow keys look around, and in walking apps the WASD keys walk.
 - **Screens:** real buttons that work with a keyboard and a screen reader. Tips are announced to screen readers. Text is at least 16 px, contrast is at least 4.5:1, and touch targets are at least 44 × 44 px.
 - **Flashes and motion:** nothing flashes more than three times a second. With the device's reduce-motion setting on, sudden effects such as shakes or lunges become fades.
 - **Captions:** every sound that carries meaning, such as the ghost, whispers, a lock clicking or time running out, shows a short caption, so apps work with the sound off. Each sound in `scene.js` has a required caption, which the SDK shows whenever the sound plays.
@@ -95,7 +95,7 @@ Never cut:
 - calibration, and orientation with drag to look
 - space with the abilities both apps use, and events
 - touch and mouse input
-- seated play: drag to look, hold-to-walk, arrow keys and WASD
+- seated play: drag and the arrow keys to look, and the hold-to-walk button and WASD to walk
 - the start, permission, error and end screens
 - both apps
 - the checks that keep the live site working: import map hash, inline code, imports and syntax
