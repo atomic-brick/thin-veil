@@ -24,13 +24,15 @@ URLs come from `new URL(relative path, import.meta.url)`, so they stay relative 
 Landmarks arrive in 0..1 video space. For a mirrored webcam, x becomes `1 - x` before anything else, so every output is in screen space. Distances and angles scale x by the video's width-to-height ratio, so they are true proportions. `point` stays in 0..1 and maps directly to the screen: the camera image is never shown, so no fitting is needed. Movement for the tap rule is measured in screen pixels (`width`, `height` of the window).
 
 ## Classifier
+The table uses the pinch ratio (small when pinched). `getState().pinch` is the same value mapped to 0..1, high when pinched: `pinchStrength(ratio) = clamp((0.40 - ratio) / (0.40 - 0.25), 0, 1)`. That is the contract the space reads, and it is 1 exactly when the ratio is at or below the pinch threshold and 0 when it is at or above the release threshold.
+
 | State | Moves to | When | Emits |
 |---|---|---|---|
-| open | pinched | `pinch < 0.25` | nothing |
+| open | pinched | `ratio < 0.25` | nothing |
 | pinched | held | kept 300 ms | `hand:held` |
-| pinched | open | `pinch > 0.40` before 300 ms | `hand:tapped` if moved < 8 px |
+| pinched | open | `ratio > 0.40` before 300 ms | `hand:tapped` if moved < 8 px |
 | held | held | wrist turn changed > 25° | `hand:used`, reference reset |
-| held | open | `pinch > 0.40` | `hand:released` |
+| held | open | `ratio > 0.40` | `hand:released` |
 | any | hidden | no hand for 500 ms | `hand:lost` |
 
 Movement counts frames while the pinch is closed, not the frame where it opens. A frame with no hand changes nothing until the 500 ms limit, so a missed detection doesn't break a hold. `wristTurn` uses exponential smoothing with a 50 ms time constant from frame timestamps, on the wrapped angle difference, so it crosses ±π cleanly. The low-light timer starts at the first frame after `start()` and fires once per `start()`.

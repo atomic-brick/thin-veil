@@ -278,8 +278,9 @@ export function createHand(options) {
     },
 
     /**
-     * The hand's current values: whether it's visible, the pinch ratio (thumb tip to index tip
-     * over hand size, small when pinched), the pinch point in 0..1 screen space, and the wrist turn in radians.
+     * The hand's current values: whether it's visible, the pinch strength (0..1, high when pinched:
+     * 1 at or below the pinch threshold, 0 at or above the release threshold), the pinch point in
+     * 0..1 screen space, and the wrist turn in radians.
      * @returns {{ visible: boolean, pinch: number | null, point: { x: number, y: number } | null, wristTurn: number | null }}
      */
     getState() {

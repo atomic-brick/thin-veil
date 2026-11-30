@@ -40,7 +40,7 @@ Out of scope: touch and mouse input (they stay in the space component, and hand 
 
 **User story:** As a developer, I want simple hand values, so I can react to the hand without computer-vision code.
 
-3.1 WHEN a hand is detected THEN the SDK SHALL compute `pinch` as the distance from the thumb tip (landmark 4) to the index tip (8), divided by the hand size, the distance from the wrist (0) to the middle finger base (9), with x scaled by the video's width-to-height ratio.
+3.1 WHEN a hand is detected THEN the SDK SHALL compute the pinch ratio as the distance from the thumb tip (landmark 4) to the index tip (8), divided by the hand size, the distance from the wrist (0) to the middle finger base (9), with x scaled by the video's width-to-height ratio, and SHALL report `pinch` as `clamp((0.40 - ratio) / (0.40 - 0.25), 0, 1)`: from 0 to 1, high when pinched, 1 at or below the pinch threshold and 0 at or above the release threshold.
 
 3.2 WHEN a hand is detected THEN the SDK SHALL compute `wristTurn` as the angle in radians of the line from the index base (5) to the pinky base (17), smoothed over time.
 
@@ -52,7 +52,7 @@ Out of scope: touch and mouse input (they stay in the space component, and hand 
 
 **User story:** As a player, I want to select, pick up, use and let go of objects with my hand.
 
-4.1 WHEN `pinch` falls below 0.25 THEN the SDK SHALL count the hand as pinched, WHEN it rises above 0.40 THEN the SDK SHALL count it as open, and between the two it SHALL keep the previous state.
+4.1 WHEN the pinch ratio falls below 0.25 THEN the SDK SHALL count the hand as pinched, WHEN it rises above 0.40 THEN the SDK SHALL count it as open, and between the two it SHALL keep the previous state.
 
 4.2 WHEN a pinch opens less than 300 ms after it started and the point moved less than 8 px during it THEN the SDK SHALL emit `hand:tapped` once.
 
@@ -64,7 +64,7 @@ Out of scope: touch and mouse input (they stay in the space component, and hand 
 
 4.6 WHEN no hand has been seen for 500 ms after one was visible THEN the SDK SHALL emit `hand:lost` once and reset the pinch.
 
-4.7 WHEN any of these happen THEN the SDK SHALL emit no gesture events: an open hand moving and turning; a pinch that moves 8 px or more and opens before 300 ms; a hand whose `pinch` stays between 0.25 and 0.40; a missed detection shorter than 500 ms during a hold.
+4.7 WHEN any of these happen THEN the SDK SHALL emit no gesture events: an open hand moving and turning; a pinch that moves 8 px or more and opens before 300 ms; a hand whose pinch ratio stays between 0.25 and 0.40; a missed detection shorter than 500 ms during a hold.
 
 4.8 WHEN the SDK emits `hand:tapped`, `hand:held`, `hand:used` or `hand:released` THEN the event detail SHALL include the `point`.
 

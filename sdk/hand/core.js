@@ -129,7 +129,7 @@ export const DEFAULT_SCREEN = Object.freeze({ width: 390, height: 844 });
  * The hand's current values.
  * @typedef {object} HandState
  * @property {boolean} visible true from the first detected hand until hand:lost, so one missed frame doesn't hide it
- * @property {number | null} pinch thumb-to-index distance over hand size
+ * @property {number | null} pinch 0..1, high when pinched: 1 at or below the pinch threshold, 0 at or above the release threshold
  * @property {Point | null} point where the fingers meet, in 0..1 screen space
  * @property {number | null} wristTurn smoothed angle of the knuckle line in radians, in -PI..PI, growing clockwise on screen
  */
@@ -146,6 +146,7 @@ export function createGestures(options = {}) {
     return {
       grip: 'open',
       visible: false,
+      ratio: null,
       pinch: null,
       point: null,
       angle: null,
@@ -176,7 +177,8 @@ export function createGestures(options = {}) {
   function see(frame, events) {
     const landmarks = mirrored ? mirrorLandmarks(frame.landmarks) : frame.landmarks;
     const aspect = frame.aspect ?? 1;
-    s.pinch = pinchRatio(landmarks, aspect);
+    s.ratio = pinchRatio(landmarks, aspect);
+    s.pinch = pinchStrength(s.ratio);
     s.point = pinchPoint(landmarks);
     s.angle = smoothAngle(s.angle, wristAngle(landmarks, aspect), frame.time - s.seenAt);
     s.visible = true;
@@ -192,7 +194,7 @@ export function createGestures(options = {}) {
       events.push(event('hand:lost', { held: s.grip === 'held' }));
       s.visible = false;
       s.grip = 'open';
-      s.pinch = s.point = s.angle = null;
+      s.ratio = s.pinch = s.point = s.angle = null;
     }
     if (!s.visible && !s.hinted && time - s.watchFrom >= LOW_LIGHT_MS) {
       s.hinted = true;
@@ -203,7 +205,7 @@ export function createGestures(options = {}) {
   function grip(frame, events) {
     const { time } = frame;
     if (s.grip === 'open') {
-      if (s.pinch < PINCH_CLOSE) {
+      if (s.ratio < PINCH_CLOSE) {
         s.grip = 'pinched';
         s.pinchStart = time;
         s.origin = s.point;
@@ -212,7 +214,7 @@ export function createGestures(options = {}) {
       }
       return;
     }
-    if (s.pinch > PINCH_OPEN) {
+    if (s.ratio > PINCH_OPEN) {
       const was = s.grip;
       s.grip = 'open';
       if (was === 'held') events.push(event('hand:released', { point: { ...s.closedPoint } }));
@@ -361,6 +363,17 @@ export function cameraErrorMessage(kind) {
     default:
       return `Hand input: the camera couldn't start${kind ? ` (${kind})` : ''}. Turn hand mode on again, or reload the page. ${TOUCH_STILL_WORKS}`;
   }
+}
+
+/**
+ * Turns a pinch ratio into the 0..1 pinch strength that getState() reports: 1 at or below
+ * PINCH_CLOSE, 0 at or above PINCH_OPEN, and a straight line between.
+ * @param {number} ratio thumb-to-index distance over hand size
+ * @returns {number}
+ */
+export function pinchStrength(ratio) {
+  const strength = (PINCH_OPEN - ratio) / (PINCH_OPEN - PINCH_CLOSE);
+  return Math.min(1, Math.max(0, strength));
 }
 
 /**

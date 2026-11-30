@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  HOLD_MS, PINCH_CLOSE, PINCH_OPEN, TAP_MOVE_PX, createGestures, pinchPoint,
+  HOLD_MS, PINCH_CLOSE, PINCH_OPEN, TAP_MOVE_PX, createGestures, pinchPoint, pinchStrength,
 } from '../sdk/hand/core.js';
 import {
   ASPECT, BASE_TURN, OPEN, OPEN_RATIO, PINCHED, SCREEN, handLandmarks, readFixture,
@@ -142,11 +142,53 @@ test('getState starts hidden, then reports pinch, point and wrist turn', () => {
   const state = gestures.getState();
   assert.deepEqual(Object.keys(state), ['visible', 'pinch', 'point', 'wristTurn']);
   assert.equal(state.visible, true);
-  near(state.pinch, OPEN_RATIO, 1e-9);
+  assert.equal(state.pinch, 0, 'an open hand is not pinching');
   near(state.wristTurn, BASE_TURN, 1e-9);
   assert.deepEqual(state.point, pinchPoint(handLandmarks(OPEN)));
   state.point.x = 99;
   assert.notEqual(gestures.getState().point.x, 99, 'getState returns a copy');
+});
+
+test('pinch strength is 1 at or below 0.25, 0 at or above 0.40, and a straight line between', () => {
+  assert.equal(pinchStrength(0), 1);
+  assert.equal(pinchStrength(0.1), 1);
+  assert.equal(pinchStrength(PINCH_CLOSE), 1);
+  assert.equal(pinchStrength(PINCH_OPEN), 0);
+  assert.equal(pinchStrength(0.9), 0);
+  assert.equal(pinchStrength(Infinity), 0);
+  near(pinchStrength(0.325), 0.5, 1e-9);
+  near(pinchStrength(0.3), (0.4 - 0.3) / 0.15, 1e-9);
+});
+
+test('getState().pinch is 0..1 and high when pinched', () => {
+  const gestures = createGestures();
+  const at = (ratio) => {
+    gestures.update(frame(0, { ...OPEN, ratio }));
+    return gestures.getState().pinch;
+  };
+  assert.equal(at(OPEN_RATIO), 0, 'open hand');
+  assert.equal(at(0.5), 0);
+  assert.equal(at(0.1), 1, 'pinched');
+  near(at(0.325), 0.5, 1e-6);
+  const state = play('hand-held-pinch');
+  assert.equal(state.gestures.getState().pinch, 0, 'the fixture ends with an open hand');
+});
+
+test('pinch follows the fixtures: 1 while pinched, 0 while open, between 0 and 1 in the hover band', () => {
+  const strengths = (name) => {
+    const fixture = readFixture(name);
+    const gestures = createGestures();
+    return fixture.frames.map((f) => {
+      gestures.update({ ...f, ...fixture.screen, aspect: fixture.aspect });
+      return gestures.getState().pinch;
+    });
+  };
+  const held = strengths('hand-held-pinch');
+  assert.equal(Math.max(...held), 1);
+  assert.equal(held[0], 0);
+  assert.equal(held.filter((v) => v === 1).length >= 30, true);
+  const hover = strengths('hand-hover-pinch').slice(14, 50);
+  assert.ok(hover.every((v) => v > 0 && v < 1), 'inside the band the pinch is neither 0 nor 1');
 });
 
 test('a mirrored webcam mirrors the point', () => {

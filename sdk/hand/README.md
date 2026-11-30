@@ -35,7 +35,7 @@ The constants the classifier uses are exported too: `PINCH_CLOSE`, `PINCH_OPEN`,
 
 ## What it measures
 
-- `pinch`: the thumb tip to index tip distance, divided by the wrist to middle finger base distance, with x scaled by the video's aspect. About 0.1 when pinched, 0.8 or more when open. Pinched below 0.25, open again above 0.40.
+- `pinch`: from 0 to 1, high when pinched. It comes from the pinch ratio, the thumb tip to index tip distance divided by the wrist to middle finger base distance, with x scaled by the video's aspect (about 0.1 pinched, 0.8 or more open): `clamp((0.40 - ratio) / (0.40 - 0.25), 0, 1)`. So it is 1 at or below the pinch threshold (0.25) and 0 at or above the release threshold (0.40). The gestures use the ratio with those two thresholds, so they don't depend on the mapping.
 - `point`: the middle of the thumb tip and the index tip, from 0 to 1 across and down the screen. Mirrored for a desktop webcam or a front camera.
 - `wristTurn`: the angle of the line from the index base to the pinky base, in radians, smoothed with a 50 ms time constant.
 - `visible`: true from the first hand until `hand:lost`, so a missed detection under 500 ms doesn't hide it.

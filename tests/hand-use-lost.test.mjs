@@ -146,7 +146,7 @@ test('the hand is lost after 500 ms without a hand, once, and the state is clear
   gestures.update(frame(0, OPEN));
   assert.deepEqual(names(gestures.update(frame(100, null))), []);
   assert.equal(gestures.getState().visible, true, 'one missed frame keeps the hand');
-  near(gestures.getState().pinch, OPEN_RATIO, 1e-9);
+  assert.equal(gestures.getState().pinch, 0, 'the last values stay until the hand is lost');
   assert.deepEqual(names(gestures.update(frame(499, null))), []);
   const lost = gestures.update(frame(500, null));
   assert.deepEqual(names(lost), ['hand:lost']);
