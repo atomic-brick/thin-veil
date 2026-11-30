@@ -42,7 +42,7 @@ For each addon in `scene.addons` whose `core.js` exports a `check<Name>Settings`
 
 - **Format.** `endings` goes in `validateScene` (`sdk/space/core/scene-format.js`) as one small check, used for the app and for each scene. It exports `ENDING_RESULTS = ['win', 'lose', 'timeout']`.
 - **Choosing the text.** `endingFor(appEndings, sceneEndings, result)` in `sdk/ui/core.js` is pure and returns `{ title, text, delaySeconds }`: each field comes from the scene's ending, then the app's, then the ui's own title and no text.
-- **Using it.** `createUi({ getEnding })` takes a function from a result to that object. `sdk/index.js` passes one that reads the current scene's `endings` and `scene.endings`. The end screen gets the title and a text paragraph.
+- **Using it.** `createUi({ getEnding })` takes a function from a result to that object, which can also have `waitFor: { event, timeoutSeconds }` to wait for an event instead of the delay. `sdk/index.js` passes one that reads the current scene's `endings` and `scene.endings`. The end screen gets the title and a text paragraph.
 - **The delay.** The ui's `game:ended` listener asks for the ending. With no delay, it shows the end screen after a microtask, as before, so the report records the end first. With a delay, it blocks input and shows the end screen when the timer fires.
 - **Blocking input.** A transparent full-window `div` goes over the space, so a new press lands on it and not on the space or on the touch and mouse fallback. A capturing `keydown` listener on the window stops the arrow keys from reaching orientation, and the Settings button is made inert. Presses and keys already in progress finish normally, so nothing sticks. Everything is removed when the end screen shows, and when the ui stops.
 
@@ -53,6 +53,13 @@ For each addon in `scene.addons` whose `core.js` exports a `check<Name>Settings`
 - **The timer.** Its state gets an `off` phase and two events, `switched-on` and `switched-off`. Off, it ignores everything except noting that the player calibrated and that the game ended, so turning it on later does the right thing. `start(sdk, settings)` starts off when `settings.optional` is present and `sdk.settings.timer` isn't true, and follows `ui:setting-changed` for `timer`.
 - **Calm.** Calm mode still wins. `sdk/index.js` turns `settings.calm` off for an app whose scene doesn't set `calmMode: true`, and the start screen already hides the calm toggle then.
 - **Settings for each app.** `settingsKey(pathname)` in `sdk/ui/core.js` gives `thin-veil:settings:apps/fire-drill` for a page in `apps/fire-drill/`, and the page's folder for any other page. `loadSettings({ key, extra })` and `saveSettings(settings, { key, extra })` take them, and `parseSettings` and `serializeSettings` handle the extra toggles. Without options they work as before.
+
+## The watcher
+
+- **Actors in the space.** `addActor(look)` is in `sdk/space/web/actor.js`, taken from the watcher demo's stand-in host (`tests/fixtures/watcher-demo/actor-host.js`), and `createSpace` returns it. A figure goes into the world, not into a scene, so `loadScene` leaves it alone, and `stop()` removes every figure. Each figure has its own materials, so fading one doesn't fade the scene's shapes.
+- **Starting it.** `sdk/index.js` has the watcher in its table of addons. It passes `{ events, settings, scene, movement, space: { addActor }, ...helpers }` as `sdk`. The space accepts actors before it starts, so the watcher can start with the other addons.
+- **The end screen waits for it.** For a `timeout`, with the watcher's approach on and calm mode off, `getEnding` adds `waitFor: { event: 'watcher:approached', timeoutSeconds: approach.seconds + 1 }`. The ui then waits for that event, or the timeout, instead of the delay.
+- **The scenes check.** An addon's `core.js` can export `<name>Problems(settings)`, which returns `{ where, message }` for each problem, as the watcher's does, or `check<Name>Settings`, which throws, as the timer's does. The check calls whichever it finds, and reports a watcher `model` that doesn't exist through the same exact-case lookup as scene models.
 
 ## Landing page
 

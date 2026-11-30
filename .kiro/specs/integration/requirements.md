@@ -78,6 +78,14 @@ Out of scope: hand tracking (the hand branch is open, so a small touch and mouse
 3. `npm test` SHALL check that the demo page passes the CSP, inline code, paths and imports checks, and that its scene is valid.
 4. The root `index.html` SHALL be a landing page titled ThinVeil, with a CSP that allows only what it uses, and it SHALL list both apps.
 
+### Requirement 13: The watcher addon
+
+**User story:** As an escape room developer, I want the ghost to appear in the space, and to see its slow reveal before the end screen.
+
+1. The space SHALL have `addActor(look)`, which puts a figure in the scene and returns `{ setPose(pose), remove() }`. A figure SHALL not be targetable, held or used, SHALL stay when another scene loads, and SHALL be removed when the space stops.
+2. WHEN `scene.addons` has `watcher` THEN `sdk/index.js` SHALL start it with the events bus, the settings, the movement (when the app walks) and `space.addActor`, and stop it when the app stops.
+3. WHEN `npm run check` runs THEN the scenes check SHALL report each of `watcherProblems`' problems as `addons.watcher.<where>`, and a watcher `model` that doesn't exist, with exact case.
+
 ### Requirement 9: Docs
 
 1. `product.md` SHALL list `use` among the object abilities.
@@ -101,6 +109,8 @@ Out of scope: hand tracking (the hand branch is open, so a small touch and mouse
 2. WHILE it waits THEN a new press, drag or tap on the space, the arrow keys and the Settings button SHALL do nothing. A press already in progress SHALL finish normally.
 3. WHEN another `game:ended` fires during the wait THEN it SHALL be ignored.
 4. The session report SHALL record the end when `game:ended` fires, not when the end screen shows.
+
+5. WHEN the game ends with `timeout`, the watcher addon is on with an approach, and calm mode is off THEN the SDK SHALL wait for `watcher:approached` instead of the delay, and show the end screen after the approach's seconds plus 1 at most, in case the event never comes.
 
 ### Requirement 12: An optional timer, and settings for each app
 

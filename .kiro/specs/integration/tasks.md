@@ -23,7 +23,10 @@ One task per commit, with its box ticked in that commit. `npm test` and `npm run
   - `optional` in the timer, extra toggles in the ui, per-app storage keys, calm off when the app doesn't offer it, and the demo's checks for them
   - Tests: `tests/timer-core.test.mjs`, `tests/integration-settings.test.mjs`
   - Covers 12.1–12.5
-- [ ] 8. Root landing page: `index.html` and `index.css`
+- [ ] 8. The watcher: `addActor` in the space, the addon started from `scene.addons`, the end screen waiting for it, and the scenes check
+  - `sdk/space/web/actor.js`, `sdk/space/web/space.js`, `sdk/index.js`, `scripts/checks/scenes.mjs`, the demo's checks, and the scenes check tests
+  - Covers 11.5, 13.1, 13.2, 13.3
+- [ ] 9. Root landing page: `index.html` and `index.css`
   - Covers 8.4
-- [ ] 9. Docs: `product.md`, README "Using the SDK", `KIRO_USAGE.md`
+- [ ] 10. Docs: `product.md`, README "Using the SDK", `KIRO_USAGE.md`
   - Covers 9.1–9.3
