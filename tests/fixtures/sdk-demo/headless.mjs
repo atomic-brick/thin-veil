@@ -378,6 +378,15 @@ try {
   check('the watcher left her corner for the player', Math.hypot(pose.position[0] - watcherStart.position[0], pose.position[2] - watcherStart.position[2]) > 0.3, { watcherStart, pose });
   check('the input block is gone after the wait', await evaluate('document.querySelector(".tv-ui-block") === null'));
 
+  // A notice that isn't a hint shows in the hint's place, and the report doesn't count it.
+  const hintsBefore = (await evaluate('window.thinVeilDemo.app.report.getReport().totals.hints')) ?? 0;
+  const hintEvents = await countOf('hint:shown');
+  await evaluate('window.thinVeilDemo.app.ui.showMessage("Hand input: camera access was blocked."); true');
+  await sleep(300);
+  check('showMessage() shows the text in the hint\'s place', (await shown('hint')).includes('Hand input: camera access was blocked.'), await shown('hint'));
+  check('showMessage() emits no hint:shown, so the report counts no hint',
+    (await countOf('hint:shown')) === hintEvents && ((await evaluate('window.thinVeilDemo.app.report.getReport().totals.hints')) ?? 0) === hintsBefore, { hintEvents });
+
   check('no errors in the console', errors.length === 0, errors);
   const log = await evaluate('window.thinVeilDemo.seen.map((e) => e.name + " " + JSON.stringify(e.detail))');
   console.log(`\nEvents:\n  ${log.join('\n  ')}`);

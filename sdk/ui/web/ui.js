@@ -64,6 +64,7 @@ const LANDSCAPE_PHONE = '(orientation: landscape) and (pointer: coarse) and (max
  *   true when request() returns or resolves to true or "granted".
  * @property {(text: string) => void} showCaption  Shows a caption, when captions are on.
  * @property {(text: string) => void} showHint  Shows a hint and emits hint:shown { text }.
+ * @property {(text: string) => void} showMessage  Shows a notice such as a camera problem, in the hint's place. It emits nothing, so the session report doesn't count it as a hint.
  * @property {(text: string, fraction?: number) => void} showLoading  Shows the loading indicator, with progress from 0 to 1.
  * @property {() => void} hideLoading
  * @property {() => Promise<void>} askCalibration
@@ -293,6 +294,12 @@ export function createUi(options) {
     events.emit('hint:shown', { text });
   }
 
+  /** A notice that isn't a hint, such as a camera problem. It shows like a hint, and emits nothing, so the report doesn't count it. */
+  function showMessage(text) {
+    if (typeof text !== 'string' || text.trim() === '') return;
+    messages?.showHint(text);
+  }
+
   function askCalibration() {
     if (typeof calibrate !== 'function') {
       throw new TypeError('askCalibration(): there\'s no calibrate function. Pass it as createUi({ calibrate }).');
@@ -464,6 +471,7 @@ export function createUi(options) {
     askPermission,
     showCaption: (text) => messages?.showCaption(text),
     showHint,
+    showMessage,
     showLoading: (text, fraction) => messages?.showLoading(String(text), fraction),
     hideLoading: () => messages?.hideLoading(),
     askCalibration,

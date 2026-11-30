@@ -33,7 +33,7 @@ One task per commit, with its box ticked in that commit. `npm test` and `npm run
 - [x] 11. Touch and mouse gestures in `sdk/hand/pointer.js`, with release; `sdk/index.js` uses it
   - Tests: `tests/hand-pointer.test.mjs`
   - Covers 14.1–14.6
-- [ ] 12. `ui.showMessage(text)`
+- [x] 12. `ui.showMessage(text)`
   - Browser code, so it is checked by hand and in the sdk demo's headless run (`tests/fixtures/sdk-demo/headless.mjs`)
   - Covers 16.1, 16.2
 - [ ] 13. The camera hand in `sdk/index.js`: the opt-in toggle, permission, loading, errors, stop and the camera hint

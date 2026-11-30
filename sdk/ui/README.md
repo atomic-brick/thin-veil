@@ -36,6 +36,7 @@ ui.showMenu();
 
 - `askPermission('motion' | 'camera', request)` explains the permission and calls `request()` inside the Allow tap. It resolves `true` when `request()` returns or resolves to `true` or `'granted'`.
 - `showCaption(text)` shows a caption when captions are on. Hints show only from `hint:shown { text }`, which the space sends for clues, locked objects and rejections. `showHint(text)` is for an app's own hints: it emits `hint:shown { text }`, and the listener shows it, so each hint shows once.
+- `showMessage(text)` is for notices that aren't hints, such as "Hand input: camera access was blocked...". It shows in the hint's place and is announced, but it emits nothing, so the session report doesn't count it. Text that isn't some text does nothing.
 - `showLoading(text, fraction)` and `hideLoading()` show and hide a small indicator that doesn't block play. `fraction` is from 0 to 1, or left out.
 - `showError(message)` shows the error screen with a Reload button.
 - `setSetting(name, value)` and the toggles change the shared settings object, save it and emit `ui:setting-changed { name, value }`. Turning sound off doesn't turn captions off.
