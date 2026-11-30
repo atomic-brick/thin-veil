@@ -12,7 +12,7 @@ One task per commit. Each commit ticks its own box. `npm.cmd test` and `npm.cmd 
 - [x] 8. Settings in the browser: `sdk/ui/web/settings.js` with `loadSettings()` and `saveSettings()`. Covers 5.1, 5.3, 5.4.
 - [x] 9. Captions, hint toast and loading indicator: `sdk/ui/web/dom.js` and `sdk/ui/web/messages.js`. Covers 4.9–4.11, 4.14.
 - [x] 10. Start screen, settings and permission prompts: `sdk/ui/web/screens.js` and `sdk/ui/web/ui.js`, with the settings button, the settings screen and Recalibrate. Covers 4.1–4.3, 4.5, 4.14, 5.2, 5.3.
-- [ ] 11. Calibration prompt, scenario menu and end screen with the report and downloads. Covers 4.4, 4.6–4.8.
+- [x] 11. Calibration prompt, scenario menu and end screen with the report and downloads. Covers 4.4, 4.6–4.8.
 - [ ] 12. Error screen and upright message, then `sdk/ui/index.js` and the README. Covers 4.12, 4.13.
 - [ ] 13. Timer core: `sdk/addons/timer/core.js` with the settings check, the state machine and `formatClock`, and `tests/timer-core.test.mjs`. Covers 6.1–6.5.
 - [ ] 14. Timer in the browser: `sdk/addons/timer/web.js`, `index.js`, `timer.css`, the README, and `tests/timer-css.test.mjs`. Covers 6.2–6.7.

@@ -1,8 +1,13 @@
 // Builds each of the SDK's screens as a dialog. The screens only build
 // elements and call the functions they're given; ui.js opens and closes them.
 
-import { SETTING_LABELS, PRIVACY_MESSAGE, MOTION_MESSAGE } from '../core.js';
+import {
+  SETTING_LABELS, PRIVACY_MESSAGE, MOTION_MESSAGE, SCENE_HEADINGS, resultTitle, sceneRows, timelineRows,
+} from '../core.js';
 import { el, button, actions, screen } from './dom.js';
+
+/** The end screen's timeline table: its column headings. */
+const TIMELINE_HEADINGS = ['Scene', 'Time', 'What happened'];
 
 /**
  * The settings toggles: a checkbox inside each label, so the whole row is the target.
@@ -68,4 +73,62 @@ export function permissionScreen({ kind, onAllow, onDecline }) {
   return screen(`tv-ui-permission tv-ui-permission-${kind}`, title, [{ text }], [
     actions([button('Allow', onAllow, { primary: true }), button('Not now', onDecline)]),
   ]);
+}
+
+/**
+ * The calibration prompt.
+ * @param {{ text: string, onCalibrate: () => void }} options
+ * @returns {HTMLDialogElement}
+ */
+export function calibrationScreen({ text, onCalibrate }) {
+  return screen('tv-ui-calibration', 'Calibrate', [{ text }], [
+    actions([button('Calibrate', onCalibrate, { primary: true })]),
+  ]);
+}
+
+/**
+ * The scenario menu: one button per scenario.
+ * @param {{ scenarios: Array<{ id: string, title: string }>, onPick: (id: string) => void }} options
+ * @returns {HTMLDialogElement}
+ */
+export function menuScreen({ scenarios, onPick }) {
+  const items = scenarios.map(({ id, title }) => el('li', {}, [button(title, () => onPick(id))]));
+  return screen('tv-ui-menu-screen', 'Choose a scenario', [], [el('ul', { className: 'tv-ui-menu' }, items)]);
+}
+
+/** A table of text, with a caption and column headings. */
+function table(caption, headings, rows) {
+  const head = el('thead', {}, [el('tr', {}, headings.map((text) => el('th', { text, attrs: { scope: 'col' } })))]);
+  const body = el('tbody', {}, rows.map((cells) => el('tr', {}, cells.map((text) => el('td', { text })))));
+  return el('div', { className: 'tv-ui-table-wrap' }, [
+    el('table', { className: 'tv-ui-table' }, [el('caption', { text: caption }), head, body]),
+  ]);
+}
+
+/**
+ * The end screen: the result, the session report with its downloads, and what's next.
+ * @param {{
+ *   result: string,
+ *   report: { totals: object, scenes: object[], timeline: object[] } | null,
+ *   downloads: Array<{ text: string, url: string, filename: string }>,
+ *   next: { text: string, onClick: () => void },
+ * }} options  `report` is what the session report's getReport() returns, or null without a report.
+ * @returns {HTMLDialogElement}
+ */
+export function endScreen({ result, report, downloads, next }) {
+  const children = [];
+  if (report) {
+    children.push(table('Your session', SCENE_HEADINGS, sceneRows(report)));
+    const rows = timelineRows(report);
+    if (rows.length > 0) {
+      children.push(el('details', {}, [el('summary', { text: 'Timeline' }), table('What happened, in order', TIMELINE_HEADINGS, rows)]));
+    }
+  }
+  const links = downloads.map(({ text, url, filename }) => el('a', {
+    className: 'tv-ui-button',
+    text,
+    attrs: { href: url, download: filename },
+  }));
+  children.push(actions([...links, button(next.text, next.onClick, { primary: true })]));
+  return screen('tv-ui-end', resultTitle(result), [], children);
 }

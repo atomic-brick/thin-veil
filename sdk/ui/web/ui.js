@@ -2,11 +2,13 @@
 // runs the taps that need a user gesture, and keeps the player's settings.
 // The texts, the settings rules and the report rows live in ../core.js.
 
-import { SETTING_NAMES, checkSetting } from '../core.js';
+import { SETTING_NAMES, checkSetting, calibrationText } from '../core.js';
 import { el, button } from './dom.js';
 import { createMessages } from './messages.js';
 import { saveSettings } from './settings.js';
-import { settingsFieldset, startScreen, settingsScreen, permissionScreen } from './screens.js';
+import {
+  settingsFieldset, startScreen, settingsScreen, permissionScreen, calibrationScreen, menuScreen, endScreen,
+} from './screens.js';
 
 /**
  * @typedef {object} Events  The events bus, as the shared contract describes it.
@@ -25,6 +27,10 @@ import { settingsFieldset, startScreen, settingsScreen, permissionScreen } from 
  * @property {(settings: import('../core.js').Settings) => void} [onStart]
  *   Runs inside the Start tap, so it can ask for motion permission and start sound.
  * @property {() => void} [calibrate]  Calibrates. Runs inside the Calibrate and Recalibrate taps.
+ * @property {Array<{ id: string, title: string }>} [scenarios]  The scenario menu's choices.
+ * @property {(id: string) => void} [onScenario]  Runs when the player picks a scenario.
+ * @property {{ getReport: () => any, toJson: () => string, toCsv: () => string }} [report]
+ *   The session report, for the end screen and its downloads.
  */
 
 /**
@@ -40,6 +46,10 @@ import { settingsFieldset, startScreen, settingsScreen, permissionScreen } from 
  * @property {(text: string) => void} showHint  Shows a hint and emits hint:shown { text }.
  * @property {(text: string, fraction?: number) => void} showLoading  Shows the loading indicator, with progress from 0 to 1.
  * @property {() => void} hideLoading
+ * @property {() => Promise<void>} askCalibration
+ *   Shows the calibration prompt, calls options.calibrate() inside the
+ *   Calibrate tap, and resolves on calibration:completed.
+ * @property {() => void} showMenu  Shows the scenario menu.
  */
 
 function describeValue(value) {
@@ -72,13 +82,24 @@ function loadStylesheet() {
 export function createUi(options) {
   const {
     events, settings, title = 'ThinVeil', contentNotice = '', offerCalm = false,
-    onStart = () => {}, calibrate = null,
+    onStart = () => {}, calibrate = null, scenarios = [], onScenario = () => {}, report = null,
   } = options ?? /** @type {any} */ ({});
   if (!events || typeof events.on !== 'function' || typeof events.emit !== 'function') {
     throw new TypeError(`createUi(options): options.events is ${describeValue(events)}, not an events bus. Pass the bus that createEvents() returns.`);
   }
   if (!settings || typeof settings !== 'object') {
     throw new TypeError(`createUi(options): options.settings is ${describeValue(settings)}. Pass the settings that loadSettings() returns.`);
+  }
+  if (!Array.isArray(scenarios)) {
+    throw new TypeError(`createUi(options): options.scenarios is ${describeValue(scenarios)}. Pass an array of { id, title }.`);
+  }
+  scenarios.forEach((scenario, index) => {
+    if (typeof scenario?.id !== 'string' || scenario.id === '' || typeof scenario.title !== 'string' || scenario.title === '') {
+      throw new TypeError(`createUi(options): options.scenarios[${index}] needs an id and a title, both non-empty strings, such as { id: 'kitchen-fire', title: 'Kitchen fire' }.`);
+    }
+  });
+  if (report !== null && ['getReport', 'toJson', 'toCsv'].some((name) => typeof report?.[name] !== 'function')) {
+    throw new TypeError('createUi(options): options.report needs getReport(), toJson() and toCsv(). Pass the report that createSessionReport() returns.');
   }
 
   const root = el('div', { className: 'tv-ui' });
@@ -203,6 +224,65 @@ export function createUi(options) {
     events.emit('hint:shown', { text });
   }
 
+  function askCalibration() {
+    if (typeof calibrate !== 'function') {
+      throw new TypeError('askCalibration(): there\'s no calibrate function. Pass it as createUi({ calibrate }).');
+    }
+    return new Promise((resolve) => {
+      const dialog = calibrationScreen({ text: calibrationText(settings.seated), onCalibrate: () => calibrate() });
+      const remove = events.on('calibration:completed', () => {
+        remove();
+        if (current?.dialog === dialog) closeScreen();
+        resolve();
+      });
+      removers.push(remove);
+      openScreen(dialog);
+    });
+  }
+
+  function showMenu() {
+    if (scenarios.length === 0) {
+      throw new TypeError('showMenu(): there are no scenarios. Pass them as createUi({ scenarios: [{ id, title }] }).');
+    }
+    openScreen(menuScreen({
+      scenarios,
+      onPick: (id) => {
+        closeScreen();
+        onScenario(id);
+      },
+    }));
+  }
+
+  /** Blob URLs for the end screen's downloads, made on the device and revoked when it closes. */
+  const downloadUrls = [];
+
+  function download(text, content, type, filename) {
+    const url = URL.createObjectURL(new Blob([content], { type }));
+    downloadUrls.push(url);
+    return { text, url, filename };
+  }
+
+  function revokeDownloads() {
+    for (const url of downloadUrls.splice(0)) URL.revokeObjectURL(url);
+  }
+
+  function showEnd(result) {
+    // Close the last screen first, so its downloads are revoked before new ones are made.
+    closeScreen();
+    revokeDownloads();
+    const downloads = report
+      ? [
+        download('Download report (JSON)', report.toJson(), 'application/json', 'thin-veil-report.json'),
+        // The byte order mark tells spreadsheets the file is UTF-8.
+        download('Download report (CSV)', `\uFEFF${report.toCsv()}`, 'text/csv;charset=utf-8', 'thin-veil-report.csv'),
+      ]
+      : [];
+    const next = scenarios.length > 0
+      ? { text: 'Back to scenarios', onClick: showMenu }
+      : { text: 'Play again', onClick: () => location.reload() };
+    openScreen(endScreen({ result, report: report ? report.getReport() : null, downloads, next }), revokeDownloads);
+  }
+
   async function start() {
     if (started) return;
     started = true;
@@ -211,12 +291,19 @@ export function createUi(options) {
     messages = createMessages(root, settings);
     applySettings();
     removers.push(events.on('object:rejected', ({ hint }) => showHint(hint)));
+    removers.push(events.on('game:ended', ({ result }) => {
+      // Wait until the other listeners, such as the report, have recorded the end.
+      queueMicrotask(() => {
+        if (started) showEnd(typeof result === 'string' ? result : '');
+      });
+    }));
     showStart();
   }
 
   function stop() {
     for (const remove of removers.splice(0)) remove();
     closeScreen();
+    revokeDownloads();
     messages?.stop();
     root.replaceChildren();
     root.remove();
@@ -235,5 +322,7 @@ export function createUi(options) {
     showHint,
     showLoading: (text, fraction) => messages?.showLoading(String(text), fraction),
     hideLoading: () => messages?.hideLoading(),
+    askCalibration,
+    showMenu,
   };
 }
