@@ -9,12 +9,12 @@
   - `tests/hand-vendor.test.mjs` checks each file's size and sha256 and that no other files are present
   - _Requirements: 7.3, 8.2_
 
-- [ ] 3. Seeded fixture script and synthetic fixtures
+- [x] 3. Seeded fixture script and synthetic fixtures
   - `tests/fixtures/hand-make-fixtures.mjs` and `tests/fixtures/hand-*.synthetic.json`
   - `tests/hand-fixtures.test.mjs` checks a fresh run matches the committed files
   - _Requirements: 8.1_
 
-- [ ] 4. Landmark measures in `core.js`
+- [x] 4. Landmark measures in `core.js`
   - `pinchRatio`, `wristAngle`, `pinchPoint`, `mirrorLandmarks`, with tests
   - _Requirements: 3.1, 3.2, 3.3, 8.2_
 
