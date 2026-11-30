@@ -7,7 +7,7 @@ Hand input. Finds the player's hand in camera frames with MediaPipe Hand Landmar
 - use (wrist turn while holding): use
 - release (open the hand after a hold): let go
 
-Camera frames are processed on the device only. They are never drawn, stored or sent. Touch and mouse stay with the space and always work: hand input never blocks them. This is the only component that uses MediaPipe, and it loads it only when `start()` runs.
+Camera frames are processed on the device only. They are never drawn, stored or sent. Touch and mouse always work, with or without the camera: `createPointerHand()` (below) turns presses into the same gestures, and hand input never blocks them. This is the only component that uses MediaPipe, and it loads it only when `start()` runs.
 
 ## Use
 
@@ -32,6 +32,19 @@ hand.stop();
 | `destroy()` | `stop()`, and removes the marker and the page listener. |
 
 The constants the classifier uses are exported too: `PINCH_CLOSE`, `PINCH_OPEN`, `HOLD_MS`, `TAP_MOVE_PX`, `USE_TURN_RAD`, `LOST_MS`, `LOW_LIGHT_MS` and `LOW_LIGHT_TEXT`.
+
+## Touch and mouse
+
+`createPointerHand({ element, emit, getTarget, getHeld })` in `pointer.js` is the fallback for players without the camera, and it stays on when the camera is on. `sdk/index.js` creates it on the space's element.
+
+| Press | Gesture |
+|---|---|
+| Lifted within 400 ms, moved under 8 px | `hand:tapped { point }` |
+| Kept 400 ms, moved under 8 px | `hand:held { point }`, which picks up, swaps or offers the held object |
+| Kept 400 ms on nothing, while holding an object | `hand:released { point }`: let go |
+| Moved 8 px | Nothing: a drag to look, which orientation handles |
+
+`point` is where the press was, from 0 to 1 across and down the element. Lifting after a hold sends nothing, because the space ends the hold on `pointerup`. `getState()` is `{ visible: false, pinch, point: { x: 0.5, y: 0.5 }, wristTurn: 0 }` with `pinch` 1 during a hold. `tests/hand-pointer.test.mjs` drives it in Node with plain event targets and fake timers.
 
 ## What it measures
 
@@ -66,6 +79,7 @@ The constants the classifier uses are exported too: `PINCH_CLOSE`, `PINCH_OPEN`,
 
 - `core.js`: pure. Landmark measures, the gesture classifier, the detection clock, the marker's look and the camera error messages.
 - `web.js`: browser. MediaPipe, the camera, the detection loop and the marker element.
+- `pointer.js`: browser. Touch and mouse as gestures.
 - `index.js`: the public API.
 
 ## Tests

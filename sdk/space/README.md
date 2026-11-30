@@ -29,6 +29,7 @@ The returned object has:
 - `loadScene(id)`: builds another scene completely, then swaps it in with fresh object states, and emits `scene:loaded { id }`. A failed load keeps the current scene.
 - Actions for `main.js`: `show(id)`, `hide(id)`, `open(id)`, `setText(id, text)`, `playSound(id)`, `stopSound(id)` and `endGame('win' | 'lose')`. A wrong id throws an error that names the action, the id and the scene.
 - Getters: `getSceneId()`, `getTarget()`, `getHeld()` and `getBounds()`, the walking area `{ minX, maxX, minZ, maxZ }` that steps takes as `bounds.area`.
+- `addActor(look)`: puts a figure in the space that isn't an object, such as the watcher addon's ghost. See [Actors](#actors).
 
 `validateScene(scene, { fileExists, addonNames })` and `formatProblems(problems)` are exported too, for the scene check.
 
@@ -114,6 +115,28 @@ Only targets with something left to do can be targeted. With reduce motion on, d
 
 The space listens to `hand:tapped`, `hand:held`, `hand:used`, `hand:released`, `hand:lost`, `game:ended` (gestures stop until the next scene) and `ui:setting-changed`.
 
+## Actors
+
+An actor is a figure in the space that isn't an object of the scene: it can't be targeted, held or used, and it isn't in `scene.js`. Addons use it, so they don't need Three.js.
+
+```js
+const actor = await space.addActor({ parts }); // or { model: 'assets/ghost.glb' }
+actor.setPose({ position: [x, y, z], yaw, opacity }); // yaw in radians about +y, 0 faces +z; opacity 0 to 1
+actor.remove();
+```
+
+- `parts` are built-in shapes, `{ shape, size, color, position, rotation }`. Each part's `position` is its center in metres from the figure's feet, with +z the figure's front, and `rotation` is in degrees. A `model` is a `.glb` in the app's `assets/` folder, with its front at +z and its origin at its feet. A model that doesn't load fails with an error that names the file.
+- Each figure has its own materials, so fading one doesn't fade the scene's shapes. Below full opacity it doesn't write depth, and at 0 it's hidden.
+- Actors stay when `loadScene()` swaps scenes, and `stop()` removes them. They can be added before `start()`, so addons can add theirs first. They're lit by the lights of the scene that's showing.
+
+## Endings
+
+`endings` in `scene.js`, for the whole app and for each scene, sets the words on the end screen and a pause before it. See [core/scene-format.js](core/scene-format.js) and `sdk/ui/README.md`.
+
+```js
+endings: { win: { title: 'You got out', text: 'The door swings open.' }, timeout: { title: 'Out of time' }, delaySeconds: 3 },
+```
+
 ## A real room as the room
 
 The room can be a `.glb` made with a phone scanning app, so the player sees their own room around them.
@@ -148,7 +171,7 @@ A scan shows your room to everyone who opens the app, because the site is public
 
 - `index.js`: the public API.
 - `core/`: pure logic, tested in Node: `scene-format.js` (types, defaults, `validateScene`), `abilities.js` (the ability state machine, holds and use progress), `shapes.js` (the built-in shapes and their sizes), `targeting.js`, `room.js`, `motion.js` and `math.js`.
-- `web/`: browser code: `space.js` (`createSpace`), `build.js` (rooms, furniture, lights, models and shapes, and freeing them), `overlay.js` (reticle, outline, the held object) and `sound.js`.
+- `web/`: browser code: `space.js` (`createSpace`), `build.js` (rooms, furniture, lights, models and shapes, and freeing them), `actor.js` (figures for addons), `overlay.js` (reticle, outline, the held object) and `sound.js`.
 
 ## Testing
 

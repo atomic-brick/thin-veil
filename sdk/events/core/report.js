@@ -1,5 +1,6 @@
 // The session report. For each scene: its time, result, training steps done,
-// mistakes, hints and walking steps, plus one timeline of what the player did.
+// mistakes, hints, clues read and walking steps, plus one timeline of what
+// the player did. Each event counts once.
 // Pure: each event's time comes in as a parameter, in milliseconds, from the
 // clock the caller passes in.
 
@@ -30,7 +31,8 @@ export const REPORT_EVENTS = ['scene:loaded', ...STEP_EVENTS, 'object:rejected',
  * @property {number} seconds  How long it took, or has taken so far, to 0.1 s.
  * @property {number} stepsDone  Objects picked, accepted, opened or turned.
  * @property {number} mistakes  object:rejected events.
- * @property {number} hints  hint:shown events.
+ * @property {number} hints  hint:shown events other than clues and rejections, such as a locked door's hint or the app's own.
+ * @property {number} clues  Clues read: hint:shown events with kind 'clue'.
  * @property {Walking} walking
  */
 
@@ -43,18 +45,19 @@ export const REPORT_EVENTS = ['scene:loaded', ...STEP_EVENTS, 'object:rejected',
  * @property {string} id  The object's id, or "".
  * @property {string} item  The object it accepted or rejected, or "".
  * @property {string} text  The hint, or "".
+ * @property {string} kind  For hint:shown, its kind, such as "clue" or "locked", or "".
  */
 
 /**
  * @typedef {object} Report
- * @property {{ seconds: number, stepsDone: number, mistakes: number, hints: number, walking: Walking }} totals
+ * @property {{ seconds: number, stepsDone: number, mistakes: number, hints: number, clues: number, walking: Walking }} totals
  * @property {SceneSummary[]} scenes
  * @property {TimelineEntry[]} timeline
  */
 
 /**
  * @typedef {object} ReportState  The report while it's recorded. Read it with summarize().
- * @property {Array<{ id: string, start: number, end: number | null, result: string, stepsDone: number, mistakes: number, hints: number, walking: Walking }>} scenes
+ * @property {Array<{ id: string, start: number, end: number | null, result: string, stepsDone: number, mistakes: number, hints: number, clues: number, walking: Walking }>} scenes
  * @property {TimelineEntry[]} timeline
  * @property {number | null} lastCount  The last steps:taken total.
  * @property {boolean} ended  True after game:ended, until the next scene:loaded.
@@ -82,6 +85,7 @@ function startScene(state, id, time) {
     stepsDone: 0,
     mistakes: 0,
     hints: 0,
+    clues: 0,
     walking: noWalking(),
   };
   state.scenes.push(scene);
@@ -93,7 +97,7 @@ function currentScene(state, time) {
   return state.scenes.at(-1) ?? startScene(state, '', time);
 }
 
-function addEntry(state, scene, time, event, { id = '', item = '', text: entryText = '' }) {
+function addEntry(state, scene, time, event, { id = '', item = '', text: entryText = '', kind = '' }) {
   state.timeline.push({
     sceneNumber: state.scenes.indexOf(scene) + 1,
     scene: scene.id,
@@ -102,6 +106,7 @@ function addEntry(state, scene, time, event, { id = '', item = '', text: entryTe
     id,
     item,
     text: entryText,
+    kind,
   });
 }
 
@@ -149,8 +154,12 @@ export function recordEvent(state, name, detail, time) {
     scene.mistakes++;
     addEntry(state, scene, time, name, { id: text(value.id), item: text(value.item), text: text(value.hint) });
   } else if (name === 'hint:shown') {
-    scene.hints++;
-    addEntry(state, scene, time, name, { id: text(value.id), text: text(value.text) });
+    const kind = text(value.kind);
+    // A rejection's hint comes with its object:rejected, which already counted it as a mistake.
+    if (kind === 'rejected') return;
+    if (kind === 'clue') scene.clues++;
+    else scene.hints++;
+    addEntry(state, scene, time, name, { id: text(value.id), text: text(value.text), kind });
   } else if (name === 'game:ended') {
     scene.result = text(value.result);
     scene.end = time;
@@ -173,6 +182,7 @@ export function summarize(state, time) {
     stepsDone: scene.stepsDone,
     mistakes: scene.mistakes,
     hints: scene.hints,
+    clues: scene.clues,
     walking: { ...scene.walking },
   }));
   const sum = (read) => scenes.reduce((total, scene) => total + read(scene), 0);
@@ -184,6 +194,7 @@ export function summarize(state, time) {
       stepsDone: sum((scene) => scene.stepsDone),
       mistakes: sum((scene) => scene.mistakes),
       hints: sum((scene) => scene.hints),
+      clues: sum((scene) => scene.clues),
       walking,
     },
     scenes,
@@ -215,11 +226,11 @@ export function trackReport({ events, now } = /** @type {any} */ ({})) {
 }
 
 /** The columns of the CSV's scenes table. */
-export const SCENE_COLUMNS = ['number', 'scene', 'result', 'seconds', 'steps_done', 'mistakes', 'hints',
+export const SCENE_COLUMNS = ['number', 'scene', 'result', 'seconds', 'steps_done', 'mistakes', 'hints', 'clues',
   'walking_steps', 'walking_sensor', 'walking_button', 'walking_keys'];
 
 /** The columns of the CSV's timeline table. */
-export const TIMELINE_COLUMNS = ['scene_number', 'scene', 'seconds', 'event', 'id', 'item', 'text'];
+export const TIMELINE_COLUMNS = ['scene_number', 'scene', 'seconds', 'event', 'kind', 'id', 'item', 'text'];
 
 /**
  * The report as JSON, for the download.
@@ -260,11 +271,11 @@ export function reportToCsv(report) {
   const lines = [
     csvRow(SCENE_COLUMNS),
     ...scenes.map((scene) => csvRow([scene.number, scene.id, scene.result, scene.seconds, scene.stepsDone,
-      scene.mistakes, scene.hints, ...walkingCells(scene.walking)])),
-    csvRow(['total', '', '', totals.seconds, totals.stepsDone, totals.mistakes, totals.hints, ...walkingCells(totals.walking)]),
+      scene.mistakes, scene.hints, scene.clues, ...walkingCells(scene.walking)])),
+    csvRow(['total', '', '', totals.seconds, totals.stepsDone, totals.mistakes, totals.hints, totals.clues, ...walkingCells(totals.walking)]),
     '',
     csvRow(TIMELINE_COLUMNS),
-    ...timeline.map((entry) => csvRow([entry.sceneNumber, entry.scene, entry.seconds, entry.event, entry.id, entry.item, entry.text])),
+    ...timeline.map((entry) => csvRow([entry.sceneNumber, entry.scene, entry.seconds, entry.event, entry.kind, entry.id, entry.item, entry.text])),
   ];
   return `${lines.join('\r\n')}\r\n`;
 }

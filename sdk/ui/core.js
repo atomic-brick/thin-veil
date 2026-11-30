@@ -52,7 +52,7 @@ function describeValue(value) {
  * @param {Partial<Settings>} [defaults]
  * @returns {Settings}
  */
-export function parseSettings(text, defaults = DEFAULT_SETTINGS) {
+export function parseSettings(text, defaults = DEFAULT_SETTINGS, extra = []) {
   let saved = null;
   try {
     saved = JSON.parse(text ?? 'null');
@@ -64,27 +64,99 @@ export function parseSettings(text, defaults = DEFAULT_SETTINGS) {
     if (typeof saved[name] === 'boolean') return saved[name];
     return typeof defaults[name] === 'boolean' ? defaults[name] : DEFAULT_SETTINGS[name];
   };
-  return /** @type {Settings} */ (Object.fromEntries(SETTING_NAMES.map((name) => [name, pick(name)])));
+  // An app's own toggles: the saved value, then the app's default, then off.
+  const pickExtra = ({ name, default: fallback }) => [name, typeof saved[name] === 'boolean' ? saved[name] : fallback === true];
+  return /** @type {Settings} */ (Object.fromEntries([...SETTING_NAMES.map((name) => [name, pick(name)]), ...extra.map(pickExtra)]));
 }
 
 /**
  * Writes the settings for localStorage, keeping only the known ones.
  * @param {Settings} settings
+ * @param {ExtraSetting[]} [extra]  The app's own toggles, saved with the rest.
  * @returns {string}
  */
-export function serializeSettings(settings) {
-  return JSON.stringify(Object.fromEntries(SETTING_NAMES.map((name) => [name, settings[name] === true])));
+export function serializeSettings(settings, extra = []) {
+  const names = [...SETTING_NAMES, ...extra.map(({ name }) => name)];
+  return JSON.stringify(Object.fromEntries(names.map((name) => [name, settings[name] === true])));
+}
+
+/**
+ * A toggle an app adds to the start screen, such as the timer's pressure mode.
+ * @typedef {object} ExtraSetting
+ * @property {string} name  What the setting is called in the settings and in ui:setting-changed, such as 'timer'.
+ * @property {string} label  The toggle's text, such as 'Pressure mode'.
+ * @property {boolean} default  Its value until the player changes it.
+ */
+
+/**
+ * The toggles the start screen and the settings screen show, in order: the
+ * built-in ones, with calm mode only when the app offers it, then the app's own.
+ * @param {{ offerCalm?: boolean, extra?: ExtraSetting[] }} [options]
+ * @returns {string[]}
+ */
+export function visibleSettings({ offerCalm = false, extra = [] } = {}) {
+  return [...SETTING_NAMES.filter((name) => name !== 'calm' || offerCalm), ...extra.map(({ name }) => name)];
+}
+
+/**
+ * The toggles that addons in scene.js ask for: each addon whose settings have
+ * `optional: { label, default }` gets a toggle named after the addon.
+ * @param {unknown} addons  scene.addons.
+ * @returns {ExtraSetting[]}
+ */
+export function optionalSettingsOf(addons) {
+  if (addons === null || typeof addons !== 'object' || Array.isArray(addons)) return [];
+  const found = [];
+  for (const [addon, settings] of Object.entries(addons)) {
+    const optional = settings?.optional;
+    if (optional === undefined) continue;
+    const where = `addons.${addon}.optional`;
+    if (optional === null || typeof optional !== 'object' || Array.isArray(optional)) {
+      throw new TypeError(`scene.js ${where} is ${describeValue(optional)}. Set it to { label: 'Pressure mode', default: false }, or leave it out.`);
+    }
+    if (typeof optional.label !== 'string' || optional.label.trim() === '') {
+      throw new TypeError(`scene.js ${where}.label is ${describeValue(optional.label)}. Set it to the toggle's text on the start screen, such as 'Pressure mode'.`);
+    }
+    if (optional.default !== undefined && typeof optional.default !== 'boolean') {
+      throw new TypeError(`scene.js ${where}.default is ${describeValue(optional.default)}. Set it to true to start with ${addon} on, or false.`);
+    }
+    if (SETTING_NAMES.includes(addon)) {
+      throw new TypeError(`scene.js ${where}: an addon called "${addon}" can't have a toggle, because the name is one of the built-in settings (${SETTING_NAMES.join(', ')}).`);
+    }
+    found.push({ name: addon, label: optional.label, default: optional.default === true });
+  }
+  return found;
+}
+
+/** Where settings are saved without an app, and the start of every app's key. */
+export const STORAGE_PREFIX = 'thin-veil:settings';
+
+/**
+ * The localStorage key for an app's settings, so two apps on one site don't
+ * share them: 'thin-veil:settings:apps/fire-drill' for a page in apps/fire-drill/,
+ * and the page's folder for any other page, such as a test page.
+ * @param {string} pathname  The page's location.pathname, such as '/thin-veil/apps/fire-drill/index.html'.
+ * @returns {string}
+ */
+export function settingsKey(pathname) {
+  const path = typeof pathname === 'string' ? pathname : '';
+  const app = /(?:^|\/)(apps\/[^/]+)(?:\/|$)/.exec(path);
+  if (app) return `${STORAGE_PREFIX}:${app[1]}`;
+  const folder = path.replace(/[^/]*$/, '').replace(/^\/+|\/+$/g, '');
+  return folder ? `${STORAGE_PREFIX}:${folder}` : STORAGE_PREFIX;
 }
 
 /**
  * Throws when a setting's name or value is wrong.
  * @param {string} name
  * @param {unknown} value
+ * @param {ExtraSetting[]} [extra]  The app's own toggles, which are settings too.
  * @returns {void}
  */
-export function checkSetting(name, value) {
-  if (!SETTING_NAMES.includes(name)) {
-    throw new TypeError(`setSetting(name, value): there's no setting ${describeValue(name)}. Use ${SETTING_NAMES.join(', ')}.`);
+export function checkSetting(name, value, extra = []) {
+  const names = [...SETTING_NAMES, ...extra.map((setting) => setting.name)];
+  if (!names.includes(name)) {
+    throw new TypeError(`setSetting(name, value): there's no setting ${describeValue(name)}. Use ${names.join(', ')}.`);
   }
   if (typeof value !== 'boolean') {
     throw new TypeError(`setSetting("${name}", value): value is ${describeValue(value)}. Use true or false.`);
@@ -117,7 +189,29 @@ export function formatDuration(seconds) {
  * @returns {string}
  */
 export function resultTitle(result) {
-  return { win: 'Well done', lose: 'Not this time', timeout: 'Time\'s up' }[result] ?? 'The end';
+  const titles = { win: 'Well done', lose: 'Not this time', timeout: 'Time\'s up' };
+  return Object.hasOwn(titles, result) ? titles[result] : 'The end';
+}
+
+/** The longest wait before the end screen, in seconds. The scene check holds scene.js to the same limit. */
+export const MAX_END_DELAY = 60;
+
+/**
+ * What the end screen says, and how long to wait before it shows. For each
+ * of the title and the text, a scene's ending comes first, then the app's,
+ * then the end screen's own title for the result, and no text. The scene's
+ * delaySeconds comes before the app's, and the default is 0.
+ * @param {object | null | undefined} appEndings  scene.endings from scene.js.
+ * @param {object | null | undefined} sceneEndings  The current scene's own endings.
+ * @param {string} result  How the game ended: 'win', 'lose', 'timeout' or another result.
+ * @returns {{ title: string, text: string, delaySeconds: number }}
+ */
+export function endingFor(appEndings, sceneEndings, result) {
+  const words = (value) => (typeof value === 'string' && value.trim() !== '' ? value : null);
+  const own = (endings) => (endings && typeof endings === 'object' && Object.hasOwn(endings, result) ? endings[result] : null);
+  const field = (name) => words(own(sceneEndings)?.[name]) ?? words(own(appEndings)?.[name]);
+  const seconds = [sceneEndings?.delaySeconds, appEndings?.delaySeconds].find((value) => typeof value === 'number' && Number.isFinite(value) && value >= 0);
+  return { title: field('title') ?? resultTitle(result), text: field('text') ?? '', delaySeconds: Math.min(seconds ?? 0, MAX_END_DELAY) };
 }
 
 /**
@@ -141,7 +235,7 @@ export function calibrationText(seated) {
 }
 
 /** The end screen's scenes table: its column headings. */
-export const SCENE_HEADINGS = ['Scene', 'Result', 'Time', 'Steps done', 'Mistakes', 'Hints', 'Walking steps'];
+export const SCENE_HEADINGS = ['Scene', 'Result', 'Time', 'Steps done', 'Mistakes', 'Hints', 'Clues', 'Walking steps'];
 
 /**
  * The end screen's scenes table, as text: one row per scene, and a total row when there's more than one.
@@ -150,7 +244,7 @@ export const SCENE_HEADINGS = ['Scene', 'Result', 'Time', 'Steps done', 'Mistake
  */
 export function sceneRows(report) {
   const row = (name, result, item) => [name, result, formatDuration(item.seconds), String(item.stepsDone),
-    String(item.mistakes), String(item.hints), String(item.walking.total)];
+    String(item.mistakes), String(item.hints), String(item.clues ?? 0), String(item.walking.total)];
   const rows = report.scenes.map((scene) => row(scene.id, resultLabel(scene.result), scene));
   if (report.scenes.length > 1) rows.push(row('Total', '', report.totals));
   return rows;
@@ -158,17 +252,17 @@ export function sceneRows(report) {
 
 /**
  * Describes a timeline entry in a few words, such as "lock accepted brass-key".
- * @param {{ event: string, id: string, item: string, text: string }} entry
+ * @param {{ event: string, id: string, item: string, text: string, kind?: string }} entry
  * @returns {string}
  */
-export function describeEntry({ event, id, item, text }) {
+export function describeEntry({ event, id, item, text, kind = '' }) {
   switch (event) {
     case 'object:picked': return `Picked up ${id}`;
     case 'object:accepted': return item ? `${id} accepted ${item}` : `${id} accepted`;
     case 'object:opened': return `Opened ${id}`;
     case 'object:turned': return `Turned ${id}`;
     case 'object:rejected': return item ? `Mistake: ${id} rejected ${item}` : `Mistake: ${id}`;
-    case 'hint:shown': return `Hint: ${text}`;
+    case 'hint:shown': return kind === 'clue' ? `Clue: ${text}` : `Hint: ${text}`;
     default: return event;
   }
 }

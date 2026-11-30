@@ -76,8 +76,12 @@ const isPressKey = (event) => event.code === 'Space' || event.code === 'Enter' |
  * getHeading() by one step length, and emits steps:taken with
  * { count, source }, where source is 'sensor', 'button' or 'keys'.
  * @param {MovementOptions} options
- * @returns {{ start: () => Promise<void>, stop: () => void, getPosition: () => import('./core/walk.js').Point }}
+ * @returns {{ start: () => Promise<void>, stop: () => void, getPosition: () => import('./core/walk.js').Point,
+ *   setBounds: (bounds?: import('./core/walk.js').Bounds) => void, setPosition: (point?: import('./core/walk.js').Point) => void }}
  *   getPosition returns { x, z } in metres, as a new object each time.
+ *   setBounds changes where the player may walk, such as the walking area
+ *   of a scene that just loaded. setPosition puts the player at a point,
+ *   the centre { x: 0, z: 0 } by default.
  */
 export function createMovement(options = {}) {
   const { events, getHeading } = options;
@@ -299,6 +303,20 @@ export function createMovement(options = {}) {
     },
     getPosition() {
       return walker.getPosition();
+    },
+    setBounds(bounds) {
+      try {
+        walker.setBounds(bounds);
+      } catch (error) {
+        throw new Error(`movement.setBounds: ${error.message}`, { cause: error });
+      }
+    },
+    setPosition(point) {
+      try {
+        walker.setPosition(point);
+      } catch (error) {
+        throw new Error(`movement.setPosition: ${error.message}`, { cause: error });
+      }
     },
   };
 }

@@ -23,9 +23,9 @@ Developers who want to build phone-based experiences in a virtual space, such as
   - hold (pinch and keep): pick up
   - use (wrist turn, or bring to a target while holding): use
   - release (open hand): let go
-- **space:** the virtual space, its room, background and objects, and the sounds it plays. The room is the built-in room, or a room scanned with a phone app and exported as `.glb`, with its walls set in `scene.js`. An app can have several scenes, and the player picks one from a scenario menu. Object abilities: pick up, accept, turn, open, clue. An object can also reject an item with a hint, which apps hear as `object:rejected`.
+- **space:** the virtual space, its room, background and objects, and the sounds it plays. The room is the built-in room, or a room scanned with a phone app and exported as `.glb`, with its walls set in `scene.js`. An app can have several scenes, and the player picks one from a scenario menu. Object abilities: pick up, accept, turn, open, clue and use (used over time with a held object, such as an extinguisher on a fire). An object can also reject an item with a hint, which apps hear as `object:rejected`.
 - **events:** the events the SDK reports to apps.
-- **ui:** the SDK's screens: start, scenario menu, calibrate, permission, messages and tips, captions, loading, errors and end. The end screen can show a session report: time, task steps, mistakes, hints and walking. The player can download it as JSON or CSV on the device, and nothing is sent.
+- **ui:** the SDK's screens: start, scenario menu, calibrate, permission, messages and tips, captions, loading, errors and end. The end screen can show a session report: time, task steps, mistakes, hints and walking. The player can download it as JSON or CSV on the device, and nothing is sent. An app can set the end screen's title and text, and a pause before it, in `scene.js` (`endings`).
 - **addons:** optional extras, kept separate from the core. An app switches them on in `scene.js`. Two so far: a timer and a watcher character.
 
 ## Hand input and privacy
@@ -43,8 +43,9 @@ Developers who want to build phone-based experiences in a virtual space, such as
 - **Flashes and motion:** nothing flashes more than three times a second. With the device's reduce-motion setting on, sudden effects such as shakes or lunges become fades.
 - **Captions:** every sound that carries meaning, such as the ghost, whispers, a lock clicking or time running out, shows a short caption, so apps work with the sound off. Each sound in `scene.js` has a required caption, which the SDK shows whenever the sound plays.
 - **Content notice:** spooky apps and Fire Drill show a one-line content notice on the start screen. Its text is set in `scene.js`.
-- **Calm mode:** spooky apps offer it on the start screen, and Fire Drill starts in it. It keeps the story but turns off the scariest effects (no lunge at the end, a softer ghost, slower darkening) and removes the countdown, so the player can't lose. In Fire Drill, an optional timer gives a pressure mode. The SDK tells the app and its addons when calm mode is on.
-- **Player settings:** calm mode (where offered), seated play, and sound on or off, all on the start screen. They may be remembered on the device with localStorage. Nothing is sent.
+- **Calm mode:** spooky apps offer it on the start screen. An app that doesn't offer it shows no calm toggle, and calm mode is off. It keeps the story but turns off the scariest effects (no lunge at the end, a softer ghost, slower darkening) and removes the countdown, so the player can't lose. The SDK tells the app and its addons when calm mode is on.
+- **Pressure mode:** the settings of an addon in `scene.js` can have `optional: { label, default }`, which adds a toggle with that label to the start screen. Fire Drill uses it for its timer: it has no calm mode, and its timer is a Pressure mode toggle, off to start with, so the countdown runs only when the player turns it on. With it off, the player can't run out of time, and a wrong choice is only a hint and a mistake.
+- **Player settings:** calm mode (where offered), seated play, sound on or off, and an app's own toggles, such as Pressure mode, all on the start screen. They may be remembered on the device with localStorage, separately for each app. Nothing is sent.
 
 ## Apps
 - **Escape room** (`apps/escape-room/`): the player calibrates in the middle of their real room and stands in a virtual locked room. It's played standing still. The player must solve puzzles and escape before a deadline. A ghost sits in a corner and watches. If time runs out, the ghost catches them in a slow reveal: it moves toward the player over a second or more, with no loud sound, never as a sudden jump scare. The content notice says it contains a ghost, darkness and a countdown, with no gore and no jump scares. It offers calm mode.
@@ -53,7 +54,7 @@ Developers who want to build phone-based experiences in a virtual space, such as
   - Scenario 2, kitchen grease fire (ships if scenario 1 is done): choose the lid or the fire blanket, not the water jug, cover the pan, and turn the stove off.
   - Scenario 3, electrical fire (only if scenarios 1 and 2 are done by Dec 2 evening): open the breaker box, switch it off, choose CO2, not water, then PASS.
   - A gas leak scenario is for after the hackathon.
-  - Calm mode is the default, and an optional timer gives a pressure mode. A wrong choice shows a calm hint and counts as a mistake, never a scare.
+  - Fire Drill has no calm mode. Its timer is optional: a Pressure mode toggle on the start screen, off to start with, and the countdown runs only when it's on. A wrong choice shows a calm hint and counts as a mistake, never a scare.
   - Every sound has a caption, flames stay within 3 flashes per second, and the start screen shows a short content notice about fire.
   - The end screen shows a session report: time, task steps, mistakes, hints and walking. The player can download it as JSON or CSV on the device. Nothing is sent.
   - The room is the default built-in room, or a real room scanned with a phone app and exported as `.glb`, with its walls set in `scene.js`. Using a scan of a real room in the demo is a stretch goal for Dec 3 morning.

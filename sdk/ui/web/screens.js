@@ -14,16 +14,17 @@ const TIMELINE_HEADINGS = ['Scene', 'Time', 'What happened'];
  * @param {import('../core.js').Settings} settings
  * @param {string[]} names  The settings to show, in order.
  * @param {(name: string, value: boolean) => void} onChange
+ * @param {Record<string, string>} [labels]  Each setting's text. Default: the built-in settings' labels.
  * @returns {{ node: HTMLElement, sync: () => void }}  sync() updates the checkboxes from the settings.
  */
-export function settingsFieldset(settings, names, onChange) {
+export function settingsFieldset(settings, names, onChange, labels = SETTING_LABELS) {
   const inputs = new Map();
   const toggles = names.map((name) => {
     const input = /** @type {HTMLInputElement} */ (el('input', { attrs: { type: 'checkbox' } }));
     input.checked = settings[name];
     input.addEventListener('change', () => onChange(name, input.checked));
     inputs.set(name, input);
-    return el('label', { className: 'tv-ui-toggle' }, [input, el('span', { text: SETTING_LABELS[name] })]);
+    return el('label', { className: 'tv-ui-toggle' }, [input, el('span', { text: labels[name] })]);
   });
   const node = el('fieldset', { className: 'tv-ui-settings' }, [el('legend', { text: 'Settings' }), ...toggles]);
   return {
@@ -109,13 +110,15 @@ function table(caption, headings, rows) {
  * The end screen: the result, the session report with its downloads, and what's next.
  * @param {{
  *   result: string,
+ *   title?: string,
+ *   text?: string,
  *   report: { totals: object, scenes: object[], timeline: object[] } | null,
  *   downloads: Array<{ text: string, url: string, filename: string }>,
  *   next: { text: string, onClick: () => void },
- * }} options  `report` is what the session report's getReport() returns, or null without a report.
+ * }} options  `title` and `text` are the ending's words, and the result's own title shows without them. `report` is what the session report's getReport() returns, or null without a report.
  * @returns {HTMLDialogElement}
  */
-export function endScreen({ result, report, downloads, next }) {
+export function endScreen({ result, title = '', text = '', report, downloads, next }) {
   const children = [];
   if (report) {
     children.push(table('Your session', SCENE_HEADINGS, sceneRows(report)));
@@ -130,7 +133,7 @@ export function endScreen({ result, report, downloads, next }) {
     attrs: { href: url, download: filename },
   }));
   children.push(actions([...links, button(next.text, next.onClick, { primary: true })]));
-  return screen('tv-ui-end', resultTitle(result), [], children);
+  return screen('tv-ui-end', title || resultTitle(result), [{ text }], children);
 }
 
 /**

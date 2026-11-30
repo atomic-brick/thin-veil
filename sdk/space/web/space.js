@@ -12,6 +12,7 @@ import { screenRay, pickTarget, growBox } from '../core/targeting.js';
 import { clampToArea, eyeHeight } from '../core/room.js';
 import { pulseScale, progressAt, openPose, turnAngle, OPEN_MS, TURN_MS, AXES } from '../core/motion.js';
 import { buildScene } from './build.js';
+import { buildActor } from './actor.js';
 import { createOverlay } from './overlay.js';
 import { createSound } from './sound.js';
 
@@ -45,6 +46,8 @@ const CENTER = Object.freeze({ x: 0.5, y: 0.5 });
  * @property {() => string | null} getTarget  The id of the object the player is pointing at.
  * @property {() => string | null} getHeld  The id of the object the player holds.
  * @property {() => import('../core/room.js').Area | null} getBounds  The current walking area, which steps takes as `bounds.area`.
+ * @property {(look: import('./actor.js').ActorLook) => Promise<import('./actor.js').Actor>} addActor
+ *   Puts a figure in the space that isn't an object: it can't be targeted, held or used. It stays when another scene loads, and stop() removes it. Works before start(), so addons can add their figures first.
  */
 
 const describe = (value) => JSON.stringify(value) ?? String(value);
@@ -90,6 +93,8 @@ export function createSpace(options) {
   const animations = new Map();
   const axis = new Vector3();
   let startPromise = null;
+  /** The figures added with addActor(), which live in the world, so a scene swap leaves them alone. */
+  const actors = new Set();
   /** @type {{ id: string, promise: Promise<void> } | null} */
   let loading = null;
   let generation = 0;
@@ -416,6 +421,20 @@ export function createSpace(options) {
     return load(entry, generation);
   }
 
+  /** @type {Space['addActor']} */
+  async function addActor(look) {
+    const actor = await buildActor(look);
+    world.add(actor.figure);
+    actors.add(actor);
+    return {
+      setPose: actor.setPose,
+      remove() {
+        actor.remove();
+        actors.delete(actor);
+      },
+    };
+  }
+
   /** @type {Space['start']} */
   function start(sceneId) {
     if (!startPromise) {
@@ -439,6 +458,8 @@ export function createSpace(options) {
     sound = null;
     anchors = new Map();
     overlay.dispose();
+    for (const actor of [...actors]) actor.remove();
+    actors.clear();
     if (current) {
       world.remove(current.built.root);
       current.built.dispose();
@@ -468,5 +489,6 @@ export function createSpace(options) {
     getTarget: () => target,
     getHeld: () => current?.state.held ?? null,
     getBounds: () => (current ? { ...current.built.area } : null),
+    addActor,
   };
 }
