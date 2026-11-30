@@ -32,7 +32,7 @@ thin-veil/
 │       └── watcher/    the watcher character
 ├── apps/
 │   ├── escape-room/    index.html, scene.js, main.js, style.css, assets/
-│   └── second-app/     placeholder name until the second app is decided
+│   └── fire-drill/     index.html, scene.js, main.js, style.css, assets/
 ├── vendor/
 │   ├── three/          the Three.js r187 files we use, in its own layout, plus LICENSE
 │   └── mediapipe/      the tasks-vision 1.2.3 files and the hand model, plus LICENSE

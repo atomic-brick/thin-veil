@@ -42,21 +42,26 @@ Developers who want to build phone-based experiences in a virtual space, such as
 - **Screens:** real buttons that work with a keyboard and a screen reader. Tips are announced to screen readers. Text is at least 16 px, contrast is at least 4.5:1, and touch targets are at least 44 × 44 px.
 - **Flashes and motion:** nothing flashes more than three times a second. With the device's reduce-motion setting on, sudden effects such as shakes or lunges become fades.
 - **Captions:** every sound that carries meaning, such as the ghost, whispers, a lock clicking or time running out, shows a short caption, so apps work with the sound off. Each sound in `scene.js` has a required caption, which the SDK shows whenever the sound plays.
-- **Content notice:** spooky apps show a one-line content notice on the start screen. Its text is set in `scene.js`.
-- **Calm mode:** spooky apps offer it on the start screen. It keeps the story but turns off the scariest effects (no lunge at the end, a softer ghost, slower darkening) and removes the countdown, so the player can't lose. The SDK tells the app and its addons when calm mode is on.
+- **Content notice:** spooky apps and Fire Drill show a one-line content notice on the start screen. Its text is set in `scene.js`.
+- **Calm mode:** spooky apps offer it on the start screen, and Fire Drill starts in it. It keeps the story but turns off the scariest effects (no lunge at the end, a softer ghost, slower darkening) and removes the countdown, so the player can't lose. In Fire Drill, an optional timer gives a pressure mode. The SDK tells the app and its addons when calm mode is on.
 - **Player settings:** calm mode (where offered), seated play, and sound on or off, all on the start screen. They may be remembered on the device with localStorage. Nothing is sent.
 
 ## Apps
 - **Escape room** (`apps/escape-room/`): the player calibrates in the middle of their real room and stands in a virtual locked room. It's played standing still. The player must solve puzzles and escape before a deadline. A ghost sits in a corner and watches. If time runs out, the ghost catches them in a slow reveal: it moves toward the player over a second or more, with no loud sound, never as a sudden jump scare. The content notice says it contains a ghost, darkness and a countdown, with no gore and no jump scares. It offers calm mode.
-- **Second app** (`apps/second-app/` for now): see Open decisions. It must use the SDK differently from the escape room, for example walking and exploring instead of standing still.
+- **Fire Drill** (`apps/fire-drill/`): fire safety training. Its scenarios share one room, and the player walks around it.
+  - Scenario 1, small fire (must ship): walk to the extinguisher, pick it up, then PASS: Pull the pin, Aim at the base, Squeeze, Sweep.
+  - Scenario 2, kitchen grease fire (ships if scenario 1 is done): choose the lid or the fire blanket, not the water jug, cover the pan, and turn the stove off.
+  - Scenario 3, electrical fire (only if scenarios 1 and 2 are done by Dec 2 evening): open the breaker box, switch it off, choose CO2, not water, then PASS.
+  - A gas leak scenario is for after the hackathon.
+  - Calm mode is the default, and an optional timer gives a pressure mode. A wrong choice shows a calm hint and counts as a mistake, never a scare.
+  - Every sound has a caption, flames stay within 3 flashes per second, and the start screen shows a short content notice about fire.
+  - The end screen shows a session report: time, task steps, mistakes, hints and walking. The player can download it as JSON or CSV on the device. Nothing is sent.
+  - The room is the default built-in room, or a real room scanned with a phone app and exported as `.glb`, with its walls set in `scene.js`. Using a scan of a real room in the demo is a stretch goal for Dec 3 morning.
 
 ## New-app interview
 - `/new-experience-interview` runs `.kiro/steering/new-experience-interview.md`, a manual steering file. Kiro interviews the developer one question at a time, confirms a summary, writes the app's spec, and after the spec is approved creates the app and its test.
 - It takes the scene format from the SDK and never invents fields. Until the SDK defines a scene format, it stops after the app's spec.
 - Keep the scene format and helpers easy to generate and read.
-
-## Open decisions
-- **Second app:** due by the end of Nov 30 (UTC+5:30). While it's open, remind the user at the start of each task. Once it's decided, rename `apps/second-app/`, and update this file and the cut order.
 
 ## Out of scope for this version
 - No server: no backend, accounts, analytics or saved game progress. Only the player's settings are stored, on the device.
