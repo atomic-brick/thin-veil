@@ -24,10 +24,10 @@ One task per commit, with its box ticked in that commit. Each task that adds pur
   - `tests/orientation-look.test.mjs`: drag and key directions, tilt limit, 8 px threshold, Left/Right only with sensors, nothing when seated is off, ignored keys and targets, the 100 ms cap, recentering
   - Covers 4.6, 5.4, 6.1, 6.2, 6.3, 6.4, 6.5, 6.6
 
-- [ ] 5. Sensor status
+- [x] 5. Sensor status
   - `sdk/orientation/core/sensors.js`
-  - `tests/orientation-sensors.test.mjs`: available, missing after 1000 ms, missing at once when denied or unsupported, waiting for permission, null readings ignored
-  - Covers 2.1, 2.2, 2.3, 2.4, 2.5
+  - `tests/orientation-sensors.test.mjs`: available, missing after 1000 ms, missing at once when denied or unsupported, waiting for permission, null readings ignored, a late check
+  - Covers 2.1, 2.2, 2.3, 2.4, 2.5, 2.7
 
 - [ ] 6. createOrientation
   - `sdk/orientation/web.js`, `sdk/orientation/index.js`, `sdk/orientation/README.md`

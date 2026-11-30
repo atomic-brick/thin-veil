@@ -61,7 +61,7 @@ Smoothing slerps toward each new reading with `t = 1 − exp(−dt / 40 ms)`, wh
 
 ## Sensor status
 
-A small pure state machine: `waiting` until permission is answered or not needed, then `available` on the first valid reading, or `missing` after 1000 ms without one, or at once if permission is denied. `web.js` sets a timer for the deadline. Once known, the status doesn't change until `stop()`.
+A small pure state machine: `waiting` until permission is answered or not needed, then `available` on the first valid reading, or `missing` after 1000 ms without one, or at once if permission is denied. `web.js` sets a timer for the deadline. If the timer runs more than 100 ms late, the page was busy and readings may be queued behind it, so the first late check waits 250 ms more. Once known, the status doesn't change until `stop()`.
 
 ## Compass drift helper (optional)
 

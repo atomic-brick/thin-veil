@@ -33,6 +33,7 @@ Out of scope for this spec: hold-still calibration (product.md, cut 2), the scre
 4. WHILE permission is still needed and not yet answered THEN the SDK SHALL keep the sensor status as waiting, and not mark the sensors as missing.
 5. WHEN readings with null values arrive, as desktop Chrome sends THEN the SDK SHALL not count them as readings.
 6. WHEN the app calls `orientation.ready()` THEN the SDK SHALL return a promise that resolves to `'available'` or `'missing'` once the status is known.
+7. WHEN the 1000 ms check runs more than 100 ms late, as when the page is busy loading THEN the SDK SHALL wait 250 ms more, once, so readings queued behind the check still count.
 
 ### Requirement 3: Rotation from the phone
 
