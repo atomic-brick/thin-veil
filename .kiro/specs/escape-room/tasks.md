@@ -2,7 +2,7 @@
 
 Every task waits for `sdk/index.js`, as the new-app interview steering says. Tasks 1 and 2 also need the `endings` option from the integration pull request, and task 6 waits for the watcher addon.
 
-- [ ] 1. `apps/escape-room/scene.js`: the title, notice, `calmMode`, the endings, the timer addon, and the `study` scene with its room, furniture, lighting and five objects. (1.1–1.4, 2.1–2.6, 3.1–3.4, 5.1, 5.2)
+- [x] 1. `apps/escape-room/scene.js`: the title, notice, `calmMode`, the endings, the timer addon, and the `study` scene with its room, furniture, lighting and five objects. (1.1–1.4, 2.1–2.6, 3.1–3.4, 5.1, 5.2)
 - [ ] 2. `tests/escape-room.test.mjs`: `validateScene` finds no problems, and the objects, abilities, texts and timer setting match the spec. (6.2)
 - [ ] 3. `apps/escape-room/main.js`: start the SDK with the scene, and add the four puzzle rules. (2.3–2.5, 2.7, 3.2)
 - [ ] 4. `apps/escape-room/index.html` and `style.css`: the page, its import map, and the CSP with the import map's hash. (6.1)
