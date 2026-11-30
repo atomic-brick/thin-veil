@@ -1,9 +1,76 @@
 # sdk/addons/watcher
 
-An optional addon: a watcher character, such as the escape room's ghost that sits in a corner and watches.
+An optional addon: a character in the scene that watches the player, such as the escape room's ghost. When time runs out, it comes toward the player in a slow reveal, with no sound and no sudden movement.
 
-An app switches it on in `scene.js`. In calm mode the watcher is softer. When the escape room's time runs out, the ghost catches the player in a slow reveal with no loud sound, never a sudden jump scare. Like every addon, it exports `start(sdk, settings)` and uses only the SDK's public API.
+An app switches it on in `scene.js`. Like every addon, it exports `start(sdk, settings)` and uses only the SDK's public API. It doesn't import Three.js: it asks the space for a figure with `sdk.space.addActor(look)`.
 
-Planned files: `index.js` (public API), `core.js` (pure logic) and `web.js` (browser code).
+## Settings
 
-Not built yet.
+```js
+addons: {
+  watcher: {
+    position: [1.2, 0, -2.6],          // where her feet are, in metres from the calibration spot
+    turnToPlayer: true,                 // slowly turn to face the player
+    approach: { seconds: 2 },           // when time runs out; the default, or false for none
+    parts: [                            // a pale woman in a grey dress, made of built-in shapes
+      { shape: 'cylinder', size: [0.56, 0.95, 0.5], position: [0, 0.475, 0], color: '#6d6d72' },
+      { shape: 'box', size: [0.34, 0.5, 0.22], position: [0, 1.2, 0], color: '#77777c' },
+      { shape: 'sphere', size: [0.2, 0.25, 0.21], position: [0, 1.65, 0.01], color: '#ece8e1' },
+    ],
+  },
+},
+```
+
+| Field | What it is |
+|---|---|
+| `position` | Required. `[x, y, z]` of the figure's feet. |
+| `parts` | The figure, as built-in shapes: `{ shape, size, color, position, rotation }`, as for objects in the scene format. A part's `position` is its center, in metres from the figure's feet, and its front faces +z. |
+| `model` | Or a `.glb` in the app's `assets/` folder, instead of `parts`. Its front faces +z, with its origin at its feet. |
+| `turnToPlayer` | Default `false`. Turns toward the player along the shorter way round, at most 30° per second. |
+| `approach` | Default `{ seconds: 2 }`. `false` turns it off. |
+
+`watcherProblems(settings)` lists every problem with where it is and how to fix it, and `start` rejects with all of them. A full figure is in `tests/fixtures/watcher-demo/woman.js`.
+
+## What it does
+
+- **Watching:** it stands at `position`, facing the calibration spot. With `turnToPlayer`, it turns toward the player's position at most 30° per second. Frames longer than 0.1 s count as 0.1 s, so it never jumps after a tab switch.
+- **The approach:** at `game:ended { result: 'timeout' }`, it glides from where it is to 0.8 m from the player, over `approach.seconds`. The glide starts and stops at speed 0, and the figure keeps turning to face the player, still at most 30° per second. If it's already closer than 0.8 m, it stays and turns. When it arrives, it emits `watcher:approached { arrived: true }`, once, so the app can show the end screen after the reveal.
+- **Nothing else ends it:** a win or a loss, a second timeout, or an approach that's already done changes nothing. `scene:loaded` puts it back in its place, fully visible, ready to approach again.
+- **No sound:** it never plays a sound, so there's nothing to caption.
+
+## Calm mode and reduce motion
+
+- **Calm mode** (`sdk.settings.calm`, then `ui:setting-changed { name: 'calm' }`): it doesn't turn and doesn't approach. Turning calm mode on during an approach stops it where it is and emits `watcher:approached { arrived: false }`.
+- **Reduce motion** (`sdk.settings.reduceMotion`, or the device setting, then `ui:setting-changed { name: 'reduceMotion' }`): it doesn't turn. The approach becomes a fade: it fades out in its place over the first third of `approach.seconds`, then fades in at the stop point, already facing the player. It never moves while it can be seen.
+
+## Use
+
+```js
+import { start } from './addons/watcher/index.js';
+
+const watcher = await start(sdk, scene.addons.watcher);
+watcher.getPose(); // { position, yaw, opacity }
+watcher.stop();    // removes the figure, its listeners and its frame loop
+```
+
+`sdk` needs `events` and `space.addActor(look)`. `movement.getPosition()` and `settings` are optional: without movement, the player counts as standing at the calibration spot.
+
+### `sdk.space.addActor(look)`
+
+The space doesn't have this yet. The contract, which `tests/fixtures/watcher-demo/actor-host.js` follows:
+
+```js
+const actor = await sdk.space.addActor({ parts }); // or { model: 'assets/ghost.glb' }
+actor.setPose({ position: [x, y, z], yaw, opacity }); // yaw in radians about +y, 0 faces +z; opacity 0 to 1
+actor.remove();
+```
+
+## Files
+
+- `index.js`: the public API, `start` and `watcherProblems`.
+- `core.js`: the settings check, turning, the approach path and timing, and the watcher's state. Pure: time comes in as a parameter.
+- `web.js`: `start(sdk, settings)`, which runs a frame loop, listens to the events and sets the figure's pose.
+
+## Testing
+
+`tests/watcher-core.test.mjs` covers `core.js`. `tests/watcher-demo.test.mjs` runs the page checks on the demo in `tests/fixtures/watcher-demo/`. `node tests/fixtures/space-demo/headless.mjs --page tests/fixtures/watcher-demo/` runs the demo's scripted check in headless Edge or Chrome: turning, the 30° per second limit, the approach and its timing, calm mode, reduce motion, `scene:loaded`, `stop()`, and that no sound plays.
