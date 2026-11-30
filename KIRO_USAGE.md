@@ -32,5 +32,28 @@ This file records how Kiro's specs, steering and hooks were used to build ThinVe
 - **Conflicts raised first:** Kiro pointed out that pushing the folder structure before the check scripts existed would break the rule that `npm run check` must pass before every push. The check scripts, the server and the hooks then went into the same branch, so the push follows the rule.
 - **A decision held back:** the scenes check only adds up asset sizes for now. Validating `scene.js` needs the scene format, which the steering says to design with the space spec and grow only when an app needs a field.
 - **Checks tested on fixture projects:** `tests/fixtures/checks/good/` passes every check, and `tests/fixtures/checks/bad/` breaks each rule on purpose. The expected hash values in the tests were computed separately with `node:crypto`, and the fixture's import map hash was computed two ways, with the check's own HTML reader and with a plain regex, which agreed.
-- **Hooks:** created with Kiro's `createHook` tool, which writes v2 hook files with a `PostFileSave` trigger and a command action. Kiro tested both path matchers against Windows and forward-slash paths. The hooks take effect from the next Kiro session.
+- **Hooks:** created with Kiro's `createHook` tool. Each file has `"version": "v1"`, a `PostFileSave` trigger and a command action. Kiro tested both path matchers against Windows and forward-slash paths. The user then switched both hooks on in Kiro's Agent Hooks panel, and commit `7413976` (chore: enable hooks) records this as `"enabled": true` in each file.
 - **Results before the push:** `npm test` passed 54 tests: 47 for the checks and 7 for the server. `npm run check` passed all 7 checks, run with Node 26.13.1 on Windows.
+
+## 3. Pull requests with the GitHub CLI (Nov 30, 2026)
+
+**Pull request:** #2, from `fix/pr-workflow`, merged in `32ec9fa`
+**Commit:** `313b2b1` (docs: create and merge pull requests with gh)
+
+- The pull request rule in `conventions.md` changed. Before, Kiro gave a compare link and a description ready to paste, and the user created and merged each pull request on GitHub.
+- Now Kiro creates each pull request with `gh pr create`, with a title and a description covering the spec, the changes and how they were tested, and shows the user its link.
+- Kiro merges a pull request only after the user approves it, with a merge commit (`gh pr merge --merge`), not squash or rebase.
+
+## 4. The new-app interview (Nov 30, 2026)
+
+**Branch:** `feature/app-interview`
+**Spec:** `.kiro/specs/app-interview/`, committed in `377ff65` before any of its tasks
+**Steering:** `.kiro/steering/new-experience-interview.md`, with `inclusion: manual`
+**Commits:** `410c37d` and `981613c` (the interview), `ca35b84` (the test), `0a7fbab` (README and structure.md), `e7a746e` (product.md)
+
+- **Spec first, one review:** Kiro wrote the requirements, design and tasks together, as `conventions.md` asks, and listed six decisions for the review. The user approved the spec with all six.
+- **Kiro's docs changed the design:** the user had asked for a manual hook to start the interview. Kiro checked its own docs, which say Kiro IDE 1.x can't create manual hooks and recommend a manual steering file for on-demand work, since Kiro lists those as slash commands (https://kiro.dev/docs/ide/whats-new-v1/hooks). So the interview starts with `/new-experience-interview`, and there's no hook.
+- **Conflicts raised before building:** `product.md` listed the interview under "Planned later", the SDK has no scene format yet, and `conventions.md` requires spec approval before code, which adds a second review point to the interview. The user chose to build the interview now. It reads the scene format from the SDK, so until the SDK has one, it stops after an app's spec.
+- **One source of truth:** the interview file points to the always-on steering for the spec format, the folder layout, the CSP, captions and the rules for spooky apps, instead of repeating them.
+- **Tests:** `tests/steering.test.mjs` checks every steering file's front matter. The interview must stay `inclusion: manual`, or it would start in every chat, and the four project files must stay `inclusion: always`. The interview itself hasn't been run yet.
+- **Hook fix in the same branch:** `4723839` moved `timeout` from `action` to the hook level in both hook files, where Kiro's docs put it (https://kiro.dev/docs/hooks).

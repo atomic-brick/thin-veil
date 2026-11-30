@@ -15,7 +15,7 @@ thin-veil/
 ├── .kiro/
 │   ├── specs/          one folder per feature: requirements.md, design.md, tasks.md
 │   ├── hooks/          the test and check hooks
-│   └── steering/       product, tech, structure, conventions
+│   └── steering/       product, tech, structure, conventions, new-experience-interview
 ├── sdk/
 │   ├── index.js        the only file apps import; starts the addons scene.js switches on
 │   ├── support.js      feature check; a plain script, so it runs even without import maps
@@ -79,6 +79,14 @@ The site is published straight from the main branch, with no build step. The rep
 **Settings → Pages → Source → "Deploy from a branch" → main / root**
 
 The site is then at https://atomic-brick.github.io/thin-veil/.
+
+## Build your own with Kiro
+
+Kiro can make a new ThinVeil app with you through an interview. In a Kiro chat, type `/new-experience-interview`, or add `#new-experience-interview` to a message. Kiro asks one question at a time about the place and its mood, the goal, the objects and what unlocks what, whether the player walks, the win and lose text, and your sounds and assets. The interview lives in `.kiro/steering/new-experience-interview.md`.
+
+Kiro writes nothing until you confirm a summary of your answers. It then writes the app's spec in `.kiro/specs/<app-name>/` for you to review. Once you approve the spec, Kiro creates `apps/<app-name>/` and `tests/<app-name>.test.mjs`, and runs the tests and checks.
+
+The app files need the SDK's scene format, which comes with the space component. Until the SDK has one, Kiro stops after writing the spec.
 
 ## How Kiro was used
 

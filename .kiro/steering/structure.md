@@ -10,7 +10,7 @@ thin-veil/
 ├── .kiro/
 │   ├── specs/          one folder per feature: requirements.md, design.md, tasks.md
 │   ├── hooks/          the test and check hooks
-│   └── steering/       product, tech, structure, conventions
+│   └── steering/       product, tech, structure, conventions, new-experience-interview
 ├── sdk/
 │   ├── index.js        the only file apps import; starts the addons scene.js switches on
 │   ├── support.js      feature check; a plain script, so it runs even without import maps
