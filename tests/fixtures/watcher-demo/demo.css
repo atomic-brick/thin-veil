@@ -1,0 +1,60 @@
+/* The watcher demo: the view fills the window, with a small log on top. */
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: #141218;
+  color: #f4f1ea;
+  font: max(16px, 1rem) / 1.4 system-ui, sans-serif;
+}
+
+.view {
+  position: fixed;
+  inset: 0;
+}
+
+.panel {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-height: 40vh;
+  overflow: auto;
+  padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+  background: rgba(20, 18, 24, 0.85);
+  overflow-wrap: anywhere;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 2px solid #f2c14e;
+  border-radius: 8px;
+  background: #15131a;
+  color: #f4f1ea;
+  font: inherit;
+}
+
+button:focus-visible {
+  outline: 3px solid #f2c14e;
+  outline-offset: 2px;
+}
+
+.log {
+  margin: 8px 0 0;
+  padding-left: 1.5em;
+  font: max(16px, 1rem) / 1.3 ui-monospace, monospace;
+}
+
+.result,
+.auto .panel {
+  display: none;
+}
