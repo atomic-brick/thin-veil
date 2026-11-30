@@ -34,7 +34,7 @@ One task per commit, with its box ticked in that commit. Each task that adds pur
   - Permission in the tap, sensor listeners and the status timer, drag on `options.element`, keys on `window`, the seated setting and `ui:setting-changed`, getters, `stop()` cleanup
   - Covers 1.1, 1.2, 1.3, 1.4, 2.6, 6.7, 6.8, 7.1, 7.3
 
-- [ ] 7. Calibration state and events
+- [x] 7. Calibration state and events
   - `sdk/calibration/core.js`
   - `tests/calibration-state.test.mjs`: first calibration gives `calibration:completed`, later ones give `calibration:reset`, the `{ sensors }` detail and the result object
   - Covers 4.7, 4.8, 4.9
