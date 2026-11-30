@@ -12,7 +12,7 @@
 // them, passes each one what it needs, and runs the flow.
 
 import { createEvents, createRules, createSessionReport } from './events/index.js';
-import { createUi, loadSettings, endingFor } from './ui/index.js';
+import { createUi, loadSettings, endingFor, optionalSettingsOf, settingsKey } from './ui/index.js';
 import { createOrientation } from './orientation/index.js';
 import { createCalibration } from './calibration/index.js';
 import { createMovement } from './steps/index.js';
@@ -250,17 +250,33 @@ export async function startApp(options) {
   }
 
   const events = createEvents();
-  const settings = loadSettings();
+
+  /** Shows an error that comes before the app's own screens exist, and passes the error on. */
+  const failEarly = (error) => {
+    createUi({ events, settings: loadSettings() }).showError(error.message);
+    return error;
+  };
 
   const problems = validateScene(scene);
   if (problems.length > 0) {
-    const ui = createUi({ events, settings });
     const error = new Error(formatProblems(problems));
     error.name = 'SceneError';
     Object.assign(error, { problems });
-    ui.showError(error.message);
-    throw error;
+    throw failEarly(error);
   }
+
+  // An addon whose settings have `optional` gets a toggle on the start screen, and its value comes
+  // from this app's own settings: the key has the app's folder in it, so two apps don't share them.
+  let extraSettings;
+  try {
+    extraSettings = optionalSettingsOf(scene.addons);
+  } catch (error) {
+    throw failEarly(error);
+  }
+  const storageKey = settingsKey(window.location.pathname);
+  const settings = loadSettings({ key: storageKey, extra: extraSettings });
+  // An app that doesn't offer calm mode has no calm toggle, and calm mode is off, whatever was saved.
+  if (scene.calmMode !== true) settings.calm = false;
 
   const entries = scene.scenes;
   const scenarios = entries.length > 1 ? entries.map(({ id, title }) => ({ id, title })) : [];
@@ -379,6 +395,8 @@ export async function startApp(options) {
     title: scene.title ?? 'ThinVeil',
     contentNotice: scene.notice ?? '',
     offerCalm: scene.calmMode === true,
+    extraSettings,
+    storageKey,
     scenarios,
     onStart,
     calibrate,

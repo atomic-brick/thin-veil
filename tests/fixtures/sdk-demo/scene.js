@@ -9,7 +9,8 @@ export const scene = {
   notice: 'A test page made of shapes, with one silent sound and no scares.',
   calmMode: true,
   walking: true,
-  addons: { timer: { seconds: 600 } },
+  // The countdown is the player's choice: the start screen has a Pressure mode toggle, off to start with.
+  addons: { timer: { seconds: 600, optional: { label: 'Pressure mode', default: false } } },
   // The words on the end screen, with a 3 second pause for the player to see what happened.
   endings: {
     win: { title: 'You got out', text: 'The door swings open.' },

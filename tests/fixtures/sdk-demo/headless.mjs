@@ -234,6 +234,21 @@ try {
   })()`);
   const shown = (kind) => evaluate(`window.shown.${kind}`);
 
+  // The timer is optional: its toggle is on the start screen, off to start with.
+  const toggle = (text) => evaluate(`(() => {
+    const label = [...document.querySelectorAll('dialog[open] label')].find((l) => l.textContent.trim() === ${JSON.stringify(text)});
+    if (!label) return null;
+    const r = label.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2, checked: label.querySelector('input').checked };
+  })()`);
+  const pressure = await toggle('Pressure mode');
+  const idle = await evaluate('window.thinVeilDemo.app.addons.timer.getRemaining()');
+  check('the start screen has the Pressure mode toggle, off to start with, and the timer isn\'t counting', pressure && pressure.checked === false && idle === null, { pressure, idle });
+  await mouse('mousePressed', pressure.x, pressure.y);
+  await mouse('mouseReleased', pressure.x, pressure.y);
+  const saved = await waitFor('window.thinVeilDemo.app.settings.timer === true && Object.keys(localStorage).filter((k) => k.startsWith("thin-veil:settings"))', 5000);
+  const savedTimer = Array.isArray(saved) ? await evaluate(`JSON.parse(localStorage.getItem(${JSON.stringify(saved[0])})).timer`) : null;
+  check('turning it on is saved, under a key with this app\'s folder in it, and no other key', Array.isArray(saved) && saved.join() === 'thin-veil:settings:tests/fixtures/sdk-demo' && savedTimer === true, { saved, savedTimer });
   await clickButton('Start');
   const calibrating = await waitFor('document.querySelector("dialog[open]")?.innerText.includes("Calibrate") && document.querySelector("dialog[open]").innerText');
   check('Start leads to the calibration prompt', calibrating, calibrating);

@@ -41,6 +41,14 @@ ui.showMenu();
 - `setSetting(name, value)` and the toggles change the shared settings object, save it and emit `ui:setting-changed { name, value }`. Turning sound off doesn't turn captions off.
 - On `game:ended { result }`, the end screen shows the report, with downloads as JSON and CSV made on the device, and "Back to scenarios" or "Play again".
 
+## An app's own toggles, and settings for each app
+
+`createUi({ extraSettings })` adds toggles after the built-in ones, on the start screen and the settings screen: `[{ name: 'timer', label: 'Pressure mode', default: false }]`. `settings` has a boolean for each, saved with the rest, and a change is announced as `ui:setting-changed { name: 'timer', value }`. `optionalSettingsOf(scene.addons)` makes the list from `scene.js`: each addon whose settings have `optional: { label, default }` gets a toggle named after the addon, and a bad `optional` fails with where it is.
+
+The calm mode toggle shows only when `offerCalm` is true. `sdk/index.js` also turns calm mode off for an app that doesn't set `calmMode: true`, whatever was saved.
+
+Settings are saved on the device under a key with the app's folder in it, so two apps on one site don't share them. `settingsKey(location.pathname)` gives `thin-veil:settings:apps/fire-drill` for a page in `apps/fire-drill/`, and the page's own folder for any other page. Pass it as `createUi({ storageKey })`, and as `loadSettings({ key, extra })` and `saveSettings(settings, { key, extra })`. Without a key they use `thin-veil:settings`, as before.
+
 ## The end screen's words and delay
 
 `createUi({ getEnding })` takes a function from a result (`'win'`, `'lose'` or `'timeout'`) to `{ title, text, delaySeconds }`, and optionally `waitFor: { event, timeoutSeconds }`. `endingFor(appEndings, sceneEndings, result)` makes that object from the `endings` in `scene.js`: for each of the title and the text, the scene's ending comes first, then the app's, then the end screen's own title ("Well done", "Not this time", "Time's up") and no text. `sdk/index.js` does this for every app.

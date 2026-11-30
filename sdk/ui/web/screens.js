@@ -14,16 +14,17 @@ const TIMELINE_HEADINGS = ['Scene', 'Time', 'What happened'];
  * @param {import('../core.js').Settings} settings
  * @param {string[]} names  The settings to show, in order.
  * @param {(name: string, value: boolean) => void} onChange
+ * @param {Record<string, string>} [labels]  Each setting's text. Default: the built-in settings' labels.
  * @returns {{ node: HTMLElement, sync: () => void }}  sync() updates the checkboxes from the settings.
  */
-export function settingsFieldset(settings, names, onChange) {
+export function settingsFieldset(settings, names, onChange, labels = SETTING_LABELS) {
   const inputs = new Map();
   const toggles = names.map((name) => {
     const input = /** @type {HTMLInputElement} */ (el('input', { attrs: { type: 'checkbox' } }));
     input.checked = settings[name];
     input.addEventListener('change', () => onChange(name, input.checked));
     inputs.set(name, input);
-    return el('label', { className: 'tv-ui-toggle' }, [input, el('span', { text: SETTING_LABELS[name] })]);
+    return el('label', { className: 'tv-ui-toggle' }, [input, el('span', { text: labels[name] })]);
   });
   const node = el('fieldset', { className: 'tv-ui-settings' }, [el('legend', { text: 'Settings' }), ...toggles]);
   return {

@@ -52,7 +52,7 @@ function describeValue(value) {
  * @param {Partial<Settings>} [defaults]
  * @returns {Settings}
  */
-export function parseSettings(text, defaults = DEFAULT_SETTINGS) {
+export function parseSettings(text, defaults = DEFAULT_SETTINGS, extra = []) {
   let saved = null;
   try {
     saved = JSON.parse(text ?? 'null');
@@ -64,27 +64,99 @@ export function parseSettings(text, defaults = DEFAULT_SETTINGS) {
     if (typeof saved[name] === 'boolean') return saved[name];
     return typeof defaults[name] === 'boolean' ? defaults[name] : DEFAULT_SETTINGS[name];
   };
-  return /** @type {Settings} */ (Object.fromEntries(SETTING_NAMES.map((name) => [name, pick(name)])));
+  // An app's own toggles: the saved value, then the app's default, then off.
+  const pickExtra = ({ name, default: fallback }) => [name, typeof saved[name] === 'boolean' ? saved[name] : fallback === true];
+  return /** @type {Settings} */ (Object.fromEntries([...SETTING_NAMES.map((name) => [name, pick(name)]), ...extra.map(pickExtra)]));
 }
 
 /**
  * Writes the settings for localStorage, keeping only the known ones.
  * @param {Settings} settings
+ * @param {ExtraSetting[]} [extra]  The app's own toggles, saved with the rest.
  * @returns {string}
  */
-export function serializeSettings(settings) {
-  return JSON.stringify(Object.fromEntries(SETTING_NAMES.map((name) => [name, settings[name] === true])));
+export function serializeSettings(settings, extra = []) {
+  const names = [...SETTING_NAMES, ...extra.map(({ name }) => name)];
+  return JSON.stringify(Object.fromEntries(names.map((name) => [name, settings[name] === true])));
+}
+
+/**
+ * A toggle an app adds to the start screen, such as the timer's pressure mode.
+ * @typedef {object} ExtraSetting
+ * @property {string} name  What the setting is called in the settings and in ui:setting-changed, such as 'timer'.
+ * @property {string} label  The toggle's text, such as 'Pressure mode'.
+ * @property {boolean} default  Its value until the player changes it.
+ */
+
+/**
+ * The toggles the start screen and the settings screen show, in order: the
+ * built-in ones, with calm mode only when the app offers it, then the app's own.
+ * @param {{ offerCalm?: boolean, extra?: ExtraSetting[] }} [options]
+ * @returns {string[]}
+ */
+export function visibleSettings({ offerCalm = false, extra = [] } = {}) {
+  return [...SETTING_NAMES.filter((name) => name !== 'calm' || offerCalm), ...extra.map(({ name }) => name)];
+}
+
+/**
+ * The toggles that addons in scene.js ask for: each addon whose settings have
+ * `optional: { label, default }` gets a toggle named after the addon.
+ * @param {unknown} addons  scene.addons.
+ * @returns {ExtraSetting[]}
+ */
+export function optionalSettingsOf(addons) {
+  if (addons === null || typeof addons !== 'object' || Array.isArray(addons)) return [];
+  const found = [];
+  for (const [addon, settings] of Object.entries(addons)) {
+    const optional = settings?.optional;
+    if (optional === undefined) continue;
+    const where = `addons.${addon}.optional`;
+    if (optional === null || typeof optional !== 'object' || Array.isArray(optional)) {
+      throw new TypeError(`scene.js ${where} is ${describeValue(optional)}. Set it to { label: 'Pressure mode', default: false }, or leave it out.`);
+    }
+    if (typeof optional.label !== 'string' || optional.label.trim() === '') {
+      throw new TypeError(`scene.js ${where}.label is ${describeValue(optional.label)}. Set it to the toggle's text on the start screen, such as 'Pressure mode'.`);
+    }
+    if (optional.default !== undefined && typeof optional.default !== 'boolean') {
+      throw new TypeError(`scene.js ${where}.default is ${describeValue(optional.default)}. Set it to true to start with ${addon} on, or false.`);
+    }
+    if (SETTING_NAMES.includes(addon)) {
+      throw new TypeError(`scene.js ${where}: an addon called "${addon}" can't have a toggle, because the name is one of the built-in settings (${SETTING_NAMES.join(', ')}).`);
+    }
+    found.push({ name: addon, label: optional.label, default: optional.default === true });
+  }
+  return found;
+}
+
+/** Where settings are saved without an app, and the start of every app's key. */
+export const STORAGE_PREFIX = 'thin-veil:settings';
+
+/**
+ * The localStorage key for an app's settings, so two apps on one site don't
+ * share them: 'thin-veil:settings:apps/fire-drill' for a page in apps/fire-drill/,
+ * and the page's folder for any other page, such as a test page.
+ * @param {string} pathname  The page's location.pathname, such as '/thin-veil/apps/fire-drill/index.html'.
+ * @returns {string}
+ */
+export function settingsKey(pathname) {
+  const path = typeof pathname === 'string' ? pathname : '';
+  const app = /(?:^|\/)(apps\/[^/]+)(?:\/|$)/.exec(path);
+  if (app) return `${STORAGE_PREFIX}:${app[1]}`;
+  const folder = path.replace(/[^/]*$/, '').replace(/^\/+|\/+$/g, '');
+  return folder ? `${STORAGE_PREFIX}:${folder}` : STORAGE_PREFIX;
 }
 
 /**
  * Throws when a setting's name or value is wrong.
  * @param {string} name
  * @param {unknown} value
+ * @param {ExtraSetting[]} [extra]  The app's own toggles, which are settings too.
  * @returns {void}
  */
-export function checkSetting(name, value) {
-  if (!SETTING_NAMES.includes(name)) {
-    throw new TypeError(`setSetting(name, value): there's no setting ${describeValue(name)}. Use ${SETTING_NAMES.join(', ')}.`);
+export function checkSetting(name, value, extra = []) {
+  const names = [...SETTING_NAMES, ...extra.map((setting) => setting.name)];
+  if (!names.includes(name)) {
+    throw new TypeError(`setSetting(name, value): there's no setting ${describeValue(name)}. Use ${names.join(', ')}.`);
   }
   if (typeof value !== 'boolean') {
     throw new TypeError(`setSetting("${name}", value): value is ${describeValue(value)}. Use true or false.`);

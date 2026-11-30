@@ -2,7 +2,7 @@
 // runs the taps that need a user gesture, and keeps the player's settings.
 // The texts, the settings rules and the report rows live in ../core.js.
 
-import { SETTING_NAMES, checkSetting, calibrationText, endingFor } from '../core.js';
+import { SETTING_LABELS, checkSetting, calibrationText, endingFor, visibleSettings } from '../core.js';
 import { el, button } from './dom.js';
 import { createMessages } from './messages.js';
 import { saveSettings } from './settings.js';
@@ -37,6 +37,10 @@ const LANDSCAPE_PHONE = '(orientation: landscape) and (pointer: coarse) and (max
  *   The session report, for the end screen and its downloads.
  * @property {(result: string) => Ending} [getEnding]
  *   What the end screen says for a result, asked when the game ends. Without it, the screen uses its own titles and shows at once.
+ * @property {import('../core.js').ExtraSetting[]} [extraSettings]
+ *   The app's own toggles, such as the timer's pressure mode, shown after the built-in ones. `settings` has a value for each.
+ * @property {string} [storageKey]
+ *   Where this app saves its settings, from settingsKey(location.pathname), so two apps on one site don't share them.
  */
 
 /**
@@ -100,7 +104,19 @@ export function createUi(options) {
   const {
     events, settings, title = 'ThinVeil', contentNotice = '', offerCalm = false,
     onStart = () => {}, calibrate = null, scenarios = [], onScenario = () => {}, report = null, getEnding = null,
+    extraSettings = [], storageKey = undefined,
   } = options ?? /** @type {any} */ ({});
+  if (!Array.isArray(extraSettings)) {
+    throw new TypeError(`createUi(options): options.extraSettings is ${describeValue(extraSettings)}. Pass an array of { name, label, default }, such as optionalSettingsOf(scene.addons).`);
+  }
+  extraSettings.forEach((setting, index) => {
+    if (typeof setting?.name !== 'string' || setting.name === '' || typeof setting.label !== 'string' || setting.label === '') {
+      throw new TypeError(`createUi(options): options.extraSettings[${index}] needs a name and a label, both non-empty strings, such as { name: 'timer', label: 'Pressure mode', default: false }.`);
+    }
+    if (Object.hasOwn(SETTING_LABELS, setting.name)) {
+      throw new TypeError(`createUi(options): options.extraSettings[${index}].name is "${setting.name}", which is a built-in setting. Pick another name.`);
+    }
+  });
   if (getEnding !== null && typeof getEnding !== 'function') {
     throw new TypeError(`createUi(options): options.getEnding is ${describeValue(getEnding)}, not a function. Pass a function from a result to { title, text, delaySeconds }, such as (result) => endingFor(scene.endings, null, result).`);
   }
@@ -123,7 +139,9 @@ export function createUi(options) {
   }
 
   const root = el('div', { className: 'tv-ui' });
-  const names = SETTING_NAMES.filter((name) => name !== 'calm' || offerCalm);
+  // Calm mode shows only in apps that offer it, and the app's own toggles come last.
+  const names = visibleSettings({ offerCalm, extra: extraSettings });
+  const labels = { ...SETTING_LABELS, ...Object.fromEntries(extraSettings.map(({ name, label }) => [name, label])) };
   const fieldsets = new Set();
   const removers = [];
   let messages = null;
@@ -141,10 +159,10 @@ export function createUi(options) {
   }
 
   function setSetting(name, value) {
-    checkSetting(name, value);
+    checkSetting(name, value, extraSettings);
     if (settings[name] === value) return;
     settings[name] = value;
-    saveSettings(settings);
+    saveSettings(settings, { key: storageKey, extra: extraSettings });
     applySettings();
     for (const fieldset of fieldsets) fieldset.sync();
     events.emit('ui:setting-changed', { name, value });
@@ -152,7 +170,7 @@ export function createUi(options) {
 
   /** Settings toggles for a screen, kept in step with every other copy until the screen closes. */
   function makeFieldset() {
-    const fieldset = settingsFieldset(settings, names, setSetting);
+    const fieldset = settingsFieldset(settings, names, setSetting, labels);
     fieldsets.add(fieldset);
     return fieldset;
   }

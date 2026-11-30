@@ -19,7 +19,7 @@ One task per commit, with its box ticked in that commit. `npm test` and `npm run
   - `endings` in `validateScene`, `endingFor()` in the ui, the end screen's title and text, the delay with input blocked, and the demo's checks for them
   - Tests: `tests/integration-endings.test.mjs`
   - Covers 10.1–10.4, 11.1–11.4
-- [ ] 7. The optional timer, and settings for each app
+- [x] 7. The optional timer, and settings for each app
   - `optional` in the timer, extra toggles in the ui, per-app storage keys, calm off when the app doesn't offer it, and the demo's checks for them
   - Tests: `tests/timer-core.test.mjs`, `tests/integration-settings.test.mjs`
   - Covers 12.1–12.5
