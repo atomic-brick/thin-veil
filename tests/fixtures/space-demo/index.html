@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-1VEff7L2JoKWMMnzQMB2Qg33Tkjmq+w5jWWhjTnWepM='; img-src 'self' blob:; connect-src 'self' blob:">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Space demo</title>
+<link rel="stylesheet" href="demo.css">
+<script type="importmap">{ "imports": { "three": "../../../vendor/three/build/three.module.js", "three/addons/": "../../../vendor/three/examples/jsm/" } }</script>
+<script type="module" src="demo.js"></script>
+</head>
+<body>
+<main>
+  <div id="view" class="view"></div>
+  <section class="panel" aria-label="Demo controls">
+    <p class="help">Drag or use the arrow keys to look, and W A S D to walk. T taps, H holds while pressed, U uses, R lets go and L loses the hand. A click taps, and a long press holds.</p>
+    <div class="buttons">
+      <select id="scene-picker" aria-label="Scene"></select>
+      <button type="button" id="start">Start</button>
+      <button type="button" data-gesture="tapped">Tap</button>
+      <button type="button" data-gesture="held">Hold</button>
+      <button type="button" data-gesture="used">Use</button>
+      <button type="button" data-gesture="released">Let go</button>
+      <label><input type="checkbox" id="hand-mode"> Hand point follows the mouse</label>
+      <label><input type="checkbox" id="reduce-motion"> Reduce motion</label>
+    </div>
+    <p id="hint" class="hint" role="status"></p>
+    <p id="caption" class="caption" role="status"></p>
+    <ol id="log" class="log" aria-label="Events, newest first"></ol>
+  </section>
+  <pre id="result" class="result"></pre>
+</main>
+</body>
+</html>

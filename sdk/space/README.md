@@ -1,9 +1,131 @@
 # sdk/space
 
-The virtual space: the scene from an app's `scene.js`, its background and objects, rendering, object abilities (pick up, accept, turn, open, clue), the actions apps call, and sound with captions.
+The virtual space. It renders the scenes an app describes in `scene.js`, moves the camera with the player's orientation and position, lets the player target and use objects, plays sounds with captions, and reports what happens as events. This is the only component that uses Three.js.
 
-This is the only component that uses Three.js.
+## Use
 
-Planned files: `index.js` (public API), `core.js` (pure logic) and `web.js` (browser code).
+`sdk/index.js` creates the space and passes in the other components. Apps don't call it directly.
 
-Not built yet.
+```js
+import { createSpace } from './space/index.js';
+
+const space = createSpace({ scene, events, settings, container, orientation, movement, hand });
+startButton.addEventListener('click', () => space.start()); // in the tap, so sound can start
+```
+
+| Option | What it is |
+|---|---|
+| `scene` | What the app's `scene.js` exports as `scene`. Required. |
+| `events` | The events bus, `{ on, off, emit }`. Required. |
+| `settings` | The player's settings at the start: `reduceMotion`, `seated`, and `sound: false` to start muted. Changes arrive as `ui:setting-changed { name, value }`. |
+| `container` | Where the canvas goes. Default `document.body`, where it fills the window. |
+| `orientation` | `getRotation()`, a quaternion with −Z forward and +Y up. Without it, the camera looks ahead. |
+| `movement` | `getPosition()`, `{ x, z }` in metres. Without it, the player stands at the center. |
+| `hand` | `getState()`, `{ visible, pinch, point, wristTurn }`. While `visible`, the hand point targets instead of the screen center. |
+
+The returned object has:
+
+- `start(sceneId?)`: checks the scene and rejects with every problem, then shows the first scene, or the one named. `stop()` frees everything.
+- `loadScene(id)`: builds another scene completely, then swaps it in with fresh object states, and emits `scene:loaded { id }`. A failed load keeps the current scene.
+- Actions for `main.js`: `show(id)`, `hide(id)`, `open(id)`, `setText(id, text)`, `playSound(id)`, `stopSound(id)` and `endGame('win' | 'lose')`. A wrong id throws an error that names the action, the id and the scene.
+- Getters: `getSceneId()`, `getTarget()`, `getHeld()` and `getBounds()`, the walking area `{ minX, maxX, minZ, maxZ }` that steps takes as `bounds.area`.
+
+`validateScene(scene, { fileExists, addonNames })` and `formatProblems(problems)` are exported too, for the scene check.
+
+## The scene format
+
+The full format, with every field and default, is in the JSDoc types at the top of [core/scene-format.js](core/scene-format.js). A short example:
+
+```js
+/** @type {import('../../sdk/space/core/scene-format.js').SceneFile} */
+export const scene = {
+  title: 'Fire Drill',
+  walking: true,
+  scenes: [{
+    id: 'kitchen-fire',
+    title: 'Kitchen fire',
+    room: { size: [4, 2.6, 4], wallColor: '#d9d4ca' },
+    objects: [
+      { id: 'extinguisher', model: 'assets/extinguisher.glb', position: [1.2, 0, -1], abilities: { pickUp: true } },
+      { id: 'pan-fire', model: 'assets/pan-fire.glb', position: [-1, 0.9, -1.4],
+        abilities: { use: { items: ['extinguisher'], seconds: 4, sweep: true, wrongHint: 'Use the extinguisher, and sweep.' } } },
+      { id: 'exit-sign', position: [0, 2.1, 1.9], size: [0.4, 0.2, 0.1], abilities: { clue: { text: 'Exit this way.' } } },
+    ],
+    sounds: [{ id: 'alarm', file: 'assets/alarm.mp3', caption: 'Fire alarm ringing', loop: true, autoplay: true }],
+  }],
+};
+```
+
+Metres and degrees. The origin is the spot where the player calibrates, on the floor, with −Z ahead. Paths start with `assets/` and are relative to the app folder. An object without a `model` is a hotspot: an invisible box of `size` with a small marker.
+
+## What the player can do
+
+| Gesture | Effect |
+|---|---|
+| Tap | Opens a closed object, or shows its hint if it's locked. Otherwise turns it one step, or shows its clue. A tap never picks anything up. |
+| Hold | Picks the object up, putting back anything already held. Holding an object, it offers it to a target that takes it, and starts using it on a target with `use`. |
+| Use | Turns the target, or offers the held object. |
+| Let go | Offers the held object to the target, or puts it back in its place. |
+
+Holding an object and a hold in progress are separate. A hold starts with `hand:held` and ends at `hand:released`, `hand:lost`, `hand:tapped`, a lifted pointer, or a relaxed pinch. The object stays held until `hand:released`. So a touch player presses on the extinguisher, lets go of the screen, then presses and holds on the fire. While a hold is in progress at a target with `use`, holding one of its `items`, progress grows over `seconds`. With `sweep`, the wrist must also turn while the camera sees the hand.
+
+Only targets with something left to do can be targeted. With reduce motion on, doors and dials jump instead of moving, and hotspot markers don't pulse.
+
+## Events
+
+| Event | Detail |
+|---|---|
+| `scene:loaded` | `{ id }` |
+| `object:picked` | `{ id }` |
+| `object:accepted` | `{ id, item }`: `id` took `item`, which is used up |
+| `object:rejected` | `{ id, item, hint }` |
+| `object:opened` | `{ id }` |
+| `object:turned` | `{ id, value }`: from 0 to `steps − 1`, then 0 again |
+| `object:used` | `{ id, item, progress }`: at most 10 a second |
+| `object:completed` | `{ id, item }`: progress reached 1 |
+| `hint:shown` | `{ id, text, kind }`: `kind` is `clue`, `locked` or `rejected` |
+| `sound:played` | `{ id, caption, loop }`, even with sound off |
+| `sound:stopped` | `{ id }`, when a loop stops |
+| `game:ended` | `{ result }`, from `endGame()` |
+
+The space listens to `hand:tapped`, `hand:held`, `hand:used`, `hand:released`, `hand:lost`, `game:ended` (gestures stop until the next scene) and `ui:setting-changed`.
+
+## A real room as the room
+
+The room can be a `.glb` made with a phone scanning app, so the player sees their own room around them.
+
+1. **Scan.** Use an app that exports a textured mesh, such as Scaniverse or Polycam. Export a mesh as `.glb`, not a Gaussian splat or a point cloud. If the app exports `.gltf`, convert it with `gltf-transform copy room.gltf room.glb`. Crop the scan to the room if the app can.
+2. **Shrink.** Scans are large, and an app's models, textures and sounds should stay around 10 MB in total. Install the [glTF Transform](https://gltf-transform.dev/cli) command line tool (`npm install --global @gltf-transform/cli`; it's a tool on your computer, not a project dependency), then:
+
+   ```
+   gltf-transform inspect room.glb
+   gltf-transform weld room.glb step-1.glb
+   gltf-transform simplify step-1.glb step-2.glb --ratio 0.25 --error 0.01
+   gltf-transform resize step-2.glb step-3.glb --width 1024 --height 1024
+   gltf-transform jpeg step-3.glb step-4.glb --quality 80
+   gltf-transform center step-4.glb my-room.glb --pivot below
+   ```
+
+   `inspect` shows the triangle count, texture sizes and file size. Aim for 5 MB or less, and run `simplify` again with a smaller `--ratio` if needed. `center --pivot below` puts the middle of the scan on the origin, with its lowest point at y = 0, which is usually the floor. Skip `optimize`, `draco`, `meshopt`, `etc1s` and `uastc`: `optimize` compresses with meshopt by default, and the SDK has no decoders for Draco, meshopt or KTX2.
+3. **Place it.** Copy `my-room.glb` into the app's `assets/` folder, and in `scene.js`:
+
+   ```js
+   room: { model: 'assets/my-room.glb', bounds: [3.2, 2.8], rotation: [0, 90, 0], position: [0.3, 0, -0.2] },
+   ```
+
+   - `rotation`: turn the scan so the wall you face when you calibrate is ahead (−Z). Try 0, 90, 180 and −90 about y first, then fine-tune. Positive turns it to the left.
+   - `position`: the scan's middle is now at the origin. If you'll calibrate somewhere else, move the model by the opposite of that offset. If the scan's floor ended up above y = 0, because of noise below it, lower it, for example with a y of −0.05.
+   - `bounds`: the free floor you can walk on, `[width, depth]` in metres, centered on the calibration spot. Measure it in the real room. The camera stays 0.3 m inside it.
+4. **Check it.** Open the app on the computer and look around, then on the phone in the room itself, after calibrating in the same spot.
+
+A scan shows your room to everyone who opens the app, because the site is public. Clear away anything personal before you scan, and only publish scans you're happy to share. The demo's "A scanned room" scene uses `room-scan.glb`, a small stand-in made of boxes.
+
+## Files
+
+- `index.js`: the public API.
+- `core/`: pure logic, tested in Node: `scene-format.js` (types, defaults, `validateScene`), `abilities.js` (the ability state machine, holds and use progress), `targeting.js`, `room.js`, `motion.js` and `math.js`.
+- `web/`: browser code: `space.js` (`createSpace`), `build.js` (rooms, lights, models, freeing them), `overlay.js` (reticle, outline, the held object) and `sound.js`.
+
+## Testing
+
+`npm test` runs `tests/space-*.test.mjs`, which cover `core/`, the vendored Three.js files and the demo page. [tests/fixtures/space-demo/](../../tests/fixtures/space-demo/) is a test page with fake orientation, movement, hand and events. `node tests/fixtures/space-demo/headless.mjs` runs its scripted check in a headless Edge or Chrome: targeting, every ability, Squeeze and Sweep, the actions, scene loading and sound events.
