@@ -51,6 +51,6 @@ One task per commit, with its box ticked in that commit. Each task that adds pur
   - `tests/orientation-compass.test.mjs`: iOS and Android headings agree, accuracy and tilt limits
   - Covers 8.1, 8.2, 8.3, 8.4
 
-- [ ] 10. Integration notes
+- [x] 10. Integration notes
   - `.kiro/specs/orientation/integration-notes.md`: wiring for `sdk/index.js`, what other components get (heading convention, event details, drag threshold), pure helpers to move to `sdk/shared/math.js`, steering conflicts, the device checklist and Kiro usage
   - Covers 7.4
