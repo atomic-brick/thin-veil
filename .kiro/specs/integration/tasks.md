@@ -26,7 +26,7 @@ One task per commit, with its box ticked in that commit. `npm test` and `npm run
 - [x] 8. The watcher: `addActor` in the space, the addon started from `scene.addons`, the end screen waiting for it, and the scenes check
   - `sdk/space/web/actor.js`, `sdk/space/web/space.js`, `sdk/index.js`, `scripts/checks/scenes.mjs`, the demo's checks, and the scenes check tests
   - Covers 11.5, 13.1, 13.2, 13.3
-- [ ] 9. Root landing page: `index.html` and `index.css`
+- [x] 9. Root landing page: `index.html` and `index.css`
   - Covers 8.4
 - [ ] 10. Docs: `product.md`, README "Using the SDK", `KIRO_USAGE.md`
   - Covers 9.1–9.3
