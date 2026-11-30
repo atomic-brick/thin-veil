@@ -3,13 +3,15 @@
 // objects, and frees them again. Browser code.
 
 import {
-  BoxGeometry, Color, DirectionalLight, EquirectangularReflectionMapping, Group, HemisphereLight, Mesh,
-  MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, PointLight, SphereGeometry, SRGBColorSpace, TextureLoader,
+  BoxGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide, EquirectangularReflectionMapping, FrontSide, Group,
+  HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, PointLight, SphereGeometry, SRGBColorSpace,
+  TextureLoader,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneModel } from 'three/addons/utils/SkeletonUtils.js';
 import { DEFAULTS, DEFAULT_LIGHTS } from '../core/scene-format.js';
 import { walkingArea } from '../core/room.js';
+import { shapePose } from '../core/shapes.js';
 
 /** Three.js intensities for scene.js intensity 1. */
 const AMBIENT_INTENSITY = 1.6;
@@ -75,7 +77,43 @@ function place(node, { position = [0, 0, 0], rotation = [0, 0, 0], scale = 1 }) 
   else node.scale.set(scale[0], scale[1], scale[2]);
 }
 
-function plainRoom({ size, wallColor = DEFAULTS.wallColor, floorColor = DEFAULTS.floorColor }) {
+/** Three.js's unit shapes: see core/shapes.js. */
+const UNIT_SHAPES = {
+  box: () => new BoxGeometry(1, 1, 1),
+  cylinder: () => new CylinderGeometry(0.5, 0.5, 1, 32),
+  sphere: () => new SphereGeometry(0.5, 32, 16),
+  plane: () => new PlaneGeometry(1, 1),
+};
+
+/** Makes shape meshes for one scene, sharing one geometry per shape and one material per color. */
+function shapeMaker() {
+  const geometries = new Map();
+  const materials = new Map();
+  return {
+    /** @param {{ shape: 'box' | 'cylinder' | 'sphere' | 'plane', size: [number, number, number], color?: string }} item */
+    make({ shape, size, color = DEFAULTS.shapeColor }) {
+      if (!geometries.has(shape)) geometries.set(shape, UNIT_SHAPES[shape]());
+      const key = `${color} ${shape === 'plane'}`;
+      if (!materials.has(key)) {
+        materials.set(key, new MeshStandardMaterial({ color: new Color(color), roughness: 0.8, metalness: 0, side: shape === 'plane' ? DoubleSide : FrontSide }));
+      }
+      const mesh = new Mesh(geometries.get(shape), materials.get(key));
+      const { scale, rotation } = shapePose(shape, size);
+      mesh.scale.set(scale[0], scale[1], scale[2]);
+      mesh.rotation.set(rotation[0], rotation[1], rotation[2]);
+      return mesh;
+    },
+    dispose() {
+      for (const geometry of geometries.values()) geometry.dispose();
+      for (const material of materials.values()) material.dispose();
+    },
+  };
+}
+
+/** A furniture item or an object's look: a copy of its model, or its shape. */
+const lookOf = (item, models, shapes) => (item.model ? cloneModel(models.get(item.model)) : shapes.make(item));
+
+function plainRoom({ size, wallColor = DEFAULTS.wallColor, floorColor = DEFAULTS.floorColor, furniture = [] }, models, shapes) {
   const [width, height, depth] = size;
   const walls = new MeshStandardMaterial({ color: new Color(wallColor), roughness: 0.95, metalness: 0 });
   const ceiling = new MeshStandardMaterial({ color: new Color(wallColor).multiplyScalar(0.8), roughness: 0.95, metalness: 0 });
@@ -104,6 +142,13 @@ function plainRoom({ size, wallColor = DEFAULTS.wallColor, floorColor = DEFAULTS
   face(depth, height, walls, (mesh) => {
     mesh.rotation.y = -Math.PI / 2;
     mesh.position.set(width / 2, height / 2, 0);
+  });
+  furniture.forEach((item, k) => {
+    const piece = new Group();
+    piece.name = `furniture ${k}`;
+    place(piece, item);
+    piece.add(lookOf(item, models, shapes));
+    room.add(piece);
   });
   return room;
 }
@@ -141,6 +186,9 @@ async function loadModels(entry) {
   const users = new Map();
   const use = (path, what) => users.set(path, [...(users.get(path) ?? []), what]);
   if ('model' in entry.room && entry.room.model) use(entry.room.model, 'the room');
+  ('furniture' in entry.room ? entry.room.furniture ?? [] : []).forEach((item, k) => {
+    if (item.model) use(item.model, `room.furniture[${k}]`);
+  });
   for (const object of entry.objects ?? []) if (object.model) use(object.model, `object "${object.id}"`);
   const loader = new GLTFLoader();
   const paths = [...users.keys()];
@@ -171,6 +219,7 @@ export async function buildScene(entry) {
 
   const root = new Group();
   root.name = `scene ${entry.id}`;
+  const shapes = shapeMaker();
   if ('model' in entry.room && entry.room.model) {
     const room = new Group();
     room.name = 'room';
@@ -178,7 +227,7 @@ export async function buildScene(entry) {
     room.add(cloneModel(models.get(entry.room.model)));
     root.add(room);
   } else {
-    root.add(plainRoom(entry.room));
+    root.add(plainRoom(entry.room, models, shapes));
   }
   addLights(root, entry.lighting);
 
@@ -196,8 +245,8 @@ export async function buildScene(entry) {
     holder.add(opener);
     opener.add(turner);
     let marker = null;
-    if (def.model) {
-      turner.add(cloneModel(models.get(def.model)));
+    if (def.model || def.shape) {
+      turner.add(lookOf(def, models, shapes));
     } else {
       const box = new Mesh(new BoxGeometry(def.size[0], def.size[1], def.size[2]));
       box.visible = false;
@@ -220,6 +269,7 @@ export async function buildScene(entry) {
       disposeTree(root);
       for (const object of objects.values()) disposeTree(object.holder);
       for (const model of models.values()) disposeTree(model);
+      shapes.dispose();
       markerGeometry.dispose();
       markerMaterial.dispose();
       if ('isTexture' in background) background.dispose();

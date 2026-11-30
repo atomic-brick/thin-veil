@@ -2,6 +2,8 @@
 // validateScene(), which reports every problem with where it is and how to
 // fix it. Pure, so the scene check can run it in Node.
 
+import { SHAPES } from './shapes.js';
+
 /**
  * @typedef {[number, number, number]} Vec3  [x, y, z]: metres for positions and sizes, degrees for rotations.
  */
@@ -36,6 +38,19 @@
  * @property {Vec3} size  [width, height, depth] in metres, such as [4, 2.6, 4].
  * @property {string} [wallColor]  '#rrggbb'. Also used for the ceiling.
  * @property {string} [floorColor]  '#rrggbb'.
+ * @property {Furniture[]} [furniture]  Things that are part of the room, such as a table or a rug. They can't be targeted.
+ */
+
+/**
+ * A piece of furniture in a plain room: a built-in shape or a model.
+ * @typedef {object} Furniture
+ * @property {'box' | 'cylinder' | 'sphere' | 'plane'} [shape]  A built-in shape, centered on its position. See SceneObject.
+ * @property {Vec3} [size]  A shape's [x, y, z] in metres.
+ * @property {string} [color]  A shape's color, '#rrggbb'. Default grey.
+ * @property {string} [model]  Such as 'assets/sofa.glb', instead of a shape.
+ * @property {Vec3} position
+ * @property {Vec3} [rotation]  Degrees around x, y and z.
+ * @property {number | Vec3} [scale]  Models only.
  */
 
 /**
@@ -63,14 +78,17 @@
  */
 
 /**
- * An object in the space. Without a model, it's a hotspot: an invisible box with a small marker.
+ * An object in the space: a model, a built-in shape, or, with neither, a
+ * hotspot, which is an invisible box with a small marker.
  * @typedef {object} SceneObject
  * @property {string} id  kebab-case and unique in the scene, such as 'brass-key'.
  * @property {string} [model]  Such as 'assets/brass-key.glb'.
- * @property {Vec3} [size]  A hotspot's [width, height, depth] in metres. Hotspots only: a model's size comes from its file.
- * @property {Vec3} position  Where the model's origin goes, or the hotspot's center, in metres from the calibration spot.
- * @property {Vec3} [rotation]  Degrees, applied in x, y, z order.
- * @property {number | Vec3} [scale]
+ * @property {'box' | 'cylinder' | 'sphere' | 'plane'} [shape]  A built-in shape instead of a model, so an app works before it has model files. A cylinder stands along y. A plane has one size of 0, across its flat side, and shows from both sides.
+ * @property {Vec3} [size]  A shape's or a hotspot's [x, y, z] in metres, such as [0.4, 0.3, 0.2], or [1.2, 0, 0.8] for a plane lying flat. A model's size comes from its file.
+ * @property {string} [color]  A shape's color, '#rrggbb'. Default grey.
+ * @property {Vec3} position  Where the model's origin goes, or the center of the shape or hotspot, in metres from the calibration spot. Shapes and hotspots turn and swing about their center.
+ * @property {Vec3} [rotation]  Degrees around x, y and z, such as [0, 90, 0] for a quarter turn to the left.
+ * @property {number | Vec3} [scale]  Models and hotspots only.
  * @property {boolean} [hidden]  Starts hidden, until main.js calls show(id).
  * @property {Abilities} [abilities]
  */
@@ -117,6 +135,7 @@ export const DEFAULTS = Object.freeze({
   openAxis: 'y',
   turnAxis: 'z',
   volume: 1,
+  shapeColor: '#9a958c',
 });
 
 /** The lights a scene gets when it has no `lighting`. */
@@ -129,11 +148,12 @@ export const ABILITY_NAMES = Object.freeze(['pickUp', 'accept', 'use', 'turn', '
 const FIELDS = {
   file: ['title', 'notice', 'calmMode', 'walking', 'addons', 'scenes'],
   scene: ['id', 'title', 'room', 'background', 'lighting', 'reach', 'objects', 'sounds'],
-  plainRoom: ['size', 'wallColor', 'floorColor'],
+  plainRoom: ['size', 'wallColor', 'floorColor', 'furniture'],
   modelRoom: ['model', 'bounds', 'position', 'rotation', 'scale'],
+  furniture: ['shape', 'size', 'color', 'model', 'position', 'rotation', 'scale'],
   lighting: ['ambient', 'lights'],
   light: ['type', 'position', 'color', 'intensity'],
-  object: ['id', 'model', 'size', 'position', 'rotation', 'scale', 'hidden', 'abilities'],
+  object: ['id', 'model', 'shape', 'size', 'color', 'position', 'rotation', 'scale', 'hidden', 'abilities'],
   accept: ['accepts', 'hint'],
   use: ['items', 'seconds', 'sweep', 'wrongHint'],
   turn: ['steps', 'axis'],
@@ -298,6 +318,53 @@ export function validateScene(scene, { fileExists, addonNames } = {}) {
     }
     return value;
   };
+  const checkShapeSize = (shape, size, where) => {
+    const example = shape === 'plane' ? '[1.2, 0, 0.8] for a rug, or [0.6, 0.4, 0] for a picture facing ahead' : '[0.4, 0.3, 0.2]';
+    if (!(Array.isArray(size) && size.length === 3 && size.every(isNumber))) {
+      report(where, `is needed for a ${shape}: [x, y, z] in metres, such as ${example}. Got ${shown(size)}.`);
+    } else if (shape === 'plane') {
+      if (size.filter((n) => n === 0).length !== 1 || size.some((n) => n < 0)) {
+        report(where, `must have exactly one 0, across the plane's flat side, and two sizes above 0, such as ${example}. Got ${shown(size)}.`);
+      }
+    } else if (!size.every((n) => n > 0)) {
+      report(where, `must have three sizes above 0, such as ${example}. A flat shape is a plane. Got ${shown(size)}.`);
+    }
+  };
+  /**
+   * Checks how an object or a piece of furniture looks: a model, a shape, or,
+   * for an object, neither, which makes it a hotspot.
+   */
+  const checkLook = (item, base, furniture) => {
+    const { model, shape } = item;
+    if (model !== undefined && shape !== undefined) {
+      report(at(base, 'shape'), 'is set, and so is model. Use one: a .glb model, or a built-in shape.');
+      return;
+    }
+    if (shape !== undefined) {
+      if (typeof shape !== 'string' || !SHAPES.includes(/** @type {any} */ (shape))) {
+        report(at(base, 'shape'), `${typeof shape === 'string' ? `"${shape}" isn't a shape.${suggest(shape, SHAPES)}` : `must be a shape name. Got ${shown(shape)}.`} Shapes are ${listWords([...SHAPES])}.`);
+      } else {
+        checkShapeSize(shape, item.size, at(base, 'size'));
+      }
+      if (item.color !== undefined) checkColor(item.color, at(base, 'color'));
+      if (item.scale !== undefined) report(at(base, 'scale'), "is only for models. A shape's size sets its dimensions.");
+      return;
+    }
+    if (item.color !== undefined) report(at(base, 'color'), 'is only for shapes. A model has its own colors, and a hotspot is invisible.');
+    if (model !== undefined) {
+      checkAsset(model, at(base, 'model'), 'model');
+      if (item.size !== undefined) {
+        report(at(base, 'size'), 'is only for shapes and hotspots. A model gets its size from its file; use scale to change it.');
+      }
+    } else if (furniture) {
+      report(base, "needs a shape, such as { shape: 'box', size: [1.2, 0.75, 0.7], position: [0, 0.375, -1.4] }, or a model.");
+    } else if (item.size === undefined) {
+      report(at(base, 'size'), "is needed: this object has no model or shape, so it's a hotspot, an invisible box. Give it a size: [width, height, depth] in metres, such as [0.4, 0.3, 0.1]. For something visible, add a shape, such as shape: 'box'.");
+    } else {
+      checkVec3(item.size, at(base, 'size'), { example: '[0.4, 0.3, 0.1]', unit: '(width, height and depth in metres)', positive: true });
+    }
+    if (item.scale !== undefined) checkScale(item.scale, at(base, 'scale'));
+  };
 
   if (!isObject(scene)) {
     report('scene', `scene.js must export scene as an object, such as: export const scene = { scenes: [ ... ] }. Got ${shown(scene)}.`);
@@ -364,6 +431,27 @@ export function validateScene(scene, { fileExists, addonNames } = {}) {
       }
       if (room.wallColor !== undefined) checkColor(room.wallColor, at(base, 'room.wallColor'));
       if (room.floorColor !== undefined) checkColor(room.floorColor, at(base, 'room.floorColor'));
+      listOf(room.furniture, at(base, 'room.furniture'), "[{ shape: 'box', size: [1.2, 0.75, 0.7], position: [0, 0.375, -1.4] }]").forEach((item, k) => {
+        const itemBase = at(base, `room.furniture[${k}]`);
+        if (!isObject(item)) {
+          report(itemBase, `must be an object, such as { shape: 'box', size: [1.2, 0.75, 0.7], position: [0, 0.375, -1.4] }. Got ${shown(item)}.`);
+          return;
+        }
+        for (const key of Object.keys(item)) {
+          if (key === 'id' || key === 'abilities' || key === 'hidden') {
+            report(at(itemBase, key), "isn't a furniture field. Furniture is part of the room and can't be targeted; to give it an id or abilities, make it an object in objects.");
+          } else if (!FIELDS.furniture.includes(key)) {
+            report(at(itemBase, key), `"${key}" isn't a field here.${suggest(key, FIELDS.furniture)} Fields here: ${FIELDS.furniture.join(', ')}.`);
+          }
+        }
+        checkLook(item, itemBase, true);
+        if (item.position === undefined) {
+          report(at(itemBase, 'position'), 'is needed: [x, y, z] in metres from the calibration spot. A shape is centered on it, such as [0, 0.375, -1.4] for a table 0.75 m tall.');
+        } else {
+          checkVec3(item.position, at(itemBase, 'position'), { example: '[0, 0.375, -1.4]' });
+        }
+        if (item.rotation !== undefined) checkVec3(item.rotation, at(itemBase, 'rotation'), { example: '[0, 90, 0]', unit: 'in degrees' });
+      });
     } else {
       unknownFields(room, FIELDS.modelRoom, at(base, 'room'));
       checkAsset(room.model, at(base, 'room.model'), 'model');
@@ -464,23 +552,13 @@ export function validateScene(scene, { fileExists, addonNames } = {}) {
       if (!isId(object.id)) {
         report(at(objectBase, 'id'), `must be a kebab-case id: lowercase letters and digits joined by hyphens, such as 'brass-key'. Got ${shown(object.id)}.`);
       }
-      if (object.model !== undefined) {
-        checkAsset(object.model, at(objectBase, 'model'), 'model');
-        if (object.size !== undefined) {
-          report(at(objectBase, 'size'), 'is only for hotspots (objects without a model). A model gets its size from its file; use scale to change it.');
-        }
-      } else if (object.size === undefined) {
-        report(at(objectBase, 'size'), "is needed: this object has no model, so it's a hotspot, an invisible box. Give it a size: [width, height, depth] in metres, such as [0.4, 0.3, 0.1].");
-      } else {
-        checkVec3(object.size, at(objectBase, 'size'), { example: '[0.4, 0.3, 0.1]', unit: '(width, height and depth in metres)', positive: true });
-      }
+      checkLook(object, objectBase, false);
       if (object.position === undefined) {
         report(at(objectBase, 'position'), 'is needed: [x, y, z] in metres from the calibration spot, such as [0, 1, -1.5] for 1.5 m ahead and 1 m up.');
       } else {
         checkVec3(object.position, at(objectBase, 'position'));
       }
       if (object.rotation !== undefined) checkVec3(object.rotation, at(objectBase, 'rotation'), { example: '[0, 90, 0]', unit: 'in degrees' });
-      if (object.scale !== undefined) checkScale(object.scale, at(objectBase, 'scale'));
       if (object.hidden !== undefined) checkBoolean(object.hidden, at(objectBase, 'hidden'));
       if (object.abilities === undefined) return;
 

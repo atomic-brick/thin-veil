@@ -79,6 +79,15 @@ These come from the specs the other windows had pushed by Nov 30. The space foll
 - structure.md describes `scene.js` as one space. It's now `export const scene = { title, notice, calmMode, walking, addons, scenes: [...] }`, and each scene has its own id, title, room, objects and sounds.
 - The README's device checklist could add: the space renders on iOS Safari and Android Chrome, sound starts after the Start tap, captions show with the phone on silent, holding and using work by touch, and a scanned room lines up after calibrating.
 
+## Built-in shapes
+
+Objects and plain-room furniture can be `{ shape, size, color }` instead of a `.glb`. This adds no new events or options.
+
+- **Scene check:** nothing extra to do. `validateScene` checks shapes and furniture, and calls `fileExists` only for real files, including furniture models.
+- **App interview:** when the developer has no model files, the interview can offer shapes. `shape`, `size`, `color` and `furniture` are in the JSDoc types it reads. Its abilities list (pick up, accept, turn, open and clue) is also missing `use`.
+- **Apps:** the escape room and Fire Drill can use shapes for anything that has no model yet, and swap in a `.glb` later. A shape's position is its center, while a model's is its origin, which is often its bottom center, so the y changes in the swap.
+- **Steering:** tech.md says models are `.glb`. Shapes are now the other option, so an app can be built and played before it has any assets.
+
 ## Not tested here
 
 Real phones, sensors, the camera hand, sound you can hear (the demo's sound is silent), frame rate on a mid-range phone, and the 360° background and positional sound on phones. The headless browser runs with software WebGL, so it shows that everything works, not how fast.
@@ -90,3 +99,4 @@ Real phones, sensors, the camera hand, sound you can hear (the demo's sound is s
 - **Verified vendoring.** The Three.js tarball's sha512 matched the npm registry's `integrity` before anything was copied, and `tests/space-vendor.test.mjs` pins each file's sha256 (`8742b28`).
 - **A browser test without a browser test framework.** The checks skip `tests/fixtures/`, so `tests/space-demo.test.mjs` runs the CSP, inline, paths and imports checks on the demo page; the failing first run printed the import map's correct hash. `headless.mjs` drives headless Edge over the DevTools protocol, using Node's built-in `WebSocket` and the repo's own server, and the demo's scripted run passed 63 checks there. Kiro read screenshots to check the lighting, the reticle and outline, and the held key. A first version that used `--dump-dom` stopped returning results once the checks waited for animation frames, which led to the rewrite.
 - **Tests that pushed back.** Two expectations in the ability tests were wrong, not the code: a chest that had already taken its key can't be targeted, and `object:used` at 16 ms frames goes out every 112 ms, so 36 times in 4 seconds.
+- **Shapes follow-up.** The user asked for shapes after PR #7 merged. Kiro added them to this spec first (`1094048`), then built them on `feature/space-shapes`. A pure test poses each unit shape's corners the way Three.js does, scale and then rotation, to check that sizes and plane facings come out right. The demo's scripted run grew to 75 checks, with furniture, a ball, a bin, a lever and a poster made only of shapes.

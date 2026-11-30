@@ -115,6 +115,17 @@ What must not happen:
 9.4 The sound setting SHALL be named `sound`. WHEN `ui:setting-changed` arrives with `name: 'sound'` THEN the space SHALL mute (value `false`) or unmute (value `true`). WHEN `settings.sound` is `false` at start THEN the space SHALL start muted.
 9.5 WHILE the tab is hidden, sound SHALL be paused.
 
+## 11. Built-in shapes
+
+**User story:** As a developer, I want simple shapes instead of model files, so I can build and play an app before any models exist.
+
+11.1 An object MAY have a `shape` ('box', 'cylinder', 'sphere' or 'plane') with a `size` [x, y, z] in metres and an optional `color` ('#rrggbb'), instead of a `model`. Its `position` is the shape's center, as for a hotspot.
+11.2 A plain room MAY have `furniture`: a list of items that are part of the room, each a shape or a model, with a `position` and an optional `rotation`, and a `scale` for models. Furniture SHALL NOT be targetable.
+11.3 A box, a cylinder and a sphere SHALL fill their `size`: a cylinder stands along y, with x and z as its widths, and a sphere with unequal sizes is stretched. A plane SHALL have exactly one size of 0, across its flat side, and SHALL be visible from both sides.
+11.4 Shape objects SHALL work like model objects with every ability, targeting, the held-object view, `show` and `hide`, and sounds with `at`. A shape turns and swings about its center.
+11.5 WHEN `validateScene` runs THEN it SHALL also report: an unknown shape, with the closest name; an object or furniture item with both `model` and `shape`, or furniture with neither; a shape without a valid `size`; a plane without exactly one 0 in its `size`; `color` without a `shape`; and `scale` on a shape.
+11.6 The README and the demo scene SHALL use shapes, and the demo's scripted check SHALL target, use and hold shape objects.
+
 ## 10. Tests and notes
 
 10.1 Scene validation, the ability state machine (including holds and use progress), targeting math, walking bounds and animation timing SHALL be pure files in `sdk/space/core/`, tested in `tests/space-*.test.mjs` with `node:test`, including what must not trigger.

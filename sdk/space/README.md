@@ -56,7 +56,31 @@ export const scene = {
 };
 ```
 
-Metres and degrees. The origin is the spot where the player calibrates, on the floor, with −Z ahead. Paths start with `assets/` and are relative to the app folder. An object without a `model` is a hotspot: an invisible box of `size` with a small marker.
+Metres and degrees. The origin is the spot where the player calibrates, on the floor, with −Z ahead. Paths start with `assets/` and are relative to the app folder. An object with neither a `model` nor a `shape` is a hotspot: an invisible box of `size` with a small marker.
+
+### Shapes instead of models
+
+An object, or a piece of furniture in a plain room, can be a built-in shape instead of a `.glb`, so an app works before it has any model files:
+
+```js
+room: {
+  size: [4, 2.6, 4],
+  furniture: [
+    { shape: 'box', size: [1.2, 0.75, 0.7], position: [0, 0.375, -1.4], color: '#6b4f36' }, // a table
+    { shape: 'plane', size: [1.6, 0, 1.1], position: [0, 0.005, 0], color: '#7a2f2f' },    // a rug
+  ],
+},
+objects: [
+  { id: 'ball', shape: 'sphere', size: [0.14, 0.14, 0.14], position: [0, 0.82, -1.4], color: '#2f6fd6', abilities: { pickUp: true } },
+  { id: 'lever', shape: 'box', size: [0.3, 0.05, 0.04], position: [-1, 1.5, -1.96], abilities: { turn: { steps: 4 } } },
+],
+```
+
+- The shapes are `box`, `cylinder`, `sphere` and `plane`. `size` is `[x, y, z]` in metres. A cylinder stands along y, and a cylinder or sphere with unequal sizes is stretched.
+- A plane has exactly one size of 0, across its flat side: `[1.6, 0, 1.1]` lies flat, `[0.6, 0.4, 0]` faces ahead, and `[0, 0.5, 0.4]` faces sideways. It shows from both sides.
+- A shape is centered on its `position`, like a hotspot, so a table 0.75 m tall has a y of 0.375. It also turns and swings about its center. For a door on a hinge, use a model with its origin at the hinge, or slide it open with `open: { slide }`.
+- `color` is optional, `'#rrggbb'`, and grey by default. `scale` is for models only: a shape's `size` sets its dimensions.
+- Shape objects work like model objects with every ability, targeting, the held view, `show` and `hide`, and sounds. Furniture is part of the room and can't be targeted. To make a piece of furniture do something, make it an object, with an id.
 
 ## What the player can do
 
@@ -123,8 +147,8 @@ A scan shows your room to everyone who opens the app, because the site is public
 ## Files
 
 - `index.js`: the public API.
-- `core/`: pure logic, tested in Node: `scene-format.js` (types, defaults, `validateScene`), `abilities.js` (the ability state machine, holds and use progress), `targeting.js`, `room.js`, `motion.js` and `math.js`.
-- `web/`: browser code: `space.js` (`createSpace`), `build.js` (rooms, lights, models, freeing them), `overlay.js` (reticle, outline, the held object) and `sound.js`.
+- `core/`: pure logic, tested in Node: `scene-format.js` (types, defaults, `validateScene`), `abilities.js` (the ability state machine, holds and use progress), `shapes.js` (the built-in shapes and their sizes), `targeting.js`, `room.js`, `motion.js` and `math.js`.
+- `web/`: browser code: `space.js` (`createSpace`), `build.js` (rooms, furniture, lights, models and shapes, and freeing them), `overlay.js` (reticle, outline, the held object) and `sound.js`.
 
 ## Testing
 

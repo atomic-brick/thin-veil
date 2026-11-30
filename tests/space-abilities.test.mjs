@@ -366,3 +366,33 @@ test('a long frame counts as 0.1 s, and the game ending stops progress', () => {
   markEnded(state);
   assert.deepEqual(play(state, { start: 5016, duration: 3000, targetId: 'bin-fire', hand: touch }).events, []);
 });
+
+test('shape objects work through every ability like model objects', () => {
+  const workshop = {
+    id: 'workshop',
+    title: 'The workshop',
+    room: { size: [4, 2.6, 4], furniture: [{ shape: 'box', size: [1.2, 0.75, 0.7], position: [0, 0.375, -1.4] }] },
+    objects: [
+      { id: 'ball', shape: 'sphere', size: [0.14, 0.14, 0.14], position: [0, 0.82, -1.4], abilities: { pickUp: true } },
+      { id: 'cube', shape: 'box', size: [0.1, 0.1, 0.1], position: [0.3, 0.8, -1.4], abilities: { pickUp: true } },
+      { id: 'bin', shape: 'cylinder', size: [0.3, 0.4, 0.3], position: [1.2, 0.2, 1.2], abilities: { accept: { accepts: ['ball'], hint: 'The bin takes the ball.' } } },
+      { id: 'lever', shape: 'box', size: [0.3, 0.05, 0.04], position: [-1, 1.5, -1.96], abilities: { turn: { steps: 4 } } },
+      { id: 'hatch', shape: 'box', size: [0.6, 0.05, 0.6], position: [0, 2.57, 0], abilities: { open: { slide: [0.6, 0, 0] } } },
+      { id: 'poster', shape: 'plane', size: [0, 0.5, 0.4], position: [1.99, 1.5, -0.6], abilities: { clue: { text: 'Turn the lever twice.' } } },
+      { id: 'puddle', shape: 'plane', size: [0.5, 0, 0.5], position: [-1, 0.006, 0], abilities: { use: { items: ['cube'], seconds: 1, wrongHint: 'Use the cube.' } } },
+    ],
+  };
+  assert.deepEqual(validateScene({ scenes: [workshop] }), []);
+  const state = createAbilityState(workshop);
+  assert.deepEqual(targetableIds(state), ['ball', 'cube', 'bin', 'lever', 'hatch', 'poster', 'puddle'], 'furniture is never an object, so it is never a target');
+  assert.deepEqual(names(handleGesture(state, 'tapped', 'lever')), ['object:turned']);
+  assert.deepEqual(names(handleGesture(state, 'tapped', 'hatch')), ['object:opened']);
+  assert.equal(handleGesture(state, 'tapped', 'poster').events[0].detail.kind, 'clue');
+  assert.deepEqual(names(handleGesture(state, 'held', 'ball')), ['object:picked']);
+  assert.equal(handleGesture(state, 'tapped', 'puddle').events[0].detail.hint, 'Use the cube.');
+  assert.deepEqual(handleGesture(state, 'tapped', 'bin').events[0], { name: 'object:accepted', detail: { id: 'bin', item: 'ball' } });
+  handleGesture(state, 'held', 'cube');
+  handleGesture(state, 'held', 'puddle');
+  const { events } = play(state, { duration: 1100, targetId: 'puddle', hand: touch });
+  assert.equal(events.at(-1).name, 'object:completed');
+});
