@@ -1,0 +1,61 @@
+# Fire Drill: design
+
+## Approach
+
+`scene.js` defines the room once, as a `room` constant with its furniture, and three scenes that reuse it, each with its own objects and endings. It uses the scene format from `sdk/space/core/scene-format.js`, plus `endings` from the integration pull request. `main.js` adds each scenario's rules with the helpers from `sdk/events/` (`on`, `show`, `hide`, `open` and `endGame`), and a small timer for the flame pulse. The SDK already provides walking, the scenario menu and the session report.
+
+## Room
+
+5 × 2.8 × 5 m, centered on the calibration spot. The player faces −Z at the start.
+
+| Where | What |
+|---|---|
+| Ahead, on the −Z wall | The counter with the stove and its knob, the water jug and the pan lid. The fire blanket hangs beside it. |
+| Right, on the +X wall | The door, with the extinguisher on the wall beside it. |
+| Left, on the −X wall | The desk with the bin beside it, a wall socket by the desk, and the breaker box above. |
+
+Light office walls and a grey floor, a red extinguisher, and orange and yellow flames. Default lighting.
+
+## How each step uses the SDK
+
+- **Pull:** the pin is a small cylinder with `open: { slide }` on a mounted extinguisher that has no abilities. A held object moves to the held view, and the format has no parent field, so the pin can't stay on the extinguisher once it's picked up. So Pull comes first, at the wall. On `object:opened` for the pin, `main.js` hides the pin and the mounted extinguisher, and shows the pickable `extinguisher`, which starts hidden in the same place.
+- **Aim, Squeeze, Sweep:** the fire's target is a box at the base of the flames, with `use: { items: ['extinguisher'], seconds: 4, sweep: true, wrongHint }` and a clue. Sweep only counts while the camera sees the hand, so touch and mouse players just hold.
+- **Shrinking flames:** each fire has three flame shapes, which are objects with no abilities, so `main.js` can hide them. `object:used` gives the progress.
+- **Wrong choices:** `use`'s `wrongHint` and `accept`'s `hint` both emit `object:rejected` and `hint:shown`, so the session report counts a mistake.
+- **Grease fire:** the pan has `accept: { accepts: ['fire-blanket', 'pan-lid'], hint }`. An accepted item is used up, so `main.js` shows a matching cover shape on the pan. The knob has `turn: { steps: 2 }`, where `value` 1 is off.
+- **Electrical fire:** the breaker box's cover has `open: { slide }`, and the switch has `turn: { steps: 2 }` and starts hidden. While the power is on, the fire is `socket-fire-live`, with only a clue. When the switch is off, `main.js` swaps it for `socket-fire`, which has `use`.
+- **Pulse:** every 0.6 seconds, `main.js` swaps each burning fire's two tip shapes with `show` and `hide`. It skips the pulse when `settings.reduceMotion` is on, and stops it when the fire is out.
+
+```js
+on('object:opened', 'pin', () => { hide('pin'); hide('extinguisher-mount'); show('extinguisher'); });
+on('object:used', 'bin-fire', ({ progress }) => {
+  if (progress >= 1 / 3) hide('bin-flame-outer');
+  if (progress >= 2 / 3) hide('bin-flame-middle');
+});
+on('object:completed', 'bin-fire', () => { hide('bin-flame-inner'); hide('bin-fire'); endGame('win'); });
+```
+
+## Endings
+
+Every ending has `delaySeconds: 0`. Timeouts only happen in pressure mode.
+
+| Scenario | Win: "Fire out" | Timeout: "Time's up" |
+|---|---|---|
+| Small fire | You pulled the pin, aimed at the base, squeezed and swept. The bin fire is out. | Take your time: pull the pin, aim at the base of the fire, then squeeze and sweep. |
+| Kitchen grease fire | You smothered the pan instead of using water, and turned off the heat. | Cover the pan with the lid or the fire blanket, then turn off the heat. Never use water. |
+| Electrical fire | You cut the power first, then used the CO2 extinguisher, not water. | Switch off the power at the breaker box first, then use the CO2 extinguisher. |
+
+## Gaps in the SDK, and dependencies
+
+- **Calm by default:** `sdk/ui/core.js` starts calm mode off, every app on the site shares the player's settings, and the toggle is called "Calm mode". No app can start in calm mode or rename the toggle. Until the SDK can, Fire Drill has no timer and no toggle (5.3).
+- **Endings per scenario:** this spec assumes the integration pull request lets each scene set its own `endings`. If it's only per app, the win texts can't name each scenario's steps.
+- **No cones or animation:** the flames are stretched spheres, and the pulse is `main.js` swapping shapes.
+- **Aiming wrong:** nothing happens when the extinguisher is used on nothing, so there's no event for a hint. The target is only the base, and tapping the fire shows the tip.
+- **Water on the bin fire:** water does work on a paper fire, so the hint only points to the extinguisher. It still counts as a mistake, because every `wrongHint` does.
+- **Electrical fire:** before the power is off, the fire has no `use`, so offering water does nothing there.
+- **`sdk/index.js`** (Dec 1) creates the space, the rule helpers and the settings `main.js` reads. The app files wait for it.
+
+## Testing
+
+- `tests/fire-drill.test.mjs` imports `scene.js` and `validateScene`. It checks that there are no problems, that every scene has the shared room, and the ids, abilities, texts and endings of each scenario.
+- By hand, for each scenario: on desktop with the mouse, on a phone with touch and with the hand, seated with the hold-to-walk button, and with reduce motion on.
