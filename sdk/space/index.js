@@ -4,3 +4,4 @@
 
 export { createSpace } from './web/space.js';
 export { validateScene, formatProblems } from './core/scene-format.js';
+export { walkingArea } from './core/room.js';
