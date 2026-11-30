@@ -10,7 +10,7 @@ Every task waits for `sdk/index.js`. Tasks that set `endings` or the timer also 
 - [x] 6. `apps/fire-drill/README.md`: what the app is, how to play each scenario, and real models and sounds as optional later upgrades. (8.3)
 - [x] 7. "Kitchen grease fire" in `scene.js`, with its tests. (3.1, 3.3, 3.4, 7.1, 8.2)
 - [ ] 8. "Kitchen grease fire" rules in `main.js`: the cover and the win. (3.2, 3.5)
-- [ ] 9. Optional: "Electrical fire" in `scene.js`, with its tests. (4.1, 4.2, 4.4, 4.6, 7.1, 8.2)
+- [x] 9. Optional: "Electrical fire" in `scene.js`, with its tests. (4.1–4.4, 4.6, 7.1, 8.2)
 - [ ] 10. Optional: "Electrical fire" rules in `main.js`: the switch inside the box, the swap to `socket-fire`, and the win. (4.2, 4.3, 4.5)
 - [x] 11. Pressure mode in `scene.js`: the timer addon with 90 seconds and its optional "Pressure mode" switch, off by default, with no `calmMode`. Add its checks to the tests. (5.1–5.5, 8.2)
 - [ ] 12. Run `npm test` and `npm run check`, and play each scenario by hand: mouse, touch, hand, seated and reduce motion. (6.4, 7.2, 8.4)

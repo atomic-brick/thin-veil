@@ -34,12 +34,18 @@ The pan on the stove is on fire. Pick up the pan lid or the fire blanket and off
 
 ### Electrical fire
 
-Planned, if time allows: cut the power at the breaker box, then use the CO2 extinguisher on the socket, not water.
+A wall socket by the desk is on fire. Cut the power first, then use the CO2 extinguisher:
+
+1. Tap the cover on the breaker box, on the left wall, to slide it open. Then tap the switch behind it to turn the power off. The switch is upright when the power is on and lies flat when it's off.
+2. While the power is on, the fire can't be put out, and tapping it says to switch off the power first.
+3. With the power off, pull the pin on the CO2 extinguisher (the black sign above it marks it), pick it up, and put the fire out with PASS, as in "Small fire".
+
+Water is the wrong choice here too: once the power is off, the fire refuses the water jug with a calm hint.
 
 ## Files
 
 - `scene.js`: the room, and each scenario's objects, abilities and endings, as plain data. Done.
-- `main.js`: the rules, such as swapping in the extinguisher once the pin is out, shrinking the flames, covering the pan and the wins. Not built yet: it waits for `sdk/index.js`.
+- `main.js`: the rules, such as swapping in the extinguisher once the pin is out, shrinking the flames, covering the pan, showing the breaker switch, swapping the live fire for the one the extinguisher works on, and the wins. Not built yet: it waits for `sdk/index.js`.
 - `index.html` and `style.css`: the page. Not built yet, for the same reason.
 - `assets/`: empty. Everything is built-in shapes, and there are no sounds in this version.
 

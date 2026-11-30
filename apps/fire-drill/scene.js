@@ -39,6 +39,7 @@ const WATER_JUG = { shape: 'cylinder', size: [0.14, 0.24, 0.14], position: [-0.6
 const PAN = { shape: 'cylinder', size: [0.28, 0.06, 0.28], position: [0.5, 0.95, -2.2], color: '#424242' };
 const PAN_LID = { shape: 'cylinder', size: [0.3, 0.02, 0.3], position: [-0.05, 0.91, -2.2], color: '#9e9e9e' };
 const STOVE_KNOB = { shape: 'box', size: [0.03, 0.09, 0.03], position: [0.5, 0.75, -1.88], color: '#212121' };
+const CO2_CLUE = 'CO2 extinguisher: safe on electrical fires.';
 
 /** @type {import('../../sdk/space/core/scene-format.js').SceneFile} */
 export const scene = {
@@ -133,6 +134,72 @@ export const scene = {
         // Scenery in this scenario.
         { id: 'extinguisher-mount', ...EXTINGUISHER },
         { id: 'pin', ...PIN },
+      ],
+    },
+    {
+      id: 'electrical-fire',
+      title: 'Electrical fire',
+      room,
+      endings: {
+        win: { title: 'Fire out', text: 'You cut the power first, then used the CO2 extinguisher, not water.' },
+        timeout: { title: "Time's up", text: 'Switch off the power at the breaker box first, then use the CO2 extinguisher.' },
+        delaySeconds: 0,
+      },
+      objects: [
+        // The CO2 extinguisher has its own pin, pulled at the wall as in
+        // "Small fire". A black sign above it marks it as CO2, and tapping it
+        // on the wall says what it is.
+        { id: 'extinguisher-mount', ...EXTINGUISHER, abilities: { clue: { text: CO2_CLUE } } },
+        { id: 'pin', ...PIN, abilities: { open: { slide: [-0.15, 0, 0] } } },
+        { id: 'extinguisher', ...EXTINGUISHER, hidden: true, abilities: { pickUp: true, clue: { text: CO2_CLUE } } },
+        { id: 'co2-sign', shape: 'box', size: [0.02, 0.12, 0.2], position: [2.485, 1.35, 0.1], color: '#212121' },
+
+        // Power first. The cover slides along the wall off the breaker box,
+        // and main.js then shows the switch behind it. The switch is a lever
+        // on the wall: upright is on, and a quarter turn lays it flat, which
+        // is off: value 1 or 3.
+        { id: 'breaker-cover', shape: 'box', size: [0.02, 0.4, 0.3], position: [-2.43, 1.5, 1.2], color: '#9aa0a6', abilities: { open: { slide: [0, 0, 0.35] } } },
+        { id: 'breaker-switch', shape: 'box', size: [0.03, 0.14, 0.03], position: [-2.41, 1.5, 1.2], color: '#e53935', hidden: true, abilities: { turn: { steps: 4, axis: 'x' } } },
+
+        // The fire at the wall socket. While the power is on, it's the live
+        // fire, which only shows a clue, so nothing can put it out. When the
+        // switch is off, main.js swaps it for the fire the extinguisher works
+        // on, and turns it back if the power goes on again.
+        {
+          id: 'socket-fire-live',
+          shape: 'box',
+          size: [0.06, 0.12, 0.14],
+          position: [-2.46, 0.38, 0.5],
+          color: '#e65100',
+          abilities: { clue: { text: 'Switch off the power at the breaker box first.' } },
+        },
+        {
+          id: 'socket-fire',
+          shape: 'box',
+          size: [0.06, 0.12, 0.14],
+          position: [-2.46, 0.38, 0.5],
+          color: '#e65100',
+          hidden: true,
+          abilities: {
+            use: { items: ['extinguisher'], seconds: 4, sweep: true, wrongHint: 'Never use water on an electrical fire.' },
+            clue: { text: 'Aim at the base of the fire, then squeeze and sweep.' },
+          },
+        },
+        // The flames shrink as in "Small fire", and the two tips pulse.
+        { id: 'socket-flame-outer', shape: 'sphere', size: [0.2, 0.34, 0.2], position: [-2.4, 0.58, 0.5], color: ORANGE },
+        { id: 'socket-flame-middle', shape: 'sphere', size: [0.14, 0.26, 0.14], position: [-2.4, 0.54, 0.5], color: AMBER },
+        { id: 'socket-flame-inner', shape: 'sphere', size: [0.08, 0.18, 0.08], position: [-2.4, 0.5, 0.5], color: YELLOW },
+        { id: 'socket-flame-tip-a', shape: 'sphere', size: [0.07, 0.14, 0.07], position: [-2.4, 0.78, 0.51], color: AMBER },
+        { id: 'socket-flame-tip-b', shape: 'sphere', size: [0.07, 0.12, 0.07], position: [-2.4, 0.76, 0.49], color: ORANGE, hidden: true },
+
+        // The wrong choice.
+        { id: 'water-jug', ...WATER_JUG, abilities: { pickUp: true } },
+
+        // Scenery in this scenario.
+        { id: 'fire-blanket', ...FIRE_BLANKET },
+        { id: 'pan', ...PAN },
+        { id: 'pan-lid', ...PAN_LID },
+        { id: 'stove-knob', ...STOVE_KNOB },
       ],
     },
   ],

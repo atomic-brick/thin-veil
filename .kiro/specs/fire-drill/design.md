@@ -23,7 +23,8 @@ Light office walls and a grey floor, a red extinguisher, and orange and yellow f
 - **Shrinking flames:** each fire has three flame shapes, which are objects with no abilities, so `main.js` can hide them. `object:used` gives the progress.
 - **Wrong choices:** `use`'s `wrongHint` and `accept`'s `hint` both emit `object:rejected` and `hint:shown`, so the session report counts a mistake.
 - **Grease fire:** the pan has `accept: { accepts: ['fire-blanket', 'pan-lid'], hint }`. An accepted item is used up, so `main.js` shows a matching cover shape on the pan. The knob is an upright lever with `turn: { steps: 4 }`: each step is a quarter turn, so it lies flat, which is off, when `value` is 1 or 3. A turn with 2 steps would be a half turn, and a centered shape looks the same after one.
-- **Electrical fire:** the breaker box's cover has `open: { slide }`, and the switch is a lever like the knob, with `turn: { steps: 4 }`, and starts hidden. While the power is on, the fire is `socket-fire-live`, with only a clue. When the switch is off, `main.js` swaps it for `socket-fire`, which has `use`.
+- **Electrical fire:** the CO2 extinguisher is the "Small fire" one with its own pin, a clue on the mounted and the pickable extinguisher, and a black `co2-sign` above it on the wall, which stays when the extinguisher is picked up. The breaker box's cover has `open: { slide: [0, 0, 0.35] }`, which slides it 0.35 m along the wall off the box. The switch behind it starts hidden, and is an upright lever like the knob, with `turn: { steps: 4, axis: 'x' }`. The knob faces the player and turns about z, and the switch is on the left wall, so it turns about x.
+  - **Fire:** while the power is on, the fire is `socket-fire-live`, with only a clue. `main.js` swaps it for `socket-fire`, which has `use` and a clue, when the switch is off (`value` 1 or 3), and swaps back when it's on again (0 or 2).
 - **Pressure mode:** `addons: { timer: { seconds: 90, optional: { label: 'Pressure mode', default: false } } }`. The start screen shows the switch, off by default, and the SDK saves it for this app only. While it's off there's no countdown. While it's on, every `scene:loaded` starts a full 90 seconds. Fire Drill doesn't set `calmMode`, so the start screen doesn't offer calm mode.
 - **Pulse:** every 0.6 seconds, `main.js` swaps each burning fire's two tip shapes with `show` and `hide`. It skips the pulse when `settings.reduceMotion` is on, and stops it when the fire is out.
 
@@ -52,7 +53,8 @@ Each scene sets its own `endings` in its scene entry, which would override app-l
 - **No cones or animation:** the flames are stretched spheres, and the pulse is `main.js` swapping shapes.
 - **Aiming wrong:** nothing happens when the extinguisher is used on nothing, so there's no event for a hint. The target is only the base, and tapping the fire shows the tip.
 - **Water on the bin fire:** water does work on a paper fire, so the hint only points to the extinguisher. It still counts as a mistake, because every `wrongHint` does.
-- **Electrical fire:** before the power is off, the fire has no `use`, so offering water does nothing there.
+- **Electrical fire, power on:** the live fire has no `use` and no `accept`, so offering it water or the extinguisher only shows its clue, and the report doesn't count a mistake. Only `wrongHint` and `accept`'s `hint` count one, and either would also make the extinguisher work on the live fire.
+- **Electrical fire, the held extinguisher:** the SDK can't target an object the player holds, so the extinguisher's clue shows on the wall, and again if the player puts it back, but not in hand.
 - **`sdk/index.js`** (Dec 1) creates the space, the rule helpers and the settings `main.js` reads. The app files wait for it.
 
 ## Testing

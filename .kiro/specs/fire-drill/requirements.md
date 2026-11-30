@@ -44,8 +44,8 @@ The app files wait for `sdk/index.js`. Per-scene `endings` and the timer addon's
 - 4.1 The app SHALL include this scenario only if scenarios 1 and 2 are done by Dec 2 evening, as product.md says.
 - 4.2 The scene SHALL start with a fire at a wall socket by the desk. The breaker box's cover SHALL slide open when tapped, and WHEN it opens THEN `main.js` SHALL show the switch inside.
 - 4.3 The switch SHALL turn between on and off, starting on. WHILE the power is on, the extinguisher SHALL NOT put the fire out, and tapping the fire SHALL show "Switch off the power at the breaker box first."
-- 4.4 The extinguisher SHALL have the same pin as in requirement 2.2, and WHEN the player taps it, on the wall or in hand, THEN the app SHALL show "CO2 extinguisher: safe on electrical fires."
-- 4.5 WHEN the power is off THEN the player SHALL put the fire out with PASS, as in 2.4 and 2.7, and WHEN it's out THEN `main.js` SHALL end the game with a win.
+- 4.4 The extinguisher SHALL have the same pin as in requirement 2.2, and a black sign on the wall above it that marks it as CO2. WHEN the player taps the extinguisher while it's on the wall THEN the app SHALL show "CO2 extinguisher: safe on electrical fires."
+- 4.5 WHEN the power is off THEN the player SHALL put the fire out with PASS, as in 2.4 and 2.7, tapping the fire SHALL show the clue from 2.5, and WHEN it's out THEN `main.js` SHALL end the game with a win.
 - 4.6 WHEN the player uses the water jug on the fire after the power is off THEN the app SHALL show "Never use water on an electrical fire.", and the session report SHALL count a mistake.
 
 ## 5. Pressure mode
