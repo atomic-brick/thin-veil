@@ -26,7 +26,7 @@
   - `hand:used`, `hand:lost`, `hint:shown`, smoothed `wristTurn`, with fixture tests
   - _Requirements: 3.2, 4.4, 4.6, 4.7, 6.1, 8.2_
 
-- [ ] 7. Camera and detection in `web.js`
+- [x] 7. Camera and detection in `web.js`
   - Lazy load, GPU then CPU, rear camera or opted-in mirrored webcam, rAF loop at most 30 a second, skip unchanged frames, stop on hidden tab and `stop()`, errors
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 2.1, 2.2, 2.3, 2.4, 2.5_
 

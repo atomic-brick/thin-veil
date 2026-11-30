@@ -255,7 +255,76 @@ export function createGestures(options = {}) {
     reset() {
       s = fresh();
     },
+    /**
+     * Forgets the hand when the camera stops, such as when the tab is hidden.
+     * The low-light tip stays shown if it was, and its count restarts at the next frame.
+     * @returns {HandEvent[]} hand:lost when a hand was visible, so a hold in progress ends
+     */
+    drop() {
+      const events = s.visible ? [event('hand:lost', { held: s.grip === 'held' })] : [];
+      s = { ...fresh(), hinted: s.hinted };
+      return events;
+    },
   };
+}
+
+/** At most this many detections a second. */
+export const DETECT_RATE = 30;
+
+/**
+ * Spaces detections to at most `rate` a second on average, from frame times, so a
+ * 60, 120 or 144 Hz screen doesn't run detection on every frame. A frame up to a few ms
+ * early still counts, so 60 Hz frames give a steady 30 a second despite timer jitter.
+ * After a pause it waits a full interval instead of catching up in a burst.
+ * @param {number} [rate] detections a second
+ * @returns {{ ready: (now: number) => boolean, reset: () => void }} ready(now) is true, and counts a detection, when one may run
+ */
+export function createDetectClock(rate = DETECT_RATE) {
+  const interval = 1000 / rate;
+  const slack = Math.min(4, interval / 4);
+  let due = -Infinity;
+  return {
+    ready(now) {
+      if (now < due - slack) return false;
+      due = Math.max(due + interval, now + interval - slack);
+      return true;
+    },
+    reset() {
+      due = -Infinity;
+    },
+  };
+}
+
+const TOUCH_STILL_WORKS = 'Touch and mouse still work.';
+
+/**
+ * A message for the player that says why hand input couldn't start and what to do.
+ * @param {string} [kind] a DOMException name from getUserMedia, or 'unsupported', 'load' or 'play'
+ * @returns {string}
+ */
+export function cameraErrorMessage(kind) {
+  switch (kind) {
+    case 'NotAllowedError':
+    case 'SecurityError':
+    case 'PermissionDeniedError':
+      return `Hand input: camera access was blocked. Allow the camera for this site in your browser settings, then turn hand mode on again. ${TOUCH_STILL_WORKS}`;
+    case 'NotFoundError':
+    case 'OverconstrainedError':
+    case 'DevicesNotFoundError':
+      return `Hand input: no camera was found. Connect or enable a camera, then turn hand mode on again. ${TOUCH_STILL_WORKS}`;
+    case 'NotReadableError':
+    case 'TrackStartError':
+    case 'AbortError':
+      return `Hand input: the camera is busy or couldn't start. Close other apps or tabs that use it, then turn hand mode on again. ${TOUCH_STILL_WORKS}`;
+    case 'unsupported':
+      return `Hand input: this browser can't use the camera on this page. Open the page over HTTPS in Chrome or Safari to use your hand. ${TOUCH_STILL_WORKS}`;
+    case 'load':
+      return `Hand input: hand tracking couldn't load from vendor/mediapipe/. Check the connection and reload the page. ${TOUCH_STILL_WORKS}`;
+    case 'play':
+      return `Hand input: the camera opened but its video didn't start. Turn hand mode on again. ${TOUCH_STILL_WORKS}`;
+    default:
+      return `Hand input: the camera couldn't start${kind ? ` (${kind})` : ''}. Turn hand mode on again, or reload the page. ${TOUCH_STILL_WORKS}`;
+  }
 }
 
 /**
