@@ -11,7 +11,7 @@ ThinVeil is a browser SDK that turns a phone into a window into a virtual space.
 Developers who want to build phone-based experiences in a virtual space, such as games, tours, training or education, without writing sensor, motion or computer-vision code.
 
 ## Who provides what
-- The developer provides the virtual space (its background, look and objects) and what happens when the player interacts. An app describes its space in `scene.js` and reacts to SDK events in `main.js`.
+- The developer provides the virtual space (its background, look and objects) and what happens when the player interacts. An app describes its space in `scene.js`, as one scene or several, and reacts to SDK events in `main.js`.
 - The SDK provides everything else: the sensors, calibration, movement, hand input and object interaction.
 
 ## Components
@@ -23,9 +23,9 @@ Developers who want to build phone-based experiences in a virtual space, such as
   - hold (pinch and keep): pick up
   - use (wrist turn, or bring to a target while holding): use
   - release (open hand): let go
-- **space:** the virtual space, its background, its objects and the sounds it plays. Object abilities: pick up, accept, turn, open, clue.
+- **space:** the virtual space, its room, background and objects, and the sounds it plays. The room is the built-in room, or a room scanned with a phone app and exported as `.glb`, with its walls set in `scene.js`. An app can have several scenes, and the player picks one from a scenario menu. Object abilities: pick up, accept, turn, open, clue. An object can also reject an item with a hint, which apps hear as `object:rejected`.
 - **events:** the events the SDK reports to apps.
-- **ui:** the SDK's screens: start, calibrate, permission, messages and tips, captions, loading, errors and end.
+- **ui:** the SDK's screens: start, scenario menu, calibrate, permission, messages and tips, captions, loading, errors and end. The end screen can show a session report: time, task steps, mistakes, hints and walking. The player can download it as JSON or CSV on the device, and nothing is sent.
 - **addons:** optional extras, kept separate from the core. An app switches them on in `scene.js`. Two so far: a timer and a watcher character.
 
 ## Hand input and privacy
@@ -64,9 +64,9 @@ Developers who want to build phone-based experiences in a virtual space, such as
 - Keep the scene format and helpers easy to generate and read.
 
 ## Out of scope for this version
-- No server: no backend, accounts, analytics or saved game progress. Only the player's settings are stored, on the device.
+- No server: no backend, accounts, analytics or saved game progress. Only the player's settings are stored, on the device. The session report is saved only when the player downloads it.
 - No camera image on screen and no AR. The space is fully virtual. No WebXR.
-- One player and one space per app. No multiplayer and no moving between scenes.
+- One player per app, and no multiplayer.
 - No physics engine. Objects move only through their abilities.
 - Portrait only on phones. In landscape, the app asks the player to turn the phone upright. Desktop works with any window shape.
 - English only.

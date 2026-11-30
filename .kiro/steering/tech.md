@@ -55,7 +55,7 @@ inclusion: always
 - Pages that need less, such as the landing page, leave out the parts they don't use. No page allows `data:`.
 - No inline scripts other than the import map, and no inline event handlers. No inline CSS: no `<style>` blocks or `style="..."` attributes. All styles go in `.css` files. Setting styles from JavaScript is fine.
 - Never commit secrets anywhere in the repo, including `.kiro/settings`. The app never needs one, because everything it loads is public. Environment variables are for local scripts only.
-- The player's settings are the only thing stored on the device, in localStorage.
+- The player's settings are the only thing stored on the device, in localStorage. The session report is saved only when the player downloads it, as a JSON or CSV file made on the device.
 
 ## Browser support
 - Phones: Safari on iOS 17 or later, and current Chrome on Android. Desktop: current Chrome, Edge, Firefox and Safari. Best effort: Samsung Internet and Firefox on Android.

@@ -43,7 +43,7 @@ Ask these in order. Ask 10 and 11 only when the theme is spooky, such as ghosts,
 
 ## Answers the SDK can't support
 
-Check each answer against product.md, especially "Out of scope for this version", and against what the SDK supports. If an answer needs something outside these, such as physics, multiplayer or a second scene, say so in a sentence or two, suggest the closest thing that works, and ask the developer to change the answer. Never add scene fields or SDK features to make an answer fit.
+Check each answer against product.md, especially "Out of scope for this version", and against what the SDK supports. If an answer needs something outside these, such as physics or multiplayer, say so in a sentence or two, suggest the closest thing that works, and ask the developer to change the answer. Never add scene fields or SDK features to make an answer fit.
 
 ## Summary
 

@@ -19,9 +19,9 @@ thin-veil/
 │   ├── orientation/    looking around, and drag to look with mouse or touch
 │   ├── steps/          step detection, player position, hold-to-walk and keys
 │   ├── hand/           gestures from camera, touch and mouse; the hand marker
-│   ├── space/          scene, rendering, object abilities, actions and sound
+│   ├── space/          scenes, rendering, object abilities, actions and sound
 │   ├── events/         events reported to apps, and the on() helpers
-│   ├── ui/             start screen and settings, messages, tips, captions, errors, end screen
+│   ├── ui/             start screen and settings, scenario menu, messages, tips, captions, errors, end screen
 │   └── addons/
 │       ├── timer/      countdown and deadline
 │       └── watcher/    the watcher character
@@ -71,7 +71,7 @@ thin-veil/
 
 ## Apps
 - Each app folder has `index.html`, `scene.js`, `main.js`, `style.css` and `assets/`.
-- `scene.js` exports a plain object describing the space: the background, lighting, room size, objects (id, model, position, abilities), sounds with captions, the content notice, whether calm mode is offered, and which addons are on, with their settings. It's plain data, with no browser code and no Three.js.
+- `scene.js` exports a plain object describing the space: the background, lighting, the room (the built-in room's size, or a scanned room's `.glb` with its walls), objects (id, model, position, abilities), sounds with captions, the content notice, whether calm mode is offered, and which addons are on, with their settings. An app with several scenes, such as Fire Drill, describes each one there, and the player picks one from the scenario menu. It's plain data, with no browser code and no Three.js.
 - The scene format stays small: only what the apps actually need. Add a field when a real app needs it, not in advance.
 - `main.js` starts the SDK with the scene, listens for events and runs the app's own logic. It uses helpers such as `on('object:accepted', 'lock', () => ...)` and actions such as `show`, `hide`, `open`, `setText` and `endGame('win' | 'lose')`.
 - If the scene is invalid, the page shows which object and field is wrong instead of a blank screen.

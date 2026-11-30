@@ -24,9 +24,9 @@ thin-veil/
 │   ├── orientation/    looking around, and drag to look with mouse or touch
 │   ├── steps/          step detection, player position, hold-to-walk and keys
 │   ├── hand/           gestures from camera, touch and mouse; the hand marker
-│   ├── space/          scene, rendering, object abilities, actions and sound
+│   ├── space/          scenes, rendering, object abilities, actions and sound
 │   ├── events/         events reported to apps, and the on() helpers
-│   ├── ui/             start screen and settings, messages, tips, captions, errors, end screen
+│   ├── ui/             start screen and settings, scenario menu, messages, tips, captions, errors, end screen
 │   └── addons/
 │       ├── timer/      countdown and deadline
 │       └── watcher/    the watcher character
