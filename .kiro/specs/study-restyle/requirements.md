@@ -91,3 +91,23 @@ As a developer, I want the watcher to show a cut-out photo, so a real ghost imag
 
 1. The picture frame's plate SHALL NOT glow.
 2. WHILE an object that accepts an item is locked and the player isn't holding that item THEN its aiming label SHALL read "<Name>: locked, needs the <item>", such as "Study door: locked, needs the brass key". The label SHALL still read "pinch to give the brass key" while the player holds the key.
+
+## 11. A ghost that is scary (new direction)
+
+As a player, I want the ghost to threaten me, and as a developer I want generic watcher settings that do it.
+
+1. WHEN `moveWhenUnseen` is on THEN the watcher SHALL move only while she is more than 50° off the player's look direction, and WHILE she is in view she SHALL freeze, facing the player.
+2. WHEN `jerkyMotion` is on and she moves in view THEN she SHALL move in sudden small snaps, one every 0.3 to 0.8 s, with a slow head tilt, instead of gliding. WHEN reduce motion is on THEN she SHALL NOT snap or tilt, and SHALL NOT move in view at all.
+3. WHEN `stages` are set THEN she SHALL be hidden until the first stage, and at each stage, counted in seconds left, be placed at its position (`'behind'` is 1.2 m behind the player) WHEN that spot and her old spot are out of view. A stage with `calm: false` SHALL be skipped in calm mode.
+4. WHEN `mirror` is set THEN a second figure SHALL show her reflection, placed mirrored behind the mirror plane and drawn over the scene, only while the line from the player's eyes to it crosses the mirror's glass. A stage `'mirror'` SHALL show her only there.
+5. Lights MAY have an `id`, and an action `setLight(id, { intensity, flicker })` SHALL change a light's brightness and flicker at any time. The watcher SHALL emit `watcher:distance { metres }` four times a second while she is in the room.
+6. A sound with `at: 'watcher'` SHALL follow her position, panned in 3D (HRTF).
+
+## 12. The study, haunted (new direction)
+
+1. WHEN the timer has 4:00 left THEN she SHALL appear only in the mirror. At 3:00 she SHALL stand in her far corner, at 1:30 inside the room, and in the last 30 s behind the player. Before 4:00 she SHALL be hidden.
+2. WHILE she is near THEN the candle SHALL dim to 40 percent and flicker harder, the heartbeat SHALL be faster below 3 m, the phone SHALL pulse on each beat, and her whisper and breath SHALL be 3D sounds from her. At random moments the music box SHALL play 3 notes by itself and a book SHALL fall, with a thud.
+3. WHEN time runs out THEN the candle SHALL go out, the view SHALL be black for 1 s, her face SHALL fill the view for 1.5 s with a whisper, and then the ending text SHALL show. With calm mode or reduce motion on, that SHALL be a gentle fade instead. In calm mode there SHALL be no stages after the corner, and no 3D whispers or breath.
+4. The content notice SHALL read "Contains a ghost, darkness and a countdown. One sudden scare if you are caught. Calm mode turns it off."
+
+

@@ -67,6 +67,26 @@ The music box turns (no `pickUp`), so the SDK makes a hold on it a twist. The ke
 - The frame's plate is part of the frame, so it loses its glow.
 - `gesturePhrase` in `sdk/space/core/label.js` says "locked, needs the brass key" for a locked object that accepts an item, unless that item is held.
 
+## Actors can be a photo
+
+`sdk/space/web/actor.js` takes `{ image, height, tint, unlit, alphaTest, billboard }`: a `PlaneGeometry` moved up so its feet are at the origin, scaled to the image's proportions, with an unlit `MeshBasicMaterial` (fogged, alpha-tested, tinted). With `billboard`, the plane turns about the vertical axis in `onBeforeRender`, which three.js calls just before it draws the plane, with the camera that draws it. An actor's alpha cut scales with its opacity. The checks and sizes are pure, in `core/actor-look.js`, and the tests give Node the page's import map so the real three.js builds the figure.
+
+## A scary ghost (watcher addon and small space actions)
+
+- **View.** `core/view.js` (pure): the player's forward direction from the quaternion, the angle to a point, and `inView` (within 50°). `web.js` passes the view's quaternion to the frame.
+- **moveWhenUnseen.** A move waits until the spot she is at, and the spot she is going to, are both out of view. In view she stays, facing the player, turning at once.
+- **jerkyMotion.** A walk from one place to another (when `moveWhenUnseen` is off), in snaps of 0.25 to 0.4 m every 0.3 to 0.8 s (seeded, from a count of snaps), with a slow tilt of up to 10° about her facing axis. `setPose` takes an optional `tilt`. With reduce motion she doesn't walk in view at all: she waits until unseen.
+- **stages.** The watcher keeps its own countdown, from the timer addon's `seconds` (read from `sdk.scene`), started by `calibration:completed` and reset by `scene:loaded`, so it also runs in calm mode, where the timer is hidden. A stage is `{ at, position, calm? }`, with `position` a point, `'behind'`, `'corner'` (her `position`), `'mirror'`, `'hidden'`, or a name in `places`. Stages of `calm: false` are skipped in calm mode.
+- **mirror.** `mirror: { position, facing, size, stands }`. A second actor, with the same look and `overlay: true` (drawn over everything, without depth), is placed at the image of her position across the mirror's plane. It shows only while the line from the eyes to the image crosses the glass. No real reflection.
+- **Proximity.** Lights get an optional `id`, and `setLight(id, { intensity, flicker })` sets a scale for the light's intensity and a flicker. `watcher:distance { metres }` goes out every 250 ms while she is in the room.
+- **3D sound.** An actor look can have an `id`. A sound's `at` can be an actor's id, which `validateScene` allows for `'watcher'` when the scene has the watcher. Its sound is a `PositionalAudio` on a point at her head, with HRTF panning.
+
+## The haunted study
+
+- `scene.js`: the watcher's stages, mirror, `moveWhenUnseen`; `approach: false` (the caught scare replaces the glide); the candle light has an id, and the flame is an object with a flame particle; a hidden `fallen-book` that slides off a shelf; the new sounds.
+- `main.js`: the dimming and flicker from `watcher:distance`, the faster heartbeat and its haptic pulses, 3D breath, the random events, and the caught sequence (two overlays: a black one, and a face drawn with CSS gradients, or the photo when `assets/ghost.png` exists). With calm mode or reduce motion, a gentle fade.
+- **A conflict with steering.** `product.md` says the ghost catches the player "never as a sudden jump scare", and the notice says "no jump scares". The user asked for one sudden scare, with the notice changed, so the code follows the request, and the conflict is reported for the steering to be updated.
+
 ## Testing
 
 `npm test` and `npm run check`. `tests/escape-room.test.mjs` is updated for the new look and the sounds. A scratch script checks the aiming labels with the SDK's `gestureLabel`. The look, the sound and the ghost are checked by hand in a browser. The space demo's headless script only takes pages that follow its `?auto` convention, which the app doesn't, so it isn't run.
