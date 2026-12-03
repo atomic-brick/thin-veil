@@ -30,7 +30,7 @@ import {
  * @param {(look: object) => object | Promise<object>} addActor
  * @param {import('./core.js').CheckedSettings} config  Changed when the photo can't be shown.
  */
-async function makeActor(addActor, config) {
+async function makeActor(addActor, config, extra = {}) {
   if (config.figure) {
     try {
       return await addActor({
@@ -40,6 +40,7 @@ async function makeActor(addActor, config) {
         unlit: true,
         alphaTest: FIGURE_ALPHA_TEST,
         billboard: true,
+        ...extra,
       });
     } catch (error) {
       if (!config.parts) throw error;
@@ -47,10 +48,10 @@ async function makeActor(addActor, config) {
       config.figure = null;
     }
   }
-  if (config.model) return addActor({ model: config.model });
+  if (config.model) return addActor({ model: config.model, ...extra });
   // The halo goes first, so the figure is drawn over it.
   const halo = config.glow ? glowShells(config.glow, figureHeight(config)) : [];
-  return addActor({ parts: [...halo, ...config.parts] });
+  return addActor({ parts: [...halo, ...config.parts], ...extra });
 }
 
 /**
@@ -83,6 +84,18 @@ export async function start(sdk, settings) {
     throw new TypeError('Watcher addon: sdk.space.addActor(look) must return { setPose(pose), remove() }.');
   }
 
+  // Her reflection is a second figure, with the same look, drawn over the scene (see core's reflectionOf).
+  // It follows the first, so if the first fell back on the shapes, so does this.
+  let reflection = null;
+  if (config.mirror) {
+    try {
+      reflection = await makeActor(sdk.space.addActor, config, { overlay: true });
+    } catch (error) {
+      actor.remove();
+      throw error;
+    }
+  }
+
   const player = () => {
     const position = sdk.movement?.getPosition?.();
     return position && Number.isFinite(position.x) && Number.isFinite(position.z) ? position : null;
@@ -90,7 +103,12 @@ export async function start(sdk, settings) {
   const tell = ({ approached }) => {
     if (approached) events.emit('watcher:approached', approached);
   };
-  const show = (pose) => actor.setPose({ position: pose.position, yaw: pose.yaw, opacity: pose.opacity, tilt: pose.tilt ?? 0 });
+  const show = (pose) => {
+    actor.setPose({ position: pose.position, yaw: pose.yaw, opacity: pose.opacity, tilt: pose.tilt ?? 0 });
+    if (reflection && pose.reflection) {
+      reflection.setPose({ position: pose.reflection.position, yaw: pose.reflection.yaw, opacity: pose.reflection.opacity, tilt: pose.tilt ?? 0 });
+    }
+  };
 
   let view = sdk.orientation ?? null;
   /** Where the player looks, as a quaternion, or null when there's no view. It drives the flicker and moveWhenUnseen. */
@@ -123,6 +141,7 @@ export async function start(sdk, settings) {
       cancelAnimationFrame(frameId);
       for (const remove of removers.splice(0)) remove?.();
       actor.remove();
+      reflection?.remove();
     },
     getPose: () => ({ position: [...state.position], yaw: state.yaw, opacity: state.opacity }),
     setOrientation(source) {

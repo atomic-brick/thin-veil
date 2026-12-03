@@ -7,7 +7,7 @@ export const MAX_PHOTO_HEIGHT = 10;
 /** The default alpha test for a photo: a pixel less than half there is cut. */
 export const DEFAULT_ALPHA_TEST = 0.5;
 
-const PHOTO_FIELDS = ['image', 'height', 'tint', 'unlit', 'alphaTest', 'billboard'];
+const PHOTO_FIELDS = ['image', 'height', 'tint', 'unlit', 'alphaTest', 'billboard', 'overlay'];
 const PHOTO_PATH = /^assets\/([a-z0-9][a-z0-9._-]*\/)*[a-z0-9][a-z0-9._-]*\.(png|webp)$/;
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -28,6 +28,7 @@ const shown = (value) => {
  * @property {boolean} [unlit]  True (the default) for a photo that the scene's lights don't change. The scene's fog still does.
  * @property {number} [alphaTest]  From 0 to 1: a pixel less than this there is cut, which keeps the edge clean. Default 0.5.
  * @property {boolean} [billboard]  True (the default) for a plane that always turns to face the camera around the vertical axis, so it is never edge-on. With false, the pose's yaw turns it.
+ * @property {boolean} [overlay]  True for a figure drawn over everything else, with no depth test, such as a reflection in a mirror that the wall would hide. Parts and models can have it too. Default false.
  */
 
 /**
@@ -38,6 +39,7 @@ const shown = (value) => {
 export function actorLookProblem(look) {
   const example = "{ parts: [{ shape: 'sphere', size: [0.2, 0.25, 0.2], position: [0, 1.6, 0] }] }, { model: 'assets/ghost.glb' } or { image: 'assets/ghost.png', height: 1.65 }";
   if (!isObject(look)) return `addActor(look): look must be an object, such as ${example}. Got ${shown(look)}.`;
+  if (look.overlay !== undefined && typeof look.overlay !== 'boolean') return `addActor(look): overlay must be true or false. Got ${shown(look.overlay)}.`;
   const hasParts = Array.isArray(look.parts) && look.parts.length > 0;
   const hasModel = typeof look.model === 'string';
   const hasImage = look.image !== undefined;

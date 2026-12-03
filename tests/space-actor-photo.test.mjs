@@ -195,6 +195,26 @@ test('a pose can tilt the figure about its own front-to-back axis, after the yaw
   assert.equal(actor.figure.rotation.z, 0, 'no tilt by default');
 }));
 
+test('an overlay figure is drawn last and without a depth test, whatever its look', () => withFakePage(async () => {
+  const { OVERLAY_ORDER } = await import('../sdk/space/web/actor.js');
+  const meshesOf = (actor) => { const found = []; actor.figure.traverse((node) => { if (node.isMesh) found.push(node); }); return found; };
+  const photo = await buildActor(look({ overlay: true }));
+  const parts = await buildActor({ overlay: true, parts: [{ shape: 'sphere', size: [0.2, 0.25, 0.2], position: [0, 1.6, 0] }, { shape: 'box', size: [0.2, 0.2, 0.2], position: [0, 1, 0] }] });
+  for (const actor of [photo, parts]) {
+    assert.ok(meshesOf(actor).length > 0);
+    for (const mesh of meshesOf(actor)) {
+      assert.equal(mesh.renderOrder, OVERLAY_ORDER, 'after everything else');
+      assert.equal(mesh.material.depthTest, false, 'with no depth test, so a wall does not hide it');
+    }
+  }
+  const plain = await buildActor(look());
+  assert.equal(meshesOf(plain)[0].renderOrder, 0);
+  assert.equal(meshesOf(plain)[0].material.depthTest, true);
+  assert.match(actorLookProblem({ ...look(), overlay: 'yes' }), /overlay must be true or false/);
+  assert.match(actorLookProblem({ parts: [{}], overlay: 1 }), /overlay must be true or false/);
+  assert.equal(actorLookProblem({ parts: [{ shape: 'box' }], overlay: true }), null);
+}));
+
 test('buildActor says what is wrong with a look before it loads anything, and names a file that is missing', () => withFakePage(async (requested) => {
   await assert.rejects(buildActor({ image: 'assets/ghost.jpg', height: 1 }), (error) => error instanceof TypeError && /must be a \.png or \.webp/.test(error.message));
   await assert.rejects(buildActor({ image: 'assets/ghost.png' }), /height is needed for an image/);

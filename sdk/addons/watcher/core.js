@@ -8,9 +8,11 @@ import {
   stagesProblems, placesProblems, sortStages, createCountdown, startCountdown, stopCountdown, secondsLeft, stageAt, resolveStage,
 } from './core/stages.js';
 
-import { mirrorProblems, normalizeMirror } from './core/mirror.js';
+import { mirrorProblems, normalizeMirror, reflectPoint, seenInGlass, yawFrom, REFLECTION_OPACITY } from './core/mirror.js';
 
-export { GLASS_INSET, mirrorProblems, normalizeMirror, reflectPoint, seenInGlass, yawFrom } from './core/mirror.js';
+export {
+  GLASS_INSET, REFLECTION_HEIGHTS, REFLECTION_OPACITY, mirrorProblems, normalizeMirror, reflectPoint, seenInGlass, yawFrom,
+} from './core/mirror.js';
 
 export {
   BEHIND_DISTANCE, STAGE_NAMES, stagesProblems, placesProblems, sortStages, createCountdown, startCountdown, stopCountdown, secondsLeft, stageAt, resolveStage,
@@ -587,6 +589,28 @@ export function watcherEvent(state, name, detail) {
 }
 
 /**
+ * Her reflection for this frame: a second figure at the image of where she is, across the mirror's plane, seen only while the
+ * line from the player's eyes to it crosses the glass. In the room she is mirrored where she stands. Only in the mirror, she
+ * stands where `mirror.stands` says. Hidden, there is no reflection. It looks at the player. Not a real reflection: the space
+ * draws it over the scene.
+ * @param {WatcherState} state
+ * @param {Ground} player
+ * @param {Vec3} position  Where she is, with her bob.
+ * @param {number} opacity  How solid she is, before the mirror takes some off.
+ * @returns {{ position: Vec3, yaw: number, opacity: number } | null}  null when the watcher has no mirror, or she is nowhere.
+ */
+function reflectionOf(state, player, position, opacity) {
+  const { mirror } = state.settings;
+  if (!mirror || state.stage.mode === 'hidden') return null;
+  const inRoom = state.stage.mode === 'room';
+  const image = reflectPoint(inRoom ? position : mirror.stands, mirror);
+  const seen = seenInGlass(mirror, [player.x, EYE_HEIGHT, player.z], image);
+  // Only in the mirror she doesn't flicker, since nobody looks at her in the room.
+  const solid = inRoom ? opacity : state.opacity * state.settings.opacity;
+  return { position: image, yaw: yawFrom(image, player), opacity: seen ? solid * REFLECTION_OPACITY : 0 };
+}
+
+/**
  * Puts her at the next stage when it has come and she can get there unseen: the spot she goes to, and the spot she leaves,
  * both more than 50° off the look direction. Without moveWhenUnseen and without reduce motion, she walks there instead (and
  * vanishes into a mirror at once). A stage never goes back, and a stage that is skipped (calm mode) is passed over.
@@ -634,7 +658,7 @@ function updateStage(state, { now, player, rotation, inView }) {
  * @param {WatcherState} state  Changed in place.
  * @param {{ now: number, player?: Ground | null, gaze?: number | null, rotation?: import('./core/view.js').Quaternion | null }} input
  *   The frame time, the player's position (or null for the calibration spot), and where the player looks: the angle between the view and her (see gazeAngle), or the view's quaternion. With neither, it can't be told, and she counts as out of view.
- * @returns {{ position: Vec3, yaw: number, opacity: number, approached: { arrived: boolean } | null, inView: boolean, tilt: number, snapped: boolean, stage: number, mode: 'room' | 'mirror' | 'hidden' }}
+ * @returns {{ position: Vec3, yaw: number, opacity: number, approached: { arrived: boolean } | null, inView: boolean, tilt: number, snapped: boolean, stage: number, mode: 'room' | 'mirror' | 'hidden', reflection: { position: Vec3, yaw: number, opacity: number } | null }}
  *   `position` includes the bob, and `opacity` the setting and the flicker, and is 0 when she isn't in the room. `inView` is whether she is in the room and within 50° of the look direction.
  *   `tilt` is her head tilt in radians, and `snapped` is whether she moved in a snap this frame. `stage` is the stage she is at, and `mode` where she is.
  */
@@ -707,6 +731,7 @@ export function watcherFrame(state, { now, player = null, gaze = null, rotation 
   // Hidden, or only in the mirror, she isn't in the room at all.
   const appears = state.stage.mode === 'room' ? 1 : 0;
   return {
+    reflection: reflectionOf(state, target, position, state.opacity * base * flicker),
     position,
     yaw: state.yaw,
     opacity: state.opacity * base * flicker * appears,

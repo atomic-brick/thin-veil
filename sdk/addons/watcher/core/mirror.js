@@ -95,27 +95,38 @@ export function yawFrom(from, to) {
   return Math.hypot(dx, dz) < 1e-6 ? 0 : Math.atan2(dx, dz);
 }
 
+/** How high up a figure the glass is tested, in metres above her feet: her legs, her waist and her chest. */
+export const REFLECTION_HEIGHTS = Object.freeze([0.4, 0.9, 1.4]);
+
+/** How solid her reflection is, next to her: a mirror shows a little less. */
+export const REFLECTION_OPACITY = 0.85;
+
 /**
- * Whether the player sees an image in the glass: the player is in front of it, and the line from their eyes to the image
- * crosses the glass, a little inside its edges.
+ * Whether the player sees a figure in the glass: the player is in front of it, and the line from their eyes to the figure's
+ * image crosses the glass, a little inside its edges, at one of a few heights up the figure.
  * @param {Mirror} mirror
  * @param {[number, number, number]} eye  Where the player's eyes are.
- * @param {[number, number, number]} image  The image of the point, such as her chest, from reflectPoint().
+ * @param {[number, number, number]} image  The image of the figure's feet, from reflectPoint().
  * @returns {boolean}
  */
 export function seenInGlass(mirror, eye, image) {
   const [nx, nz] = mirror.normal;
   const inFront = (eye[0] - mirror.position[0]) * nx + (eye[2] - mirror.position[2]) * nz;
   if (inFront <= 0) return false;
-  // Where the line from the eyes to the image crosses the glass's plane.
-  const toward = (image[0] - eye[0]) * nx + (image[2] - eye[2]) * nz;
-  if (toward >= 0) return false;
-  const t = -inFront / toward;
-  if (t <= 0 || t >= 1) return false;
-  const x = eye[0] + (image[0] - eye[0]) * t;
-  const y = eye[1] + (image[1] - eye[1]) * t;
-  const z = eye[2] + (image[2] - eye[2]) * t;
-  // Along the glass: the direction on the floor at a right angle to the way it faces.
-  const along = (x - mirror.position[0]) * -nz + (z - mirror.position[2]) * nx;
-  return Math.abs(along) <= (mirror.size[0] / 2) * GLASS_INSET && Math.abs(y - mirror.position[1]) <= (mirror.size[1] / 2) * GLASS_INSET;
+  return REFLECTION_HEIGHTS.some((height) => {
+    const x1 = image[0];
+    const y1 = image[1] + height;
+    const z1 = image[2];
+    // Where the line from the eyes to the image crosses the glass's plane.
+    const toward = (x1 - eye[0]) * nx + (z1 - eye[2]) * nz;
+    if (toward >= 0) return false;
+    const t = -inFront / toward;
+    if (t <= 0 || t >= 1) return false;
+    const x = eye[0] + (x1 - eye[0]) * t;
+    const y = eye[1] + (y1 - eye[1]) * t;
+    const z = eye[2] + (z1 - eye[2]) * t;
+    // Along the glass: the direction on the floor at a right angle to the way it faces.
+    const along = (x - mirror.position[0]) * -nz + (z - mirror.position[2]) * nx;
+    return Math.abs(along) <= (mirror.size[0] / 2) * GLASS_INSET && Math.abs(y - mirror.position[1]) <= (mirror.size[1] / 2) * GLASS_INSET;
+  });
 }

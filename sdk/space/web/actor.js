@@ -14,6 +14,9 @@ import { assetUrl, disposeTree, UNIT_SHAPES } from './build.js';
 
 const radians = (degrees) => (degrees * Math.PI) / 180;
 
+/** The render order of an overlay figure: after everything else. */
+export const OVERLAY_ORDER = 999;
+
 /**
  * What an actor looks like: parts made of built-in shapes, or a model.
  * @typedef {object} ActorLook
@@ -24,6 +27,7 @@ const radians = (degrees) => (degrees * Math.PI) / 180;
  * @property {number} [height]  A photo's height in metres.
  * @property {string} [tint]  A photo's tint, '#rrggbb'.
  * @property {boolean} [unlit]  A photo the scene's lights don't change. Default true.
+ * @property {boolean} [overlay]  A figure drawn over everything, with no depth test, such as a reflection in a mirror.
  * @property {number} [alphaTest]  A photo's alpha cut, 0 to 1. Default 0.5.
  * @property {boolean} [billboard]  A photo that always faces the camera around the vertical axis. Default true.
  */
@@ -162,6 +166,14 @@ export async function buildActor(look) {
       materials.push(material);
       geometries.push(geometry);
     }
+  }
+
+  if (look.overlay === true) {
+    // Drawn last, and without asking what is in front of it, so a wall doesn't hide it.
+    figure.traverse((node) => {
+      if (node.isMesh) node.renderOrder = OVERLAY_ORDER;
+    });
+    for (const material of materials) material.depthTest = false;
   }
 
   let removed = false;

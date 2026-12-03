@@ -61,6 +61,20 @@ With `moveWhenUnseen: true`, she moves only while she is out of the player's vie
 - **The view.** The addon needs where the player looks. Pass `orientation` to `start(sdk, settings)`, or call `watcher.setOrientation(orientation)` (see [The look](#the-look)). `orientation.getRotation()` is a quaternion with −Z forward and +Y up. With no view, she counts as out of view, so she moves.
 - `core/view.js` has the pure helpers: `forwardOf(rotation)`, `groundForward(rotation)`, `viewAngle(rotation, eye, point)` and `isInView(angle)`. `watcherFrame` takes `rotation` (or a precomputed `gaze` angle) and returns `inView`.
 
+## The mirror
+
+```js
+mirror: { position: [-1.99, 1, 0.55], facing: [1, 0], size: [0.49, 0.74], stands: [1.4, 0, 1.5] },
+```
+
+`position` is the middle of the glass, `facing` is the way it faces along the floor (`[x, z]`), `size` is the glass's width and height in metres, and `stands` is where her reflection stands when she is only in the mirror (default her `position`). It is not a real reflection. The addon adds a **second figure** with the same look, and `overlay: true` so the space draws it over everything, without a depth test, since the wall would otherwise hide it behind the mirror.
+
+- **Where.** The second figure is at the image of her across the mirror's plane: as far behind the glass as she is in front, at the same height, turned to look at the player. It moves, floats and tilts with her.
+- **When.** It shows only while the line from the player's eyes to it crosses the glass, a little inside its edges (90 percent), at her legs, waist or chest. So it appears when the player looks at the mirror from where the real reflection would be, and not otherwise. The player must be in front of the glass.
+- **How solid.** 85 percent of her opacity, since a mirror shows a little less. Only in the mirror, she doesn't flicker.
+- **Before she is in the room.** A stage with `position: 'mirror'` takes her out of the room and leaves only the reflection, at `stands`. Before the first stage, she is nowhere, so there is no reflection.
+- `core/mirror.js` has the pure parts: `mirrorProblems`, `normalizeMirror`, `reflectPoint`, `seenInGlass` and `yawFrom`. `watcherFrame` returns `reflection: { position, yaw, opacity }`, or `null`.
+
 ## Stages
 
 ```js
