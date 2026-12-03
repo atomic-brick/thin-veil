@@ -61,6 +61,8 @@ export const scene = {
 
 Metres and degrees. The origin is the spot where the player calibrates, on the floor, with −Z ahead. Paths start with `assets/` and are relative to the app folder. An object with neither a `model` nor a `shape` is a hotspot: an invisible box of `size` with a small marker.
 
+Sounds are `.mp3`, `.wav` or `.ogg` files in `assets/`, each with a `caption`. The browser decodes them from their content, so a small synthesised `.wav` works like an `.mp3`. Safari can't play `.ogg`, so prefer `.mp3` or `.wav` where iPhones matter. Keep an eye on size: a `.wav` is much bigger than the same sound as an `.mp3`, so use it for short sounds, at a low sample rate and in mono.
+
 ### Shapes instead of models
 
 An object, or a piece of furniture in a plain room, can be a built-in shape instead of a `.glb`, so an app works before it has any model files:
