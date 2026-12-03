@@ -233,18 +233,36 @@ test('turn, open and clue settings are checked', () => {
   assert.match(at(problems, `${base} "door", abilities.open.hint`)[0], /only shown while the object is locked/);
 });
 
-test('sounds need a caption and an mp3 file, and play from an object that exists', () => {
+test('sounds can be .mp3, .wav or .ogg files, and nothing else', () => {
+  const scene = escapeRoom();
+  const sounds = scene.scenes[0].sounds;
+  sounds[0].file = 'assets/whisper.wav';
+  sounds[1].file = 'assets/wind.ogg';
+  sounds.push({ id: 'hum', file: 'assets/hum.mp3', caption: 'A low hum' });
+  assert.deepEqual(validateScene(scene, { fileExists: () => true }), []);
+  for (const file of ['assets/wind.flac', 'assets/wind.m4a', 'assets/wind']) {
+    sounds[1].file = file;
+    expectOne(scene, 'scene "locked-room", sound "wind", file', /must be \.mp3, \.wav or \.ogg\. Convert the sound to MP3, WAV or OGG\./);
+  }
+  // A .wav that doesn't exist is still reported, like any other file.
+  sounds[1].file = 'assets/wind.wav';
+  const missing = validateScene(scene, { fileExists: (path) => path !== 'assets/wind.wav' });
+  assert.deepEqual(missing.map((problem) => problem.where), ['scene "locked-room", sound "wind", file']);
+  assert.match(missing[0].message, /"assets\/wind\.wav" doesn't exist/);
+});
+
+test('sounds need a caption and a sound file, and play from an object that exists', () => {
   const scene = escapeRoom();
   const sounds = scene.scenes[0].sounds;
   delete sounds[0].caption;
   sounds[0].at = 'portrait-2';
-  sounds[1].file = 'assets/wind.wav';
+  sounds[1].file = 'assets/wind.flac';
   sounds[1].volume = 2;
   sounds.push({ id: 'wind', file: 'assets/wind.mp3', caption: 'Wind' });
   const problems = validateScene(scene);
   assert.match(at(problems, 'scene "locked-room", sound "whisper", caption')[0], /so the app works with the sound off/);
   assert.match(at(problems, 'scene "locked-room", sound "whisper", at')[0], /Did you mean "portrait"\?/);
-  assert.match(at(problems, 'scene "locked-room", sound "wind", file')[0], /must be \.mp3\. Convert the sound to MP3\./);
+  assert.match(at(problems, 'scene "locked-room", sound "wind", file')[0], /must be \.mp3, \.wav or \.ogg\. Convert the sound to MP3, WAV or OGG\./);
   assert.match(at(problems, 'scene "locked-room", sound "wind", volume')[0], /from 0 to 1/);
   assert.match(at(problems, 'scene "locked-room", sounds[2]')[0], /like a sound before it/);
 });

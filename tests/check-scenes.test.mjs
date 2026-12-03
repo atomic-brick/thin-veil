@@ -72,10 +72,17 @@ test('a scene.js that throws in Node, or exports no scene, fails with a fix', as
 });
 
 test('it warns, without failing, when an app is over the limit, counting only asset types', async () => {
-  // b.mp3 is 41 bytes. The longer notes.txt isn't an asset type, so it must not count.
-  const { warnings } = await checkScenes(fixture('scenes'), { limitBytes: 40 });
+  // b.mp3 is 41 bytes, c.wav and d.ogg are 10 each: 61 in all. The longer notes.txt isn't an asset type, so it must not count.
+  const { warnings } = await checkScenes(fixture('scenes'), { limitBytes: 60 });
   assert.equal(warnings.length, 1);
   assert.equal(warnings[0].file, 'apps/big/assets/');
   assert.match(warnings[0].message, /above the guideline/);
-  assert.deepEqual((await checkScenes(fixture('scenes'), { limitBytes: 41 })).warnings, []);
+  assert.deepEqual((await checkScenes(fixture('scenes'), { limitBytes: 61 })).warnings, []);
+});
+
+test('.wav and .ogg sounds count toward the total, like .mp3', async () => {
+  // The .mp3 alone is 41 bytes, so a limit of 50 only warns when the .wav and the .ogg are counted too.
+  const { warnings } = await checkScenes(fixture('scenes'), { limitBytes: 50 });
+  assert.equal(warnings.length, 1);
+  assert.equal(warnings[0].file, 'apps/big/assets/');
 });

@@ -23,13 +23,15 @@ export const FULL_QUALITY = Object.freeze({ shadows: true, halved: false });
  * @param {Quality} quality
  */
 export function createSceneEffects(entry, root, objects, quality) {
-  const lights = createPlacedLights(entry.lights ?? [], quality);
+  const lights = createPlacedLights(entry.lights ?? [], quality, objects);
   root.add(lights.group);
   if (lights.hasShadows) enableShadows(root);
   const glows = createGlows(entry, root, objects);
   const particles = createParticleSystem(entry, root, objects, quality);
   /** When each object was last used, in milliseconds. */
   const usedAt = new Map();
+  /** The last use progress of each object, from 0 to 1, for the lights that follow it. */
+  const progress = new Map();
   let last = null;
 
   return {
@@ -38,8 +40,13 @@ export function createSceneEffects(entry, root, objects, quality) {
     /** True when a light in the scene is meant to cast shadows, so the renderer needs its shadow map. */
     hasShadows: lights.hasShadows,
     /** Records an object:used event, which keeps `whileUsed` emitters going for a moment. */
-    noteUsed(id, now) {
+    noteUsed(id, now, used) {
       usedAt.set(id, now);
+      if (typeof used === 'number' && Number.isFinite(used)) progress.set(id, Math.min(1, Math.max(0, used)));
+    },
+    /** Records an object:completed event: the object has been used all the way. */
+    noteCompleted(id) {
+      progress.set(id, 1);
     },
     /**
      * Updates everything for one frame.
@@ -49,7 +56,7 @@ export function createSceneEffects(entry, root, objects, quality) {
     update(now, reduceMotion) {
       const dt = last === null ? 0 : Math.max(0, (now - last) / 1000);
       last = now;
-      lights.update(now / 1000, reduceMotion);
+      lights.update(now / 1000, reduceMotion, (id) => progress.get(id) ?? 0);
       glows.update();
       particles.update({ dt, reduceMotion, isUsed: (id) => now - (usedAt.get(id) ?? -Infinity) <= USED_WINDOW * 1000 });
     },

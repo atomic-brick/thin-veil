@@ -4,6 +4,7 @@
 
 import { Color, Group, PointLight, SpotLight } from 'three';
 import { flickerFactor } from '../core/flicker.js';
+import { followPosition, followScale } from '../core/follow.js';
 
 /** Three.js intensity for scene.js intensity 1, the same as build.js uses for point lights. */
 const LIGHT_INTENSITY = 12;
@@ -14,8 +15,9 @@ const SPOT_ANGLE = Math.PI / 4;
  * Builds the lights of a scene.
  * @param {import('../core/atmosphere-format.js').PlacedLight[]} defs
  * @param {{ shadows: boolean }} quality  False leaves shadows off, as on a slow device.
+ * @param {Map<string, { def: { position: [number, number, number] }, holder: { visible: boolean } }>} [objects]  The scene's objects by id, for lights with `follow`.
  */
-export function createPlacedLights(defs, { shadows }) {
+export function createPlacedLights(defs, { shadows }, objects = new Map()) {
   const group = new Group();
   group.name = 'lights';
   const items = defs.map((def, k) => {
@@ -23,9 +25,11 @@ export function createPlacedLights(defs, { shadows }) {
     const base = (def.intensity ?? 1) * LIGHT_INTENSITY;
     const distance = def.distance ?? 0;
     const light = def.type === 'spot' ? new SpotLight(color, base, distance, SPOT_ANGLE, 0.5, 2) : new PointLight(color, base, distance, 2);
-    light.position.set(def.position[0], def.position[1], def.position[2]);
+    const followed = def.follow === undefined ? null : objects.get(def.follow) ?? null;
+    const position = followed ? followPosition(followed.def.position, def.offset) : def.position;
+    light.position.set(position[0], position[1], position[2]);
     if (def.type === 'spot') {
-      const target = def.target ?? [def.position[0], 0, def.position[2]];
+      const target = def.target ?? [position[0], 0, position[2]];
       light.target.position.set(target[0], target[1], target[2]);
       group.add(light.target);
     }
@@ -37,7 +41,7 @@ export function createPlacedLights(defs, { shadows }) {
       light.castShadow = shadows;
     }
     group.add(light);
-    return { def, light, base, seed: k + 1 };
+    return { def, light, base, seed: k + 1, followed };
   });
   const casting = items.some((item) => item.def.castShadow === true);
 
@@ -45,10 +49,20 @@ export function createPlacedLights(defs, { shadows }) {
     group,
     /** True when a light in the scene is meant to cast shadows. */
     hasShadows: casting,
-    /** Sets each flickering light's intensity for this moment. */
-    update(seconds, reduceMotion) {
-      for (const { def, light, base, seed } of items) {
-        if (def.flicker) light.intensity = base * flickerFactor(seconds, { ...def.flicker, seed }, reduceMotion);
+    /**
+     * Sets each light's intensity for this moment: its flicker, and for a light that follows an
+     * object, nothing while the object is hidden and less as its use progress grows. A light that
+     * is off stays in the scene at intensity 0, so Three.js doesn't rebuild every material.
+     * @param {number} seconds
+     * @param {boolean} reduceMotion
+     * @param {(id: string) => number} [progressOf]  The use progress of an object, 0 to 1.
+     */
+    update(seconds, reduceMotion, progressOf = () => 0) {
+      for (const { def, light, base, seed, followed } of items) {
+        if (!def.flicker && !followed) continue;
+        const flicker = def.flicker ? flickerFactor(seconds, { ...def.flicker, seed }, reduceMotion) : 1;
+        const follow = followed ? (followed.holder.visible ? followScale(progressOf(def.follow)) : 0) : 1;
+        light.intensity = base * flicker * follow;
       }
     },
     /** Turns shadows on or off, for a slow device. */
