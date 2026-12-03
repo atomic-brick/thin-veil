@@ -15,10 +15,7 @@ const distance = ([x, y, z]) => Math.hypot(x, y, z);
 const root = new URL('../apps/escape-room/', import.meta.url);
 
 test('the scene has no problems', () => {
-  // The scene format only accepts .mp3 sounds until the .wav support merges (another pull request).
-  // Only that one complaint is let through; remove the filter then.
-  const problems = validateScene(scene, { addonNames: ['timer', 'watcher'], fileExists: (path) => existsSync(new URL(path, root)) })
-    .filter(({ message }) => !/"assets\/[a-z-]+\.wav" must be \.mp3/.test(message));
+  const problems = validateScene(scene, { addonNames: ['timer', 'watcher'], fileExists: (path) => existsSync(new URL(path, root)) });
   assert.deepEqual(problems, [], formatProblems(problems));
 });
 

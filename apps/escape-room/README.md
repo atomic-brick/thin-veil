@@ -54,8 +54,6 @@ Every sound has a caption in `scene.js`, so the app works with sound off.
 
 `assets/make-sounds.mjs` makes them: mono, 22,050 Hz, 16-bit `.wav` files from sine waves and seeded noise, about 1.3 MB in all. They're our own work, so there's nothing to credit. To make them again, run `node apps/escape-room/assets/make-sounds.mjs` from the repo folder. It makes the same files every time.
 
-The scene format only accepted `.mp3` sounds when this was written. Until the SDK's `.wav` support is merged, `npm run check` fails its scenes check with a "must be .mp3" message for each `.wav`, and `tests/escape-room.test.mjs` lets only that message through. Remove that filter once the support is merged.
-
 ## Files
 
 - `scene.js`: the whole study as plain data: the title, notice, calm mode, endings, the timer (300 seconds), the ghost, the room with its materials, furniture, lights, atmosphere and dust, the five objects and the sounds. A few small functions build the bookshelves and cobwebs. The result is still plain data.
