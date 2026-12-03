@@ -78,3 +78,13 @@ This file records how Kiro's specs, steering and hooks were used to build ThinVe
 - **Spec changes found while building:** the spec was extended after review: custom endings and the end screen delay, the optional timer (Pressure mode), and the watcher. The steering file `product.md` was updated to match (the `use` ability, `endings`, Pressure mode, and Fire Drill having no calm mode).
 - **The hand, after the hand branch merged:** after merging main, the integration spec got requirements 14 to 16 and tasks 11 to 13 (commit `0157048`), written from `.kiro/specs/hand/integration-notes.md`. Touch and mouse as hand gestures moved from `sdk/index.js` into `sdk/hand/pointer.js`, with release added (task 11). `ui.showMessage()` came next, so the camera's notices aren't counted as hints (task 12). Then the camera hand was plugged into `sdk/index.js` behind a "Hand mode" toggle (task 13).
 - **A README example that is tested:** the README's "Using the SDK" section has a `scene.js` and a `main.js` example. `tests/integration-readme.test.mjs` reads them from the README, checks that the scene is valid and that `main.js` only imports names `sdk/index.js` exports.
+
+## 7. Stronger gestures
+
+**Branch:** `feature/gestures`, from `origin/main` at `644c1fc`
+**Spec:** `.kiro/specs/gestures/` (`requirements.md`, `design.md`, `tasks.md`), committed first as `678dde4`
+
+- **Spec, then six tasks, one commit each:** `bb64a30` (tracking quality), `0f89479` (twist and pull logic), `ba5cefe` (twist, pull and the held object in the browser), `f7b5ac6` (hold ring, aiming label, haptics) and `7ddc025` (gesture coach). Each commit ticks its box in `.kiro/specs/gestures/tasks.md`. The sixth task is the docs and the space demo.
+- **The pure parts have tests:** the One Euro filter and the same gestures at 15, 20 and 30 detections a second (`tests/hand-quality.test.mjs`), twist, pull and the `pull` checks in `validateScene` (`tests/space-manipulation.test.mjs`), the aiming label (`tests/space-label.test.mjs`), the hold ring and haptics (`tests/hand-feedback.test.mjs`) and the coach (`tests/hand-coach.test.mjs`).
+- **Decisions the spec records:** `pull` together with `open` means the pull opens the object, a pull can't go with `pickUp` or `turn`, and the coach flag is saved under the app's settings key with `:coach` added.
+- **Only by hand:** the camera, vibration, the label and held object on screen, and the practice card follow the device checklist. The space demo's scripted check has new steps for the label, twist and pull, which need the headless browser (`tests/fixtures/space-demo/headless.mjs`).

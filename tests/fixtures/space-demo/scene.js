@@ -38,6 +38,9 @@ export const scene = {
         { id: 'bin', shape: 'cylinder', size: [0.3, 0.4, 0.3], position: [-1.6, 0.2, 1.2], color: '#4a4a4f', abilities: { accept: { accepts: ['ball'], hint: 'The bin takes the ball.' } } },
         { id: 'lever', shape: 'box', size: [0.3, 0.05, 0.04], position: [-1.2, 1.5, -1.96], color: '#c0392b', abilities: { turn: { steps: 4 } } },
         { id: 'poster', shape: 'plane', size: [0, 0.5, 0.4], position: [1.99, 1.5, -0.6], color: '#e8dcc0', abilities: { clue: { text: 'Turn the lever twice.' } } },
+        // Pull: the crank comes toward the player. The slider is a drawer that a pull opens.
+        { id: 'crank', shape: 'box', size: [0.2, 0.2, 0.1], position: [0.8, 1.45, -1.94], color: '#d98e04', abilities: { pull: { distance: 0.4, hint: 'Pinch the crank and pull it toward you.' } } },
+        { id: 'slider', shape: 'box', size: [0.4, 0.2, 0.3], position: [0.35, 0.8, -1.8], color: '#3a7d44', abilities: { open: { slide: [0, 0, 0.3] }, pull: { hint: 'Pinch the slider and pull it toward you.' } } },
       ],
       sounds: [
         { id: 'hum', file: 'assets/silent.mp3', caption: 'A low hum', loop: true, autoplay: true },

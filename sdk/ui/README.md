@@ -46,6 +46,8 @@ ui.showMenu();
 
 `createUi({ extraSettings })` adds toggles after the built-in ones, on the start screen and the settings screen: `[{ name: 'timer', label: 'Pressure mode', default: false }]`. `settings` has a boolean for each, saved with the rest, and a change is announced as `ui:setting-changed { name: 'timer', value }`. `optionalSettingsOf(scene.addons)` makes the list from `scene.js`: each addon whose settings have `optional: { label, default }` gets a toggle named after the addon, and a bad `optional` fails with where it is.
 
+`sdk/index.js` adds two toggles this way: **Hand mode (uses the camera)**, named `hand`, and **Vibration**, named `vibration`, on by default. Vibration shows only on a touch device where `navigator.vibrate` exists, so not on desktops or iOS Safari. Haptics read `settings.vibration` live, and Reduce motion turns vibration off whatever the toggle says.
+
 The calm mode toggle shows only when `offerCalm` is true. `sdk/index.js` also turns calm mode off for an app that doesn't set `calmMode: true`, whatever was saved.
 
 Settings are saved on the device under a key with the app's folder in it, so two apps on one site don't share them. `settingsKey(location.pathname)` gives `thin-veil:settings:apps/fire-drill` for a page in `apps/fire-drill/`, and the page's own folder for any other page. Pass it as `createUi({ storageKey })`, and as `loadSettings({ key, extra })` and `saveSettings(settings, { key, extra })`. Without a key they use `thin-veil:settings`, as before.

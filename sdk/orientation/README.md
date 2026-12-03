@@ -27,6 +27,8 @@ const heading = orientation.getHeading(); // yaw in radians, in (-π, π]. Posit
 - **Motion sensors on, seated play on:** the phone, plus a turn from dragging and the Left and Right arrows.
 - **No motion sensors, or not known yet:** dragging and all four arrow keys turn and tilt the view, up to 85° up or down.
 
+`createOrientation({ shouldLook })` takes a function that is asked when a press starts. If it returns false, the press is not a drag to look. `sdk/index.js` returns false for a press on an object to twist or pull, so dragging that object doesn't also turn the view.
+
 Dragging moves the view as if grabbing the space, and starts only after the pointer moves 8 px, so taps stay taps. A held arrow key turns at 90° per second. Arrow keys are ignored with Alt, Ctrl or Meta, and while a text field, select, slider or another control that uses them has focus. Seated play starts from `settings.seated` and follows `ui:setting-changed` with `{ name: 'seated', value }`.
 
 The phone's rotation is lightly smoothed, with a 40 ms time constant. Dragging and the keys aren't smoothed.
