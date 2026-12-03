@@ -17,7 +17,7 @@ import { createOrientation } from './orientation/index.js';
 import { createCalibration } from './calibration/index.js';
 import { createMovement } from './steps/index.js';
 import { createSpace, validateScene, formatProblems, walkingArea } from './space/index.js';
-import { createHand, createPointerHand, shouldStartHand } from './hand/index.js';
+import { createHand, createPointerHand, shouldStartHand, createHaptics, canVibrate } from './hand/index.js';
 import { checkWatcherSettings } from './addons/watcher/core.js';
 
 /**
@@ -69,6 +69,9 @@ const ADDONS = {
 
 /** The toggle that turns the camera hand on. It is the camera opt-in, on phones and on desktops. */
 const HAND_SETTING = { name: 'hand', label: 'Hand mode (uses the camera)', default: false };
+
+/** The toggle for vibration. It shows only on a device that can vibrate, and Reduce motion turns vibration off whatever it says. */
+const VIBRATION_SETTING = { name: 'vibration', label: 'Vibration', default: true };
 
 /** The running app, for the rule helpers. */
 let active = null;
@@ -203,7 +206,7 @@ export async function startApp(options) {
   // from this app's own settings: the key has the app's folder in it, so two apps don't share them.
   let extraSettings;
   try {
-    extraSettings = [...optionalSettingsOf(scene.addons), HAND_SETTING];
+    extraSettings = [...optionalSettingsOf(scene.addons), HAND_SETTING, ...(canVibrate() ? [VIBRATION_SETTING] : [])];
   } catch (error) {
     throw failEarly(error);
   }
@@ -287,6 +290,7 @@ export async function startApp(options) {
   };
 
   const space = createSpace({ scene, events, settings, container: host, orientation, movement, hand });
+  const haptics = createHaptics({ events, settings });
   const rules = createRules({
     events,
     actions: { show: space.show, hide: space.hide, open: space.open, setText: space.setText, endGame: space.endGame },
@@ -461,6 +465,7 @@ export async function startApp(options) {
     for (const remove of cleanups.splice(0)) remove();
     for (const addon of Object.values(addons)) addon?.stop?.();
     hand.stop();
+    haptics.stop();
     movement?.stop();
     calibration.stop();
     orientation.stop();

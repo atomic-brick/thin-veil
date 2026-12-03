@@ -16,6 +16,8 @@ import { pulseScale, progressAt, openPose, turnAngle, OPEN_MS, TURN_MS, AXES } f
 import { buildScene } from './build.js';
 import { buildActor } from './actor.js';
 import { createOverlay } from './overlay.js';
+import { createLabel } from './label.js';
+import { gestureLabel } from '../core/label.js';
 import { createSound } from './sound.js';
 
 const FOV = 70;
@@ -112,6 +114,10 @@ export function createSpace(options) {
   let sound = null;
   /** Where each object's sounds come from, by object id. They stay in the scene while the object is held. */
   let anchors = new Map();
+  /** The aiming label, while the space runs. */
+  let label = null;
+  /** The view's size in px, for placing the label. */
+  const viewSize = { width: 1, height: 1 };
   /** Where the held object is drawn, smoothed, in 0..1 screen space, or null while nothing is held. */
   let heldPoint = null;
   let lastFrameAt = null;
@@ -124,6 +130,8 @@ export function createSpace(options) {
     const width = container === document.body ? window.innerWidth : container.clientWidth;
     const height = container === document.body ? window.innerHeight : container.clientHeight;
     if (width === 0 || height === 0) return;
+    viewSize.width = width;
+    viewSize.height = height;
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
@@ -156,8 +164,11 @@ export function createSpace(options) {
 
   function updateTargeting(handState) {
     target = findTarget(handState);
-    overlay.setReticle({ visible: handPointOf(handState) === null, active: target !== null });
+    const point = handPointOf(handState);
+    overlay.setReticle({ visible: point === null, active: target !== null });
     overlay.setOutline(target === null ? null : targetBoxes.get(target) ?? null);
+    const aim = point ?? CENTER;
+    label?.set(target === null ? '' : gestureLabel(current.state, target, point ? 'hand' : 'touch'), aim.x * viewSize.width, aim.y * viewSize.height);
   }
 
   /** Where the held object is drawn: at the hand point while the camera sees the hand, smoothed. */
@@ -404,6 +415,7 @@ export function createSpace(options) {
     Object.assign(canvas.style, { display: 'block', width: '100%', height: '100%', touchAction: 'none', userSelect: 'none', webkitUserSelect: 'none', webkitTouchCallout: 'none' });
     if (container === document.body) Object.assign(canvas.style, { position: 'fixed', inset: '0' });
     container.append(canvas);
+    label = createLabel(container);
     resize();
     const observer = new ResizeObserver(resize);
     observer.observe(container);
@@ -553,6 +565,8 @@ export function createSpace(options) {
     sound = null;
     anchors = new Map();
     overlay.dispose();
+    label?.dispose();
+    label = null;
     for (const actor of [...actors]) actor.remove();
     actors.clear();
     if (current) {
