@@ -22,6 +22,7 @@ startButton.addEventListener('click', () => space.start()); // in the tap, so so
 | `orientation` | `getRotation()`, a quaternion with −Z forward and +Y up. Without it, the camera looks ahead. |
 | `movement` | `getPosition()`, `{ x, z }` in metres. Without it, the player stands at the center. |
 | `hand` | `getState()`, `{ visible, pinch, point, wristTurn, size, drag }`. While `visible`, the hand point targets instead of the screen center, and a held object is drawn at it. `wristTurn` drives a twist, `size` and `point.y` a pull, and `drag` (`{ dx, dy }` in px, from touch or mouse) a twist or pull without the camera. |
+| `showMessage` | `(text) => void`, where to say that effects were turned down for speed. At most once. |
 
 The returned object has:
 
@@ -83,6 +84,55 @@ objects: [
 - A shape is centered on its `position`, like a hotspot, so a table 0.75 m tall has a y of 0.375. It also turns and swings about its center. For a door on a hinge, use a model with its origin at the hinge, or slide it open with `open: { slide }`.
 - `color` is optional, `'#rrggbb'`, and grey by default. `scale` is for models only: a shape's `size` sets its dimensions.
 - Shape objects work like model objects with every ability, targeting, the held view, `show` and `hide`, and sounds. Furniture is part of the room and can't be targeted. To make a piece of furniture do something, make it an object, with an id.
+
+## Atmosphere, lights, materials, glow and particles
+
+Each of these is a field on a scene in `scene.js`, checked by `validateScene`. The candlelit scene in [the space demo](../../tests/fixtures/space-demo/scene.js) uses all of them.
+
+```js
+{
+  id: 'cellar', title: 'The cellar',
+  room: {
+    size: [4, 2.6, 4],
+    materials: { walls: { texture: 'brick' }, floor: { texture: 'floorboards', repeat: [2, 2] } },
+    furniture: [{ shape: 'box', size: [1.2, 0.75, 0.7], position: [0, 0.375, -1.4], material: { texture: 'wood' } }],
+  },
+  atmosphere: { fog: { color: '#0a0a10', density: 0.12 }, ambient: { color: '#2a3350', intensity: 0.35 }, vignette: 0.5, grain: true },
+  lights: [{ type: 'point', position: [0, 1.2, -1.4], color: '#ffb066', distance: 7, castShadow: true, flicker: { amount: 0.25, speed: 2 } }],
+  particles: [{ kind: 'dust', area: { min: [-1.9, 0.2, -1.9], max: [1.9, 2.4, 1.9] }, count: 120 }],
+  objects: [{ id: 'candle', shape: 'cylinder', size: [0.05, 0.22, 0.05], position: [0, 0.86, -1.4], glow: { color: '#ffb347', size: 0.6 } }],
+}
+```
+
+**`atmosphere`**
+
+- `fog: { color, density }`: distant surfaces fade into the color. Density runs from 0 to 1: 0.05 is a light haze and 0.3 is thick. Set `background` to a similar color.
+- `ambient: { color, intensity }`: the soft light from all sides. It replaces the light `lighting.ambient` makes.
+- `vignette` (0 to 1) and `grain` (true or false): a dark edge and a faint film grain, as a CSS overlay above the canvas. The grain is off with reduce motion.
+
+**`lights`**
+
+- `{ type: 'point' | 'spot', position, color, intensity, distance, castShadow, flicker, target }`. `distance` is how far the light reaches, with 0 or no value meaning no limit. A spot light points straight down unless it has a `target`.
+- `flicker: { amount, speed }`: the light dims by up to `amount` (0 to 0.4) with smooth noise, so it's never off. `speed` is at most 3 new levels a second, so nothing flashes. With reduce motion the light is steady.
+- Only one light in a scene may have `castShadow: true`.
+- A scene with `lights` and no `lighting` doesn't get the default light, since its own lights are the point. Use `lighting` as well to keep one.
+
+**Materials**
+
+- `room.materials: { walls, floor, ceiling }` for a plain room, and `material` on a furniture shape or a shape object. They take `{ texture, color, roughness, metalness, emissive, emissiveIntensity, opacity, repeat }`. A model has its own materials, so `material` is for shapes.
+- `texture` is one of `'wallpaper'` (a damask), `'wood'`, `'floorboards'`, `'plaster'`, `'tiles'`, `'metal'`, `'brick'` and `'fabric'`, or a path such as `'assets/stone.jpg'` (`.jpg` or `.webp`). The presets are drawn on a canvas of at most 512 px by seeded code, so they look the same on every device. Each is drawn once and shared by every surface and scene. An image that doesn't load fails with an error that names the file, what uses it and the scene.
+- `color` tints the texture. With no texture, it's the surface's color, and it replaces `color` on a shape and `wallColor` and `floorColor` on a room.
+- `repeat` is how many times the texture tiles across the surface, a number or `[across, down]`. Room surfaces default to one tile a metre, shapes to 1.
+
+**`glow: { color, size }`** on any object or furniture item adds a soft additive halo of that color, `size` metres wide (default 0.4), at the item's center. The halo isn't part of the item for targeting, and it hides when the object is hidden or held.
+
+**`particles`**
+
+- `{ kind: 'dust' | 'embers' | 'smoke' | 'spray', area: { min, max } | at: 'object-id', count, color, rate }`. Use `area` for a box in the room, or `at` to start from an object. `count` is at most 300. `rate` is new particles a second.
+- They drift slowly. With reduce motion a few of them stay still.
+- `whileUsed: true` with `at`: emits only while `object:used` events for that object keep arriving, and the particles fade out when they stop. The id is the object being used, such as the fire, not the item held.
+
+**Speed.** The pixel ratio is capped at 2. If the frame rate stays under 30 fps for 3 seconds, the space turns shadows off and halves the particles for the rest of the session, and says so once through the `showMessage` option, which `sdk/index.js` connects to `ui.showMessage`. If a scene has no shadows or particles, nothing is turned down and nothing is said.
 
 ## What the player can do
 
@@ -191,9 +241,9 @@ A scan shows your room to everyone who opens the app, because the site is public
 ## Files
 
 - `index.js`: the public API.
-- `core/`: pure logic, tested in Node: `scene-format.js` (types, defaults, `validateScene`), `abilities.js` (the ability state machine, holds and use progress), `manipulation.js` (twist and pull), `label.js` (the aiming label's words), `held.js` (where the held object is drawn), `shapes.js` (the built-in shapes and their sizes), `targeting.js`, `room.js`, `motion.js` and `math.js`.
-- `web/`: browser code: `space.js` (`createSpace`), `build.js` (rooms, furniture, lights, models and shapes, and freeing them), `actor.js` (figures for addons), `overlay.js` (reticle, outline, the held object), `label.js` (the label on the screen) and `sound.js`.
+- `core/`: pure logic, tested in Node: `scene-format.js` (types, defaults, `validateScene`), `abilities.js` (the ability state machine, holds and use progress), `manipulation.js` (twist and pull), `label.js` (the aiming label's words), `held.js` (where the held object is drawn), `shapes.js` (the built-in shapes and their sizes), `targeting.js`, `room.js`, `motion.js` and `math.js`. For the atmosphere: `atmosphere-format.js` (the checks for atmosphere, lights, particles, materials and glow), `materials.js` (the presets and defaults), `flicker.js` (flicker and the seeded generator), `particles.js` (the simulation) and `quality.js` (the frame-rate monitor).
+- `web/`: browser code: `space.js` (`createSpace`), `build.js` (rooms, furniture, lights, models and shapes, and freeing them), `actor.js` (figures for addons), `overlay.js` (reticle, outline, the held object), `label.js` (the label on the screen) and `sound.js`. For the atmosphere: `materials.js` and `texture-paint.js` (the material library and the drawn presets), `lights.js`, `glow.js`, `particles.js`, `atmosphere.js` (fog, vignette and grain) and `scene-effects.js` (builds and updates a scene's lights, glow and particles).
 
 ## Testing
 
-`npm test` runs `tests/space-*.test.mjs`, which cover `core/`, the vendored Three.js files and the demo page. [tests/fixtures/space-demo/](../../tests/fixtures/space-demo/) is a test page with fake orientation, movement, hand and events. `node tests/fixtures/space-demo/headless.mjs` runs its scripted check in a headless Edge or Chrome: targeting, every ability, Squeeze and Sweep, the actions, scene loading and sound events.
+`npm test` runs `tests/space-*.test.mjs`, which cover `core/`, the vendored Three.js files and the demo page. [tests/fixtures/space-demo/](../../tests/fixtures/space-demo/) is a test page with fake orientation, movement, hand and events. `node tests/fixtures/space-demo/headless.mjs` runs its scripted check in a headless Edge or Chrome: targeting, every ability, Squeeze and Sweep, the actions, scene loading and sound events, and the candlelit scene with the atmosphere overlay, the grain and reduce motion, and the spray's use.

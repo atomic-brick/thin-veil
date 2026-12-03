@@ -291,7 +291,7 @@ export async function startApp(options) {
     },
   };
 
-  const space = createSpace({ scene, events, settings, container: host, orientation, movement, hand });
+  const space = createSpace({ scene, events, settings, container: host, orientation, movement, hand, showMessage: (text) => ui?.showMessage(text) });
   const haptics = createHaptics({ events, settings });
   // The practice for gestures. It shows once per app, for the camera hand or for touch and mouse.
   const coach = createCoachOverlay({ events, storageKey, isHandVisible: () => cameraHand.getState().visible });

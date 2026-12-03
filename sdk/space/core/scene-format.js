@@ -3,6 +3,7 @@
 // fix it. Pure, so the scene check can run it in Node.
 
 import { SHAPES } from './shapes.js';
+import { checkAtmosphereFields, checkLookExtras, checkRoomMaterials } from './atmosphere-format.js';
 
 /**
  * @typedef {[number, number, number]} Vec3  [x, y, z]: metres for positions and sizes, degrees for rotations.
@@ -43,6 +44,9 @@ import { SHAPES } from './shapes.js';
  * @property {PlainRoom | ModelRoom} room
  * @property {string} [background]  A color such as '#101018', or a 360° image such as 'assets/sky.jpg' (.jpg, or .webp for transparency). Default '#000000'.
  * @property {Lighting} [lighting]  Default: a soft light from all sides and one from above.
+ * @property {import('./atmosphere-format.js').Atmosphere} [atmosphere]  Fog, ambient light, vignette and grain.
+ * @property {import('./atmosphere-format.js').PlacedLight[]} [lights]  Point and spot lights that can flicker and cast one shadow. Without `lighting`, they replace the default light.
+ * @property {import('./atmosphere-format.js').ParticleEmitter[]} [particles]  Dust, embers, smoke and spray.
  * @property {number} [reach]  How far away, in metres, the player can target objects. Default 3.
  * @property {SceneObject[]} [objects]
  * @property {SceneSound[]} [sounds]
@@ -55,6 +59,7 @@ import { SHAPES } from './shapes.js';
  * @property {Vec3} size  [width, height, depth] in metres, such as [4, 2.6, 4].
  * @property {string} [wallColor]  '#rrggbb'. Also used for the ceiling.
  * @property {string} [floorColor]  '#rrggbb'.
+ * @property {{ walls?: import('./materials.js').MaterialSpec, floor?: import('./materials.js').MaterialSpec, ceiling?: import('./materials.js').MaterialSpec }} [materials]  How the surfaces look, such as `{ walls: { texture: 'wallpaper' }, floor: { texture: 'floorboards' } }`. A surface with a texture ignores wallColor and floorColor.
  * @property {Furniture[]} [furniture]  Things that are part of the room, such as a table or a rug. They can't be targeted.
  */
 
@@ -65,6 +70,8 @@ import { SHAPES } from './shapes.js';
  * @property {Vec3} [size]  A shape's [x, y, z] in metres.
  * @property {string} [color]  A shape's color, '#rrggbb'. Default grey.
  * @property {string} [model]  Such as 'assets/sofa.glb', instead of a shape.
+ * @property {import('./materials.js').MaterialSpec} [material]  A shape's look, instead of `color`: `{ texture: 'wood', roughness: 0.6 }`.
+ * @property {import('./atmosphere-format.js').Glow} [glow]  A soft halo, such as `{ color: '#ffb347', size: 0.5 }`.
  * @property {Vec3} position
  * @property {Vec3} [rotation]  Degrees around x, y and z.
  * @property {number | Vec3} [scale]  Models only.
@@ -103,6 +110,8 @@ import { SHAPES } from './shapes.js';
  * @property {'box' | 'cylinder' | 'sphere' | 'plane'} [shape]  A built-in shape instead of a model, so an app works before it has model files. A cylinder stands along y. A plane has one size of 0, across its flat side, and shows from both sides.
  * @property {Vec3} [size]  A shape's or a hotspot's [x, y, z] in metres, such as [0.4, 0.3, 0.2], or [1.2, 0, 0.8] for a plane lying flat. A model's size comes from its file.
  * @property {string} [color]  A shape's color, '#rrggbb'. Default grey.
+ * @property {import('./materials.js').MaterialSpec} [material]  A shape's look, instead of `color`: `{ texture: 'wood', roughness: 0.6 }`.
+ * @property {import('./atmosphere-format.js').Glow} [glow]  A soft halo at the object's center, such as `{ color: '#ffb347', size: 0.5 }`.
  * @property {Vec3} position  Where the model's origin goes, or the center of the shape or hotspot, in metres from the calibration spot. Shapes and hotspots turn and swing about their center.
  * @property {Vec3} [rotation]  Degrees around x, y and z, such as [0, 90, 0] for a quarter turn to the left.
  * @property {number | Vec3} [scale]  Models and hotspots only.
@@ -175,15 +184,15 @@ export const MAX_ENDING_DELAY = 60;
 
 const FIELDS = {
   file: ['title', 'notice', 'calmMode', 'walking', 'addons', 'endings', 'scenes'],
-  scene: ['id', 'title', 'room', 'background', 'lighting', 'reach', 'objects', 'sounds', 'endings'],
+  scene: ['id', 'title', 'room', 'background', 'lighting', 'atmosphere', 'lights', 'particles', 'reach', 'objects', 'sounds', 'endings'],
   endings: ['win', 'lose', 'timeout', 'delaySeconds'],
   ending: ['title', 'text'],
-  plainRoom: ['size', 'wallColor', 'floorColor', 'furniture'],
+  plainRoom: ['size', 'wallColor', 'floorColor', 'materials', 'furniture'],
   modelRoom: ['model', 'bounds', 'position', 'rotation', 'scale'],
-  furniture: ['shape', 'size', 'color', 'model', 'position', 'rotation', 'scale'],
+  furniture: ['shape', 'size', 'color', 'material', 'glow', 'model', 'position', 'rotation', 'scale'],
   lighting: ['ambient', 'lights'],
   light: ['type', 'position', 'color', 'intensity'],
-  object: ['id', 'model', 'shape', 'size', 'color', 'position', 'rotation', 'scale', 'hidden', 'abilities'],
+  object: ['id', 'model', 'shape', 'size', 'color', 'material', 'glow', 'position', 'rotation', 'scale', 'hidden', 'abilities'],
   accept: ['accepts', 'hint'],
   use: ['items', 'seconds', 'sweep', 'wrongHint'],
   turn: ['steps', 'axis'],
@@ -425,6 +434,9 @@ export function validateScene(scene, { fileExists, addonNames } = {}) {
     if (item.scale !== undefined) checkScale(item.scale, at(base, 'scale'));
   };
 
+  /** The helpers atmosphere-format.js uses, so its messages read like the rest. */
+  const extras = { report, unknownFields, checkColor, checkBoolean, checkVec3, checkAsset, shown, at, suggest };
+
   if (!isObject(scene)) {
     report('scene', `scene.js must export scene as an object, such as: export const scene = { scenes: [ ... ] }. Got ${shown(scene)}.`);
     return problems;
@@ -492,6 +504,7 @@ export function validateScene(scene, { fileExists, addonNames } = {}) {
       }
       if (room.wallColor !== undefined) checkColor(room.wallColor, at(base, 'room.wallColor'));
       if (room.floorColor !== undefined) checkColor(room.floorColor, at(base, 'room.floorColor'));
+      if (room.materials !== undefined) checkRoomMaterials(extras, room.materials, at(base, 'room.materials'));
       listOf(room.furniture, at(base, 'room.furniture'), "[{ shape: 'box', size: [1.2, 0.75, 0.7], position: [0, 0.375, -1.4] }]").forEach((item, k) => {
         const itemBase = at(base, `room.furniture[${k}]`);
         if (!isObject(item)) {
@@ -506,6 +519,7 @@ export function validateScene(scene, { fileExists, addonNames } = {}) {
           }
         }
         checkLook(item, itemBase, true);
+        checkLookExtras(extras, item, itemBase);
         if (item.position === undefined) {
           report(at(itemBase, 'position'), 'is needed: [x, y, z] in metres from the calibration spot. A shape is centered on it, such as [0, 0.375, -1.4] for a table 0.75 m tall.');
         } else {
@@ -614,6 +628,7 @@ export function validateScene(scene, { fileExists, addonNames } = {}) {
         report(at(objectBase, 'id'), `must be a kebab-case id: lowercase letters and digits joined by hyphens, such as 'brass-key'. Got ${shown(object.id)}.`);
       }
       checkLook(object, objectBase, false);
+      checkLookExtras(extras, object, objectBase);
       if (object.position === undefined) {
         report(at(objectBase, 'position'), 'is needed: [x, y, z] in metres from the calibration spot, such as [0, 1, -1.5] for 1.5 m ahead and 1 m up.');
       } else {
@@ -712,6 +727,8 @@ export function validateScene(scene, { fileExists, addonNames } = {}) {
         }
       }
     });
+
+    checkAtmosphereFields(extras, entry, base, byId);
 
     // Sounds
     const soundIds = new Set();
