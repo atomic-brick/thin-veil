@@ -24,11 +24,11 @@ As a player, I want an old, lived-in room where I can still find what matters.
 
 As a player, I want the ghost to feel like a ghost and still read clearly as a woman.
 
-1. WHEN the ghost shows THEN she SHALL be pale and translucent (opacity about 0.5), with a soft cold-blue glow, and a dark silhouette of long hair, a dress and hands.
+1. WHEN the ghost shows THEN she SHALL be pale and translucent (opacity about 0.5), with a soft cold-blue glow, and a dark silhouette of long hair, a dress and hands. The watcher addon's new settings `opacity`, `glow`, `bob` and `flickerWhenSeen` SHALL provide this, with no drawing from `main.js`.
 2. WHILE reduce motion is off THEN she SHALL drift slowly up and down.
 3. WHILE the player looks straight at her and reduce motion is off THEN she SHALL flicker smoothly, at no more than 3 changes a second.
 4. WHILE reduce motion is on THEN she SHALL neither drift nor flicker.
-5. WHEN calm mode is on THEN she SHALL be fainter and SHALL NOT flicker.
+5. WHEN calm mode is on THEN she SHALL NOT flicker.
 6. The watcher addon SHALL still decide where she stands, how she turns, and her approach when time runs out.
 
 ## 4. Gestures

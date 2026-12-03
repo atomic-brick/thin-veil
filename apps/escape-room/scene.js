@@ -10,10 +10,12 @@ const wall = '#2b2622';
 const floor = '#3a2a1f';
 const lightWood = '#6e4a30';
 const brass = '#c9a227';
-const dress = '#6d6d72';
-const sleeve = '#77777c';
-const skin = '#ece8e1';
-const hair = '#1f1c1a';
+// The ghost's colors: a dark, cold dress and hair, and pale skin, so her
+// silhouette still reads at half opacity in a dark room.
+const dress = '#4d5266';
+const bodice = '#585d72';
+const skin = '#e6e4ea';
+const hair = '#101015';
 const fogColor = '#141a24';
 
 /** Dark leather and cloth colors for the book spines. */
@@ -78,26 +80,41 @@ export const scene = {
   },
   addons: {
     timer: { seconds: 300 },
-    // The ghost: a pale woman in a long grey dress, in the far corner opposite the door.
-    // She only turns slowly to face the player. When time runs out, she glides to the
-    // player over 2 seconds. In calm mode she stays in her corner. Her front is +z.
+    // The ghost: a pale woman with long dark hair and a long dress, in the far corner
+    // opposite the door. She is half see-through, with a cold blue glow, floats slowly
+    // up and down, and flickers while the player looks straight at her (main.js gives
+    // her the player's view). She turns slowly to face the player. When time runs out,
+    // she glides to the player over 2 seconds. In calm mode she stays in her corner and
+    // doesn't flicker. Reduce motion stops the float and the flicker. Her front is +z.
     watcher: {
       position: [1.4, 0, 1.5],
       turnToPlayer: true,
       approach: { seconds: 2 },
+      opacity: 0.5,
+      glow: { color: '#6f8fd6', size: 0.95 },
+      bob: { height: 0.1, speed: 0.2 },
+      flickerWhenSeen: true,
       parts: [
-        { shape: 'cylinder', size: [0.56, 0.95, 0.5], position: [0, 0.475, 0], color: dress },
-        { shape: 'box', size: [0.34, 0.5, 0.22], position: [0, 1.2, 0], color: sleeve },
-        { shape: 'cylinder', size: [0.08, 0.42, 0.08], position: [-0.21, 1.22, 0.02], rotation: [0, 0, -8], color: sleeve },
-        { shape: 'cylinder', size: [0.08, 0.42, 0.08], position: [0.21, 1.22, 0.02], rotation: [0, 0, 8], color: sleeve },
-        { shape: 'sphere', size: [0.07, 0.08, 0.07], position: [-0.24, 0.99, 0.04], color: skin },
-        { shape: 'sphere', size: [0.07, 0.08, 0.07], position: [0.24, 0.99, 0.04], color: skin },
-        { shape: 'cylinder', size: [0.08, 0.1, 0.08], position: [0, 1.5, 0], color: skin },
-        { shape: 'sphere', size: [0.2, 0.25, 0.21], position: [0, 1.65, 0.01], color: skin },
-        { shape: 'sphere', size: [0.23, 0.3, 0.22], position: [0, 1.66, -0.035], color: hair },
-        { shape: 'box', size: [0.2, 0.45, 0.06], position: [0, 1.4, -0.1], color: hair },
-        { shape: 'sphere', size: [0.025, 0.02, 0.015], position: [-0.04, 1.67, 0.105], color: '#111111' },
-        { shape: 'sphere', size: [0.025, 0.02, 0.015], position: [0.04, 1.67, 0.105], color: '#111111' },
+        // The dress: a wide hem, a narrower skirt, and a bodice.
+        { shape: 'cylinder', size: [0.64, 0.5, 0.56], position: [0, 0.25, 0], color: dress },
+        { shape: 'cylinder', size: [0.5, 0.5, 0.42], position: [0, 0.74, 0], color: dress },
+        { shape: 'box', size: [0.32, 0.46, 0.2], position: [0, 1.2, 0], color: bodice },
+        // Sleeves hanging at her sides, and her pale hands.
+        { shape: 'cylinder', size: [0.08, 0.5, 0.08], position: [-0.22, 1.1, 0.03], rotation: [0, 0, -6], color: bodice },
+        { shape: 'cylinder', size: [0.08, 0.5, 0.08], position: [0.22, 1.1, 0.03], rotation: [0, 0, 6], color: bodice },
+        { shape: 'sphere', size: [0.08, 0.1, 0.06], position: [-0.25, 0.8, 0.04], color: skin },
+        { shape: 'sphere', size: [0.08, 0.1, 0.06], position: [0.25, 0.8, 0.04], color: skin },
+        // Her neck, face and eyes.
+        { shape: 'cylinder', size: [0.08, 0.1, 0.08], position: [0, 1.48, 0], color: skin },
+        { shape: 'sphere', size: [0.19, 0.24, 0.2], position: [0, 1.65, 0.015], color: skin },
+        { shape: 'sphere', size: [0.025, 0.02, 0.015], position: [-0.04, 1.67, 0.105], color: '#0a0a0e' },
+        { shape: 'sphere', size: [0.025, 0.02, 0.015], position: [0.04, 1.67, 0.105], color: '#0a0a0e' },
+        // Long dark hair: the crown, a fringe, two curtains at the sides and a long fall down her back.
+        { shape: 'sphere', size: [0.23, 0.29, 0.23], position: [0, 1.68, -0.03], color: hair },
+        { shape: 'box', size: [0.19, 0.05, 0.05], position: [0, 1.77, 0.08], color: hair },
+        { shape: 'box', size: [0.05, 0.62, 0.12], position: [-0.115, 1.42, 0], color: hair },
+        { shape: 'box', size: [0.05, 0.62, 0.12], position: [0.115, 1.42, 0], color: hair },
+        { shape: 'box', size: [0.26, 0.95, 0.06], position: [0, 1.2, -0.11], color: hair },
       ],
     },
   },

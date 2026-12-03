@@ -22,4 +22,7 @@ function rules({ on, open, show, endGame }) {
   on('object:opened', 'study-door', () => endGame('win'));
 }
 
-await startApp({ scene, rules });
+const app = await startApp({ scene, rules });
+
+// The ghost flickers while the player looks straight at her, so she needs the player's view.
+app?.addons.watcher?.setOrientation(app.orientation);
