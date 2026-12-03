@@ -17,6 +17,10 @@ import { createOverlay } from './overlay.js';
 import { createSound } from './sound.js';
 import { createAtmosphere } from './atmosphere.js';
 import { FULL_QUALITY } from './scene-effects.js';
+import { createFrameMonitor } from '../core/quality.js';
+
+/** What the player is told when the space turns effects down. */
+export const TURNED_DOWN_MESSAGE = 'Effects were turned down to keep things smooth.';
 
 const FOV = 70;
 const CENTER = Object.freeze({ x: 0.5, y: 0.5 });
@@ -30,6 +34,7 @@ const CENTER = Object.freeze({ x: 0.5, y: 0.5 });
  * @property {{ getRotation: () => { x: number, y: number, z: number, w: number } }} [orientation]  The camera's rotation: −Z forward and +Y up after calibration.
  * @property {{ getPosition: () => { x: number, z: number } }} [movement]  The player's position in metres.
  * @property {{ getState: () => { visible: boolean, pinch: number, point: { x: number, y: number }, wristTurn: number } }} [hand]  The hand, for targeting with the hand point and for sweeping.
+ * @property {(text: string) => void} [showMessage]  Where to say that effects were turned down for speed, such as `ui.showMessage`. Called at most once.
  */
 
 /**
@@ -63,7 +68,7 @@ const handPointOf = (state) => (state?.visible && Number.isFinite(state.point?.x
  * @returns {Space}
  */
 export function createSpace(options) {
-  const { scene: file, events, settings = {}, container = document.body, orientation = null, movement = null, hand = null } = options ?? {};
+  const { scene: file, events, settings = {}, container = document.body, orientation = null, movement = null, hand = null, showMessage = null } = options ?? {};
   if (file === null || typeof file !== 'object') {
     throw new TypeError("createSpace(options): options.scene is needed: the object your scene.js exports, from import { scene } from './scene.js'.");
   }
@@ -110,6 +115,8 @@ export function createSpace(options) {
   let atmosphere = null;
   /** What's turned on. A slow device turns shadows and half the particles off, for good. */
   let quality = FULL_QUALITY;
+  const frameMonitor = createFrameMonitor();
+  let told = false;
   /** Where each object's sounds come from, by object id. They stay in the scene while the object is held. */
   let anchors = new Map();
 
@@ -262,8 +269,26 @@ export function createSpace(options) {
     apply(handleGesture(current.state, gesture, targetId));
   }
 
+  /** The frame rate stayed under 30 fps for 3 seconds: shadows off, half the particles, and say so once. */
+  function turnDown() {
+    const { effects } = current.built;
+    quality = Object.freeze({ shadows: false, halved: true });
+    renderer.shadowMap.enabled = false;
+    effects.setQuality(quality);
+    if (effects.canTurnDown) tell();
+  }
+
+  /** Says once that effects were turned down, and only when something was actually dropped. */
+  function tell() {
+    if (told) return;
+    told = true;
+    showMessage?.(TURNED_DOWN_MESSAGE);
+  }
+
   function frame(now) {
     if (!current || !renderer) return;
+    // A scene that is loading builds on the main thread, so its frames don't count.
+    if (!loading && quality === FULL_QUALITY && frameMonitor.sample(now)) turnDown();
     placeCamera();
     const handState = readHand();
     updateTargeting(handState);
@@ -292,6 +317,7 @@ export function createSpace(options) {
     world.background = built.background;
     atmosphere.apply(built.entry.atmosphere);
     renderer.shadowMap.enabled = built.effects.hasShadows && quality.shadows;
+    if (quality !== FULL_QUALITY && built.effects.canTurnDown) tell();
     renderer.domElement.setAttribute('aria-label', [file.title, built.entry.title].filter(Boolean).join(': '));
     anchors = new Map();
     for (const def of built.entry.sounds ?? []) {
