@@ -17,7 +17,9 @@ import { createOrientation } from './orientation/index.js';
 import { createCalibration } from './calibration/index.js';
 import { createMovement } from './steps/index.js';
 import { createSpace, validateScene, formatProblems, walkingArea } from './space/index.js';
-import { createHand, createPointerHand, shouldStartHand } from './hand/index.js';
+import {
+  createHand, createPointerHand, shouldStartHand, createHaptics, canVibrate, createCoachOverlay,
+} from './hand/index.js';
 import { checkWatcherSettings } from './addons/watcher/core.js';
 
 /**
@@ -69,6 +71,9 @@ const ADDONS = {
 
 /** The toggle that turns the camera hand on. It is the camera opt-in, on phones and on desktops. */
 const HAND_SETTING = { name: 'hand', label: 'Hand mode (uses the camera)', default: false };
+
+/** The toggle for vibration. It shows only on a device that can vibrate, and Reduce motion turns vibration off whatever it says. */
+const VIBRATION_SETTING = { name: 'vibration', label: 'Vibration', default: true };
 
 /** The running app, for the rule helpers. */
 let active = null;
@@ -203,7 +208,7 @@ export async function startApp(options) {
   // from this app's own settings: the key has the app's folder in it, so two apps don't share them.
   let extraSettings;
   try {
-    extraSettings = [...optionalSettingsOf(scene.addons), HAND_SETTING];
+    extraSettings = [...optionalSettingsOf(scene.addons), HAND_SETTING, ...(canVibrate() ? [VIBRATION_SETTING] : [])];
   } catch (error) {
     throw failEarly(error);
   }
@@ -222,7 +227,17 @@ export async function startApp(options) {
 
   const report = createSessionReport({ events });
   const host = createHost(container);
-  const orientation = createOrientation({ events, settings, element: host });
+  const orientation = createOrientation({
+    events,
+    settings,
+    element: host,
+    // A press on a dial or something to pull drags that object, so it doesn't also look around.
+    shouldLook: (event) => {
+      const rect = host.getBoundingClientRect();
+      const point = { x: (event.clientX - rect.left) / (rect.width || 1), y: (event.clientY - rect.top) / (rect.height || 1) };
+      return space.getDragKindAt(point) === null;
+    },
+  });
   const calibration = createCalibration({ orientation, events });
   const movement = scene.walking === true
     ? createMovement({
@@ -247,6 +262,7 @@ export async function startApp(options) {
     emit: (name, detail) => events.emit(name, detail),
     getTarget: () => space.getTarget(),
     getHeld: () => space.getHeld(),
+    getDragKind: (point) => space.getDragKindAt(point),
   });
   const cameraHand = createHand({
     // The low-light tip is about the room's light, not the task, so it's a message, not a hint the report counts.
@@ -263,7 +279,9 @@ export async function startApp(options) {
   const hand = {
     getState() {
       const camera = cameraHand.getState();
-      return camera.visible && camera.point && Number.isFinite(camera.pinch) ? camera : pointerHand.getState();
+      const pointer = pointerHand.getState();
+      // A finger can still drag an object while the camera sees the hand.
+      return camera.visible && camera.point && Number.isFinite(camera.pinch) ? { ...camera, drag: pointer.drag } : pointer;
     },
     camera: cameraHand,
     pointer: pointerHand,
@@ -274,6 +292,9 @@ export async function startApp(options) {
   };
 
   const space = createSpace({ scene, events, settings, container: host, orientation, movement, hand, showMessage: (text) => ui?.showMessage(text) });
+  const haptics = createHaptics({ events, settings });
+  // The practice for gestures. It shows once per app, for the camera hand or for touch and mouse.
+  const coach = createCoachOverlay({ events, storageKey, isHandVisible: () => cameraHand.getState().visible });
   const rules = createRules({
     events,
     actions: { show: space.show, hide: space.hide, open: space.open, setText: space.setText, endGame: space.endGame },
@@ -370,6 +391,7 @@ export async function startApp(options) {
         }
       });
       if (started && settings.hand !== true) cameraHand.stop();
+      else if (started) coach.show('hand');
       if (!started) {
         ui.setSetting('hand', false);
         ui.showMessage(failure ? failure.message : 'Hand mode is off. Touch and mouse still work.');
@@ -389,10 +411,16 @@ export async function startApp(options) {
     if (shouldStartHand(state)) askForCamera();
   }
 
+  /** After calibrating, with a scene showing and hand mode off, the touch practice shows once per app. */
+  function offerTouchCoach() {
+    if (calibrated && sceneShown && !gameEnded && settings.hand !== true) coach.show('touch');
+  }
+
   listen('calibration:completed', () => {
     calibrated = true;
     if (sceneShown) movement?.start();
     syncHand();
+    offerTouchCoach();
   });
   listen('scene:loaded', () => {
     sceneShown = true;
@@ -405,15 +433,19 @@ export async function startApp(options) {
       if (calibrated) movement.start();
     }
     syncHand();
+    offerTouchCoach();
   });
   listen('game:ended', () => {
     gameEnded = true;
+    coach.hide();
     movement?.stop();
     // The camera stops when the game ends. The setting stays, so the next scene asks again.
     cameraHand.stop();
   });
   listen('ui:setting-changed', ({ name, value }) => {
     if (name !== 'hand') return;
+    // Either practice makes way for the other, or for none.
+    coach.hide();
     if (value === true) syncHand();
     else cameraHand.stop();
   });
@@ -448,6 +480,8 @@ export async function startApp(options) {
     for (const remove of cleanups.splice(0)) remove();
     for (const addon of Object.values(addons)) addon?.stop?.();
     hand.stop();
+    haptics.stop();
+    coach.stop();
     movement?.stop();
     calibration.stop();
     orientation.stop();

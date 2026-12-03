@@ -82,7 +82,7 @@ test('drop reports a visible hand as lost, with whether it was held', () => {
   const lost = gestures.drop();
   assert.deepEqual(names(lost), ['hand:lost']);
   assert.deepEqual(lost[0].detail, { held: true });
-  assert.deepEqual(gestures.getState(), { visible: false, pinch: null, point: null, wristTurn: null });
+  assert.deepEqual(gestures.getState(), { visible: false, pinch: null, point: null, wristTurn: null, size: null, hold: 0 });
   assert.equal(gestures.getGrip(), 'open');
   assert.deepEqual(gestures.drop(), [], 'nothing to drop the second time');
 });

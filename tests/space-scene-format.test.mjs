@@ -172,11 +172,11 @@ test('unknown and malformed abilities are reported', () => {
   objects[2].abilities = { pickUp: 'yes' };
   objects[3].abilities = 'turn';
   const problems = validateScene(scene);
-  assert.match(at(problems, 'scene "locked-room", object "brass-key", abilities.pickup')[0], /isn't an ability\. Did you mean "pickUp"\? Abilities are pickUp, accept, use, turn, open and clue\./);
+  assert.match(at(problems, 'scene "locked-room", object "brass-key", abilities.pickup')[0], /isn't an ability\. Did you mean "pickUp"\? Abilities are pickUp, accept, use, turn, open, clue and pull\./);
   assert.match(at(problems, 'scene "locked-room", object "chest", abilities')[0], /is empty/);
   assert.match(at(problems, 'scene "locked-room", object "drawer", abilities.pickUp')[0], /must be true/);
   assert.match(at(problems, 'scene "locked-room", object "dial", abilities')[0], /must be an object of abilities/);
-  assert.deepEqual([...ABILITY_NAMES], ['pickUp', 'accept', 'use', 'turn', 'open', 'clue']);
+  assert.deepEqual([...ABILITY_NAMES], ['pickUp', 'accept', 'use', 'turn', 'open', 'clue', 'pull']);
 });
 
 test('accept lists objects in the scene that can be picked up, and needs a hint', () => {

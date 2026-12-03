@@ -55,13 +55,16 @@ const position = { x: 0, z: 0 };
 const movement = { getPosition: () => ({ x: position.x, z: position.z }) };
 
 // Hand: off unless "hand point follows the mouse" is on. Moving the mouse sideways turns the wrist.
-const handState = { visible: false, pinch: 0, point: { x: 0.5, y: 0.5 }, wristTurn: 0 };
+// `size` is the hand's size in the camera image, which grows as it comes closer, and `drag` is what a finger dragged on an object, in px.
+const handState = { visible: false, pinch: 0, point: { x: 0.5, y: 0.5 }, wristTurn: 0, size: 0.2, drag: null };
 const hand = {
-  getState: () => ({ visible: handState.visible, pinch: handState.pinch, point: { ...handState.point }, wristTurn: handState.wristTurn }),
+  getState: () => ({
+    visible: handState.visible, pinch: handState.pinch, point: { ...handState.point }, wristTurn: handState.wristTurn, size: handState.size, drag: handState.drag && { ...handState.drag },
+  }),
 };
 
 const space = createSpace({ scene, events, settings, container: view, orientation, movement, hand, showMessage: (text) => ($('#hint').textContent = text) });
-const gesture = (name) => events.emit(`hand:${name}`, {});
+const gesture = (name, detail = {}) => events.emit(`hand:${name}`, detail);
 
 // The demo's rules, as an app's main.js would write them.
 events.on('object:accepted', ({ id }) => {
@@ -265,6 +268,8 @@ const AIM = {
   extinguisher: [1.6, 0.25, 0.8],
   fire: [1.3, 0.25, 1.5],
   bareWall: [-1, 2.2, -2],
+  crank: [0.8, 1.45, -1.89],
+  slider: [0.35, 0.8, -1.65],
   ball: [-1.2, 0.82, 0.3],
   bin: [-1.6, 0.2, 1.2],
   lever: [-1.2, 1.5, -1.96],
@@ -510,6 +515,109 @@ async function checkShapes() {
   check('show() works on a shape', (await targetAt(AIM.lever)) === 'lever', space.getTarget());
 }
 
+async function checkManipulation() {
+  await space.loadScene('study');
+  const label = () => view.querySelector('.tv-space-label')?.textContent;
+  handState.pinch = 1;
+  handState.point = { x: 0.5, y: 0.5 };
+  handState.size = 0.2;
+  handState.wristTurn = 0;
+
+  // The aiming label, built from the target's abilities.
+  aimAt(AIM.dial);
+  handState.visible = true;
+  await frames();
+  check('the label names the dial and its gesture for the camera hand', label() === 'Dial: pinch and twist', label());
+  handState.visible = false;
+  await frames();
+  check('the label uses touch words without the hand', label() === 'Dial: tap to turn, or press and drag sideways to twist', label());
+  aimAt(AIM.bareWall);
+  await frames();
+  check('the label hides when nothing is targeted', !label(), label());
+
+  // Twist: the wrist turns a little more than a quarter turn, and the dial snaps to one step.
+  handState.visible = true;
+  aimAt(AIM.dial);
+  await frames();
+  let start = mark();
+  gesture('held');
+  await frames(2);
+  for (let k = 1; k <= 8; k++) {
+    handState.wristTurn = 0.2 * k;
+    await frames(1);
+  }
+  check('a twist emits nothing while it follows the wrist', since(start).length === 0, details(start));
+  gesture('released');
+  await frames(2);
+  check('letting go after a quarter turn snaps the dial to one step', same(details(start, 'object:turned'), [{ id: 'dial', value: 1 }]), details(start));
+
+  start = mark();
+  gesture('held');
+  await frames(2);
+  handState.wristTurn += 0.5;
+  await frames(2);
+  gesture('released');
+  await frames(2);
+  check('less than half a step turns back and emits nothing', since(start).length === 0, details(start));
+
+  start = mark();
+  gesture('held');
+  await frames(2);
+  for (let k = 1; k <= 16; k++) {
+    handState.wristTurn += 0.2;
+    await frames(1);
+  }
+  gesture('lost');
+  await frames(2);
+  check('losing the hand snaps the twist too, and two quarter turns pass two steps', same(details(start, 'object:turned'), [{ id: 'dial', value: 2 }, { id: 'dial', value: 3 }]), details(start));
+
+  // Pull with the camera hand: the hand grows in the image.
+  aimAt(AIM.crank);
+  await frames();
+  check('the label names a pullable object and how to pull it', label() === 'Crank: pinch and pull toward you', label());
+  start = mark();
+  await gestureAt('crank', 'tapped');
+  check('a tap on a pullable object shows its hint', same(details(start, 'hint:shown'), [{ id: 'crank', text: 'Pinch the crank and pull it toward you.', kind: 'pull' }]), details(start));
+  start = mark();
+  gesture('held');
+  await frames(2);
+  handState.size = 0.2 * 1.15;
+  await frames(2);
+  check('a pull that stops early emits nothing', since(start).length === 0, details(start));
+  handState.size = 0.2;
+  gesture('released');
+  await frames(2);
+  check('and the crank can be pulled again', (await targetAt(AIM.crank)) === 'crank');
+  start = mark();
+  gesture('held');
+  await frames(2);
+  handState.size = 0.2 * 1.4;
+  await frames(2);
+  check('growing 35 percent pulls the crank', same(details(start, 'object:pulled'), [{ id: 'crank' }]), details(start));
+  gesture('released');
+  handState.size = 0.2;
+  await frames(2);
+  check('a pulled crank is no longer a target', (await targetAt(AIM.crank)) !== 'crank');
+
+  // Pull with touch: press on the slider and drag down. It is a drawer, so the pull opens it.
+  handState.visible = false;
+  aimAt(AIM.slider);
+  await frames();
+  start = mark();
+  gesture('held', { drag: true, point: { x: 0.5, y: 0.5 } });
+  handState.drag = { dx: 0, dy: 60 };
+  await frames(2);
+  check('half a drag down pulls nothing yet', since(start).length === 0, details(start));
+  handState.drag = { dx: 0, dy: 130 };
+  await frames(2);
+  check('dragging down 120 px pulls the slider and opens it', same(since(start).map((event) => event.name), ['object:pulled', 'object:opened']), details(start));
+  handState.drag = null;
+  window.dispatchEvent(new PointerEvent('pointerup'));
+  handState.pinch = 0;
+  await wait(700);
+  check('an opened slider is no longer a target', (await targetAt(AIM.slider)) !== 'slider');
+}
+
 /** The candlelit scene: atmosphere, materials, lights, glow and particles, with the page's own overlay. */
 async function checkAtmosphere() {
   await space.loadScene('candlelit');
@@ -571,6 +679,7 @@ async function runAuto() {
   await checkActions();
   await checkSound();
   await checkShapes();
+  await checkManipulation();
   await checkAtmosphere();
   await space.loadScene(finalScene);
   if (finalScene === 'study') {

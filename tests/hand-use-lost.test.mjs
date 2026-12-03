@@ -151,7 +151,7 @@ test('the hand is lost after 500 ms without a hand, once, and the state is clear
   const lost = gestures.update(frame(500, null));
   assert.deepEqual(names(lost), ['hand:lost']);
   assert.deepEqual(lost[0].detail, { held: false });
-  assert.deepEqual(gestures.getState(), { visible: false, pinch: null, point: null, wristTurn: null });
+  assert.deepEqual(gestures.getState(), { visible: false, pinch: null, point: null, wristTurn: null, size: null, hold: 0 });
   assert.deepEqual(names(gestures.update(frame(533, null))), []);
   assert.deepEqual(names(gestures.update(frame(2000, null))).filter((n) => n === 'hand:lost'), []);
 });

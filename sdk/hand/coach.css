@@ -1,0 +1,95 @@
+/* The gesture coach. Text is at least 16px, text contrast at least 4.5:1, and
+   the button at least 44 x 44 px. The card ignores touches, so the player can
+   practice on the space under it, except on its own button.
+   tests/hand-coach.test.mjs checks these rules. Nothing here moves or flashes. */
+
+.tv-coach {
+  --tv-coach-text: #f4f1ea;
+  --tv-coach-bg: #15131a;
+  --tv-coach-accent: #f2c14e;
+  --tv-coach-muted: #c9c3b8;
+  box-sizing: border-box;
+  position: fixed;
+  left: 50%;
+  bottom: calc(100px + env(safe-area-inset-bottom, 0px));
+  z-index: 30;
+  width: min(92vw, 24rem);
+  padding: 0.75rem 1rem;
+  border: 2px solid var(--tv-coach-accent);
+  border-radius: 12px;
+  background: var(--tv-coach-bg);
+  color: var(--tv-coach-text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: max(16px, 1rem);
+  line-height: 1.4;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.tv-coach-title {
+  margin: 0 0 0.5rem;
+  font-size: max(16px, 1.125rem);
+  line-height: 1.25;
+}
+
+.tv-coach-steps {
+  margin: 0 0 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.tv-coach-step {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.125rem 0;
+  color: var(--tv-coach-muted);
+}
+
+.tv-coach-mark {
+  flex: none;
+  width: 1.25rem;
+  text-align: center;
+  font-weight: 700;
+}
+
+/* A step that is done turns bold and light, so it differs in more than color. */
+.tv-coach-done {
+  color: var(--tv-coach-text);
+  font-weight: 700;
+}
+
+.tv-coach-next {
+  margin: 0 0 0.5rem;
+  color: var(--tv-coach-text);
+}
+
+.tv-coach-skip {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  border: 2px solid var(--tv-coach-accent);
+  border-radius: 8px;
+  background: var(--tv-coach-accent);
+  color: var(--tv-coach-bg);
+  font: inherit;
+  font-weight: 700;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.tv-coach-skip:focus-visible {
+  outline: 3px solid #8fd3ff;
+  outline-offset: 2px;
+}
+
+/* Only for screen readers: the announcements and the "done" after each step. */
+.tv-coach-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

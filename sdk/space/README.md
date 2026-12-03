@@ -21,7 +21,7 @@ startButton.addEventListener('click', () => space.start()); // in the tap, so so
 | `container` | Where the canvas goes. Default `document.body`, where it fills the window. |
 | `orientation` | `getRotation()`, a quaternion with −Z forward and +Y up. Without it, the camera looks ahead. |
 | `movement` | `getPosition()`, `{ x, z }` in metres. Without it, the player stands at the center. |
-| `hand` | `getState()`, `{ visible, pinch, point, wristTurn }`. While `visible`, the hand point targets instead of the screen center. |
+| `hand` | `getState()`, `{ visible, pinch, point, wristTurn, size, drag }`. While `visible`, the hand point targets instead of the screen center, and a held object is drawn at it. `wristTurn` drives a twist, `size` and `point.y` a pull, and `drag` (`{ dx, dy }` in px, from touch or mouse) a twist or pull without the camera. |
 | `showMessage` | `(text) => void`, where to say that effects were turned down for speed. At most once. |
 
 The returned object has:
@@ -30,6 +30,7 @@ The returned object has:
 - `loadScene(id)`: builds another scene completely, then swaps it in with fresh object states, and emits `scene:loaded { id }`. A failed load keeps the current scene.
 - Actions for `main.js`: `show(id)`, `hide(id)`, `open(id)`, `setText(id, text)`, `playSound(id)`, `stopSound(id)` and `endGame('win' | 'lose')`. A wrong id throws an error that names the action, the id and the scene.
 - Getters: `getSceneId()`, `getTarget()`, `getHeld()` and `getBounds()`, the walking area `{ minX, maxX, minZ, maxZ }` that steps takes as `bounds.area`.
+- `getDragKindAt({ x, y })`: what a press at that point on the view, from 0 to 1 across and down, would do: `'twist'` or `'pull'` for the object under it, or `null`. The pointer hand uses it to drag the object, and orientation uses it so the press doesn't also look around.
 - `addActor(look)`: puts a figure in the space that isn't an object, such as the watcher addon's ghost. See [Actors](#actors).
 
 `validateScene(scene, { fileExists, addonNames })` and `formatProblems(problems)` are exported too, for the scene check.
@@ -142,6 +143,25 @@ Each of these is a field on a scene in `scene.js`, checked by `validateScene`. T
 | Use | Turns the target, or offers the held object. |
 | Let go | Offers the held object to the target, or puts it back in its place. |
 
+### Twist and pull
+
+A hold on an object that turns (`turn`, and not `pickUp`) starts a **twist**. A hold on an object with `pull` starts a **pull**. The object then follows the hand live until the player lets go.
+
+| | Camera hand | Touch and mouse |
+|---|---|---|
+| Twist | Pinch and keep it, and turn the wrist. The object turns by the same angle, one to one, and clockwise on screen is the same way as a tap. | Press on the object and drag sideways. A drag on the object doesn't look around. |
+| On release, hand lost or pointer lifted | It snaps to the nearest step and emits `object:turned { id, value }` once for each step passed, in order. Less than half a step turns it back and emits nothing. Turning the other way steps backwards, and `value` wraps from 0 to `steps − 1`. | The same. |
+| Pull | Pinch and keep it, and move the hand toward the body: it grows 35 percent in the camera image, or its point moves down 20 percent of the screen. | Press on the object and drag down 120 px. |
+| Complete | `object:pulled { id }` the moment the threshold is passed, even while still holding. An object that has `open` too opens (`object:opened` follows). | The same. |
+| Let go early | The object springs back, and nothing is emitted. It can be pulled again. | The same. |
+
+`pull: { distance, hint }`: `distance` in metres (above 0 up to 2, default 0.3) is how far an object with no `open` moves toward the player while pulled. With `open`, the pull is what opens it, following the open pose, and `distance` isn't used. A tap on a pullable object shows `hint`, with `kind: 'pull'`. A locked object (`open: { locked: true }`) shows its locked hint, and can't be pulled until `open(id)` unlocks it. `pull` can't go with `pickUp` or `turn`, which `validateScene` reports. A tap on a turner still turns it one step.
+
+### The label and the held object
+
+- A label near the aiming ring names the target and its gesture, built from its abilities: "Music box: pinch and twist", "Key: pinch and hold to pick up", "Drawer: pinch and pull toward you". The name is the id with its hyphens turned into spaces. With touch or mouse the label uses their words, such as "tap to open". Holding something a target takes or uses changes the label to "pinch to give the key". It is a text hint, hidden from screen readers.
+- While the camera sees the hand, a held object is drawn at the hand point, smoothed with a 90 ms time constant. Without the camera hand it stays at the lower right.
+
 Holding an object and a hold in progress are separate. A hold starts with `hand:held` and ends at `hand:released`, `hand:lost`, `hand:tapped`, a lifted pointer, or a relaxed pinch. The object stays held until `hand:released`. So a touch player presses on the extinguisher, lets go of the screen, then presses and holds on the fire. While a hold is in progress at a target with `use`, holding one of its `items`, progress grows over `seconds`. With `sweep`, the wrist must also turn while the camera sees the hand.
 
 Only targets with something left to do can be targeted. With reduce motion on, doors and dials jump instead of moving, and hotspot markers don't pulse.
@@ -155,15 +175,16 @@ Only targets with something left to do can be targeted. With reduce motion on, d
 | `object:accepted` | `{ id, item }`: `id` took `item`, which is used up |
 | `object:rejected` | `{ id, item, hint }` |
 | `object:opened` | `{ id }` |
-| `object:turned` | `{ id, value }`: from 0 to `steps − 1`, then 0 again |
+| `object:turned` | `{ id, value }`: from 0 to `steps − 1`, then 0 again. A tap sends one, and a twist sends one for each step passed |
+| `object:pulled` | `{ id }` |
 | `object:used` | `{ id, item, progress }`: at most 10 a second |
 | `object:completed` | `{ id, item }`: progress reached 1 |
-| `hint:shown` | `{ id, text, kind }`: `kind` is `clue`, `locked` or `rejected` |
+| `hint:shown` | `{ id, text, kind }`: `kind` is `clue`, `locked`, `rejected` or `pull` |
 | `sound:played` | `{ id, caption, loop }`, even with sound off |
 | `sound:stopped` | `{ id }`, when a loop stops |
 | `game:ended` | `{ result }`, from `endGame()` |
 
-The space listens to `hand:tapped`, `hand:held`, `hand:used`, `hand:released`, `hand:lost`, `game:ended` (gestures stop until the next scene) and `ui:setting-changed`.
+The space listens to `hand:tapped`, `hand:held` (a touch hold that begins a drag has `drag: true` and the `point` of the press), `hand:used`, `hand:released`, `hand:lost`, `game:ended` (gestures stop until the next scene) and `ui:setting-changed`.
 
 ## Actors
 
@@ -220,8 +241,8 @@ A scan shows your room to everyone who opens the app, because the site is public
 ## Files
 
 - `index.js`: the public API.
-- `core/`: pure logic, tested in Node: `scene-format.js` (types, defaults, `validateScene`), `abilities.js` (the ability state machine, holds and use progress), `shapes.js` (the built-in shapes and their sizes), `targeting.js`, `room.js`, `motion.js` and `math.js`. For the atmosphere: `atmosphere-format.js` (the checks for atmosphere, lights, particles, materials and glow), `materials.js` (the presets and defaults), `flicker.js` (flicker and the seeded generator), `particles.js` (the simulation) and `quality.js` (the frame-rate monitor).
-- `web/`: browser code: `space.js` (`createSpace`), `build.js` (rooms, furniture, lights, models and shapes, and freeing them), `actor.js` (figures for addons), `overlay.js` (reticle, outline, the held object) and `sound.js`. For the atmosphere: `materials.js` and `texture-paint.js` (the material library and the drawn presets), `lights.js`, `glow.js`, `particles.js`, `atmosphere.js` (fog, vignette and grain) and `scene-effects.js` (builds and updates a scene's lights, glow and particles).
+- `core/`: pure logic, tested in Node: `scene-format.js` (types, defaults, `validateScene`), `abilities.js` (the ability state machine, holds and use progress), `manipulation.js` (twist and pull), `label.js` (the aiming label's words), `held.js` (where the held object is drawn), `shapes.js` (the built-in shapes and their sizes), `targeting.js`, `room.js`, `motion.js` and `math.js`. For the atmosphere: `atmosphere-format.js` (the checks for atmosphere, lights, particles, materials and glow), `materials.js` (the presets and defaults), `flicker.js` (flicker and the seeded generator), `particles.js` (the simulation) and `quality.js` (the frame-rate monitor).
+- `web/`: browser code: `space.js` (`createSpace`), `build.js` (rooms, furniture, lights, models and shapes, and freeing them), `actor.js` (figures for addons), `overlay.js` (reticle, outline, the held object), `label.js` (the label on the screen) and `sound.js`. For the atmosphere: `materials.js` and `texture-paint.js` (the material library and the drawn presets), `lights.js`, `glow.js`, `particles.js`, `atmosphere.js` (fog, vignette and grain) and `scene-effects.js` (builds and updates a scene's lights, glow and particles).
 
 ## Testing
 

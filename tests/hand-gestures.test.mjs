@@ -137,10 +137,10 @@ test('opening the fingers does not count as movement of the tap', () => {
 
 test('getState starts hidden, then reports pinch, point and wrist turn', () => {
   const gestures = createGestures();
-  assert.deepEqual(gestures.getState(), { visible: false, pinch: null, point: null, wristTurn: null });
+  assert.deepEqual(gestures.getState(), { visible: false, pinch: null, point: null, wristTurn: null, size: null, hold: 0 });
   gestures.update(frame(0, OPEN));
   const state = gestures.getState();
-  assert.deepEqual(Object.keys(state), ['visible', 'pinch', 'point', 'wristTurn']);
+  assert.deepEqual(Object.keys(state), ['visible', 'pinch', 'point', 'wristTurn', 'size', 'hold']);
   assert.equal(state.visible, true);
   assert.equal(state.pinch, 0, 'an open hand is not pinching');
   near(state.wristTurn, BASE_TURN, 1e-9);
