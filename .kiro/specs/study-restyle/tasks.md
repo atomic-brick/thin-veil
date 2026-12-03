@@ -16,7 +16,7 @@
 - [x] 14. Actors can be a photo, in `sdk/space/web/actor.js`, with tests and README. (9.1)
 - [x] 15. Watcher: `moveWhenUnseen`, with the view helpers. (11.1)
 - [x] 16. Watcher: `jerkyMotion`, and `tilt` in `setPose`. (11.2)
-- [ ] 17. Watcher: `stages`, `places` and its own countdown. (11.3)
+- [x] 17. Watcher: `stages`, `places` and its own countdown. (11.3)
 - [ ] 18. Watcher: the `mirror` reflection, and `overlay` actors. (11.4)
 - [ ] 19. Light ids, the `setLight` action, and `watcher:distance`. (11.5)
 - [ ] 20. 3D sounds: actor ids, `at: 'watcher'`, HRTF. (11.6)

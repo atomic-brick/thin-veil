@@ -32,6 +32,9 @@ addons: {
 | `glow` | `{ color, size }`: a soft halo around her, `size` its width in metres (default 1, up to 5). Only with `parts`. See [The look](#the-look). |
 | `bob` | `{ height, speed }`: a slow float. `height` is the total travel in metres (up to 0.5), `speed` is cycles a second (up to 1, default 0.2). |
 | `flickerWhenSeen` | Default `false`. Her opacity flickers while the player looks straight at her. See [The look](#the-look). |
+| `stages` | `[{ at, position, calm? }]`: where she is as the time runs down. She is hidden until the first. See [Stages](#stages). |
+| `places` | `{ name: [x, y, z] }`: named places for stages, such as `{ doorway: [0.9, 0, -1.6] }`. |
+| `mirror` | `{ position, facing, size, stands? }`: a mirror that can show her reflection, and where a `'mirror'` stage stands her reflection. See [Stages](#stages). |
 | `jerkyMotion` | Default `false`. When she walks in view, she moves in sudden small snaps, one every 0.3 to 0.8 s, with a slow head tilt, instead of gliding. See [Walking and jerky motion](#walking-and-jerky-motion). |
 | `moveWhenUnseen` | Default `false`. She moves only while she is more than 50° off the player's look direction. In view she freezes, facing the player, and what she was doing waits. See [Moving when unseen](#moving-when-unseen). |
 | `figure` | `{ image, height }`: a cut-out photo instead of shapes. `image` is a `.png` or `.webp` in the app's `assets/` folder, `height` is how tall she is in metres (up to 3). See [A photo figure](#a-photo-figure). |
@@ -57,6 +60,32 @@ With `moveWhenUnseen: true`, she moves only while she is out of the player's vie
 
 - **The view.** The addon needs where the player looks. Pass `orientation` to `start(sdk, settings)`, or call `watcher.setOrientation(orientation)` (see [The look](#the-look)). `orientation.getRotation()` is a quaternion with −Z forward and +Y up. With no view, she counts as out of view, so she moves.
 - `core/view.js` has the pure helpers: `forwardOf(rotation)`, `groundForward(rotation)`, `viewAngle(rotation, eye, point)` and `isInView(angle)`. `watcherFrame` takes `rotation` (or a precomputed `gaze` angle) and returns `inView`.
+
+## Stages
+
+```js
+watcher: {
+  position: [1.4, 0, 1.5],            // her corner
+  moveWhenUnseen: true,
+  mirror: { position: [-1.99, 1, 0.55], facing: [1, 0], size: [0.49, 0.74] },
+  places: { doorway: [0.9, 0, -1.6] },
+  stages: [
+    { at: 240, position: 'mirror' },                      // 4:00 left: only in the mirror
+    { at: 180, position: 'corner' },                      // 3:00: in her corner
+    { at: 90, position: [1.1, 0, 1], calm: false },       // 1:30: inside the room
+    { at: 30, position: 'behind', calm: false },          // the last 30 s: behind the player
+  ],
+},
+```
+
+- **`at`** is the seconds left on the timer addon. She keeps her own count, from the timer's `seconds` (read from `sdk.scene.addons.timer.seconds`, so stages need the timer in `scene.js`). It starts at `calibration:completed`, starts again in full at `scene:loaded`, and stops at `game:ended`, the same events as the timer. Because it's her own count, it runs in calm mode, where the timer is hidden.
+- **`position`** is `[x, y, z]`, `'behind'` (1.2 m behind where the player looks, on the floor), `'corner'` (her `position`), `'mirror'` (she isn't in the room, only in the mirror), `'hidden'`, or a name from `places`.
+- **Hidden at first.** With stages she isn't in the room until the first one.
+- **Placed when unseen.** At a new stage she goes to its place only when she can't be seen: the place she goes to, and the place she leaves, are both more than 50° off the look direction. Until then she waits where she is. With `moveWhenUnseen` or reduce motion she is placed at once; otherwise she walks there (see [Walking and jerky motion](#walking-and-jerky-motion)). She vanishes into the mirror or into nowhere only unseen, if she is careful.
+- **A stage never goes back.** If two have come by the time she can move, she goes to the later one.
+- **`calm: false`** skips a stage in calm mode: she stays at the last stage that calm mode allows. Turning calm mode on mid-game does the same.
+- **The approach** when time runs out only starts if she is in the room.
+- `core/stages.js` has the pure parts: `stagesProblems`, `sortStages`, `stageAt`, `resolveStage` and the countdown.
 
 ## Walking and jerky motion
 

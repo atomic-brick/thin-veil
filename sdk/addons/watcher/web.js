@@ -61,7 +61,8 @@ async function makeActor(addActor, config) {
  *   movement?: { getPosition: () => { x: number, z: number } },
  *   settings?: { calm?: boolean, reduceMotion?: boolean },
  *   orientation?: { getRotation: () => { x: number, y: number, z: number, w: number } },
- * }} sdk  The SDK's public API. `orientation` is optional, and only `flickerWhenSeen` uses it.
+ *   scene?: { addons?: { timer?: { seconds?: number } } },
+ * }} sdk  The SDK's public API. `orientation` is optional: `flickerWhenSeen`, `moveWhenUnseen` and the stages use it. `scene` is where the stages read the timer's seconds from.
  * @param {import('./core.js').WatcherSettings} settings  The watcher's settings from scene.js.
  * @returns {Promise<Watcher>}
  */
@@ -75,7 +76,8 @@ export async function start(sdk, settings) {
     throw new TypeError('Watcher addon: start(sdk, settings) needs sdk.space.addActor(look), which puts the figure in the scene. It comes from the space component; see .kiro/specs/watcher/integration-notes.md.');
   }
   const reduceMotion = sdk.settings?.reduceMotion ?? window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-  const state = createWatcher(config, { calm: sdk.settings?.calm === true, reduceMotion });
+  // The stages count down from the timer addon's seconds, in her own count, which the same events start and stop.
+  const state = createWatcher(config, { calm: sdk.settings?.calm === true, reduceMotion, totalSeconds: sdk.scene?.addons?.timer?.seconds });
   const actor = await makeActor(sdk.space.addActor, config);
   if (typeof actor?.setPose !== 'function' || typeof actor.remove !== 'function') {
     throw new TypeError('Watcher addon: sdk.space.addActor(look) must return { setPose(pose), remove() }.');
@@ -105,8 +107,9 @@ export async function start(sdk, settings) {
   };
 
   const removers = [
-    events.on('game:ended', (detail) => tell(watcherEvent(state, 'game:ended', detail))),
-    events.on('scene:loaded', () => tell(watcherEvent(state, 'scene:loaded'))),
+    events.on('calibration:completed', () => tell(watcherEvent(state, 'calibrated', { now: performance.now() }))),
+    events.on('game:ended', (detail) => tell(watcherEvent(state, 'game:ended', { ...detail, now: performance.now() }))),
+    events.on('scene:loaded', () => tell(watcherEvent(state, 'scene:loaded', { now: performance.now() }))),
     events.on('ui:setting-changed', ({ name, value } = {}) => {
       if (name === 'calm' || name === 'reduceMotion') tell(watcherEvent(state, name, value));
     }),
