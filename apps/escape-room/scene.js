@@ -85,17 +85,19 @@ export const scene = {
   addons: {
     timer: { seconds: 300 },
     // The ghost: a pale woman with long dark hair and a long dress, in the far corner
-    // opposite the door. She is half see-through, with a cold blue glow, floats slowly
-    // up and down, and flickers while the player looks straight at her (main.js gives
-    // her the player's view). She turns slowly to face the player. When time runs out,
-    // she glides to the player over 2 seconds. In calm mode she stays in her corner and
-    // doesn't flicker. Reduce motion stops the float and the flicker. Her front is +z.
+    // opposite the door. She is half see-through, floats slowly up and down, and flickers
+    // while the player looks straight at her (main.js gives her the player's view). Her cold
+    // blue glow is the 'ghost-halo' object below. She turns slowly to face the player. When
+    // time runs out, she glides to the player over 2 seconds. In calm mode she stays in her
+    // corner and doesn't flicker. Reduce motion stops the float and the flicker. Her front
+    // is +z. When assets/ghost.png is there, main.js adds `figure` to these settings, and
+    // she becomes that cut-out photo, with these shapes as what to show if the space can't
+    // show a photo.
     watcher: {
       position: [1.4, 0, 1.5],
       turnToPlayer: true,
       approach: { seconds: 2 },
       opacity: 0.5,
-      glow: { color: '#6f8fd6', size: 0.95 },
       bob: { height: 0.1, speed: 0.2 },
       flickerWhenSeen: true,
       parts: [
@@ -242,6 +244,16 @@ export const scene = {
         { id: 'heartbeat', file: 'assets/heartbeat.wav', caption: 'A heartbeat, slow and loud', loop: true, volume: 0.85 },
       ],
       objects: [
+        // The ghost's cold glow: one soft additive halo, at her chest in her corner. It's a tiny object with no
+        // abilities, so it can't be targeted, and main.js hides it when she leaves the corner to glide to the player.
+        {
+          id: 'ghost-halo',
+          shape: 'plane',
+          size: [0.02, 0.02, 0],
+          position: [1.4, 1.1, 1.5],
+          color: fogColor,
+          glow: { color: '#4d6fb0', size: 1.1 },
+        },
         // Below the portrait. Its clue points at the music box.
         {
           id: 'portrait-plaque',

@@ -13,7 +13,18 @@ export const MAX_FRAME_MS = 100;
 const RECOVER_RATE = 1;
 
 const SHAPES = ['box', 'cylinder', 'sphere', 'plane'];
-const FIELDS = ['position', 'parts', 'model', 'turnToPlayer', 'approach', 'opacity', 'glow', 'bob', 'flickerWhenSeen'];
+const FIELDS = ['position', 'parts', 'model', 'turnToPlayer', 'approach', 'opacity', 'glow', 'bob', 'flickerWhenSeen', 'figure'];
+const FIGURE_FIELDS = ['image', 'height'];
+
+/** The tallest a photo figure may be, in metres. */
+export const MAX_FIGURE_HEIGHT = 3;
+/**
+ * What the watcher asks the space to do with a photo figure, besides its image and height: a slight cold tint
+ * (a color that multiplies the photo), no lighting but the scene's fog, and an alpha test, which cuts the
+ * photo's edge clean instead of blending it. The space draws it as a plane that faces the player.
+ */
+export const FIGURE_TINT = '#c3d3f2';
+export const FIGURE_ALPHA_TEST = 0.5;
 const PART_FIELDS = ['shape', 'size', 'color', 'position', 'rotation'];
 const APPROACH_FIELDS = ['seconds'];
 const GLOW_FIELDS = ['color', 'size'];
@@ -63,6 +74,7 @@ const CHEST_HEIGHT = 1.2;
  * @property {{ color: string, size?: number }} [glow]  A soft halo around her, such as { color: '#6f8fd6', size: 1.1 }: its width in metres, default 1. Only with `parts`.
  * @property {{ height?: number, speed?: number }} [bob]  A slow float up and down: `height` in metres in total (up to 0.5), `speed` in cycles a second (up to 1, default 0.2). Still with reduce motion.
  * @property {boolean} [flickerWhenSeen]  Her opacity flickers while the player looks straight at her. Needs the player's view (see start in web.js). Steady with reduce motion and calm mode.
+ * @property {{ image: string, height: number }} [figure]  A cut-out photo instead of shapes: `image` is a .png or .webp in the app's assets/ folder, such as 'assets/ghost.png', and `height` is how tall she is in metres, up to 3. It turns to face the player, around the vertical axis, all the time. `parts` can go with it, as what to show when the space can't show a photo.
  */
 
 /**
@@ -76,6 +88,7 @@ const CHEST_HEIGHT = 1.2;
  * @property {{ color: string, size: number } | null} glow
  * @property {{ height: number, speed: number } | null} bob
  * @property {boolean} flickerWhenSeen
+ * @property {{ image: string, height: number } | null} figure
  */
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -128,11 +141,11 @@ export function watcherProblems(settings) {
     report('position', `is needed: [x, y, z] in metres from the calibration spot, where the figure's feet are, such as [1.5, 0, -1.8]. Got ${shown(settings.position)}.`);
   }
 
-  const { parts, model } = settings;
+  const { parts, model, figure } = settings;
   if (parts !== undefined && model !== undefined) {
     report('model', 'is set, and so is parts. Use one: parts made of built-in shapes, or a .glb model.');
-  } else if (parts === undefined && model === undefined) {
-    report('parts', "is needed, or a model: the figure, such as parts: [{ shape: 'cylinder', size: [0.5, 1, 0.45], position: [0, 0.5, 0], color: '#6f6f73' }].");
+  } else if (parts === undefined && model === undefined && figure === undefined) {
+    report('parts', "is needed, or a model, or a figure: the figure, such as parts: [{ shape: 'cylinder', size: [0.5, 1, 0.45], position: [0, 0.5, 0], color: '#6f6f73' }].");
   } else if (parts !== undefined) {
     if (!Array.isArray(parts) || parts.length === 0) {
       report('parts', `must be a list of at least one shape. Got ${shown(parts)}.`);
@@ -166,8 +179,25 @@ export function watcherProblems(settings) {
         }
       });
     }
-  } else if (typeof model !== 'string' || !/^assets\/([a-z0-9][a-z0-9._-]*\/)*[a-z0-9][a-z0-9._-]*\.glb$/.test(model) || model.split('/').includes('..')) {
+  } else if (model !== undefined && (typeof model !== 'string' || !/^assets\/([a-z0-9][a-z0-9._-]*\/)*[a-z0-9][a-z0-9._-]*\.glb$/.test(model) || model.split('/').includes('..'))) {
     report('model', `must be a .glb file in the app's assets/ folder, with lowercase letters, digits and hyphens, such as 'assets/ghost.glb'. Got ${shown(model)}.`);
+  }
+  if (figure !== undefined) {
+    if (!isObject(figure)) {
+      report('figure', `must be an object, such as { image: 'assets/ghost.png', height: 1.65 }. Got ${shown(figure)}.`);
+    } else {
+      unknown(figure, FIGURE_FIELDS, 'figure');
+      const { image, height } = figure;
+      if (typeof image !== 'string' || !/^assets\/([a-z0-9][a-z0-9._-]*\/)*[a-z0-9][a-z0-9._-]*\.(png|webp)$/.test(image) || image.split('/').includes('..')) {
+        report('figure.image', `must be a .png or .webp file in the app's assets/ folder, with lowercase letters, digits, hyphens and underscores, such as 'assets/ghost.png'. Use .png for a photo with a see-through background. Got ${shown(image)}.`);
+      }
+      if (!(isNumber(height) && height > 0 && height <= MAX_FIGURE_HEIGHT)) {
+        report('figure.height', `is needed: how tall the figure is, in metres, above 0 and up to ${MAX_FIGURE_HEIGHT}, such as 1.65. Got ${shown(height)}.`);
+      }
+    }
+    if (model !== undefined) {
+      report('figure', 'is set, and so is model. A photo figure can have parts to fall back on, but not a model.');
+    }
   }
 
   if (settings.turnToPlayer !== undefined && typeof settings.turnToPlayer !== 'boolean') {
@@ -200,8 +230,8 @@ export function watcherProblems(settings) {
       if (glow.size !== undefined && !(isNumber(glow.size) && glow.size > 0 && glow.size <= MAX_GLOW_SIZE)) {
         report('glow.size', `must be the halo's width in metres, above 0 and up to ${MAX_GLOW_SIZE}, such as 1.1. Got ${shown(glow.size)}.`);
       }
-      if (settings.parts === undefined && settings.model !== undefined) {
-        report('glow', 'works with parts, not with a model: the halo is made of shapes around the figure. Use parts, or remove glow.');
+      if (settings.parts === undefined) {
+        report('glow', 'works with parts, not with a model or a photo figure: the halo is made of shapes around the figure. Use parts, or remove glow.');
       }
     }
   }
@@ -228,11 +258,11 @@ export function watcherProblems(settings) {
 /**
  * How tall a figure made of parts is, in metres: the top of its highest part.
  * A model's height can't be measured here, so it counts as 1.7 m.
- * @param {{ parts: WatcherPart[] | null }} settings
+ * @param {{ parts: WatcherPart[] | null, figure?: { height: number } | null }} settings
  * @returns {number}
  */
 export function figureHeight(settings) {
-  if (!settings.parts) return MODEL_HEIGHT;
+  if (!settings.parts) return settings.figure ? settings.figure.height : MODEL_HEIGHT;
   return Math.max(0.3, ...settings.parts.map((part) => part.position[1] + part.size[1] / 2));
 }
 
@@ -323,6 +353,7 @@ export function checkWatcherSettings(settings) {
     glow: s.glow ? { color: s.glow.color, size: s.glow.size ?? 1 } : null,
     bob: s.bob ? { height: s.bob.height, speed: s.bob.speed ?? DEFAULT_BOB_SPEED } : null,
     flickerWhenSeen: s.flickerWhenSeen === true,
+    figure: s.figure ? { image: s.figure.image, height: s.figure.height } : null,
   };
 }
 
@@ -531,6 +562,13 @@ export function watcherFrame(state, { now, player = null, gaze = null }) {
     const turning = !state.calm && !state.reduceMotion && (state.phase === 'arrived' || (state.phase === 'watching' && state.settings.turnToPlayer));
     if (turning) face();
     state.opacity = Math.min(1, state.opacity + RECOVER_RATE * seconds);
+  }
+
+  // A photo is flat: it always faces the player, around the vertical axis, so it is never seen edge-on.
+  // That's not a turn the player sees as motion, so calm mode and reduce motion don't change it.
+  if (state.settings.figure) {
+    const wanted = yawToward(state.position, target);
+    if (wanted !== null) state.yaw = wanted;
   }
 
   const { bob, flickerWhenSeen, opacity: base } = state.settings;

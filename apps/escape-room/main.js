@@ -9,6 +9,9 @@ import { scene } from './scene.js';
 
 /** The line of story on the start screen. */
 const STORY = 'The candle was lit before you came, and she has been waiting a long time for it to burn down.';
+/** The cut-out photo of the ghost, if the app has one, and how tall she is in it, in metres. */
+const GHOST_PHOTO = 'assets/ghost.png';
+const GHOST_HEIGHT = 1.65;
 /** The ghost counts as close at this distance from the player, in metres. */
 const WHISPER_DISTANCE = 1.5;
 /** The heartbeat starts when this many seconds are left. */
@@ -22,7 +25,12 @@ const WATCH_MS = 250;
  * The puzzle rules, called once when the app starts.
  * @param {import('../../sdk/index.js').RuleHelpers} sdk
  */
-function rules({ on, open, show, endGame, playSound, stopSound }) {
+function rules({ on, open, show, hide, endGame, playSound, stopSound, settings }) {
+  // When time runs out she leaves her corner to glide to the player, and her glow stays behind, so it goes.
+  // In calm mode she stays in her corner, and so does the glow.
+  on('game:ended', ({ result } = {}) => {
+    if (result === 'timeout' && !settings.calm) hide('ghost-halo');
+  });
   let tuneEnds = 0;
   // The tune plays while the box is wound: a step doesn't restart it while it still plays.
   on('object:turned', 'music-box', () => {
@@ -48,6 +56,20 @@ function rules({ on, open, show, endGame, playSound, stopSound }) {
   on('object:opened', 'study-door', () => endGame('win'));
   on('game:ended', () => stopSound('heartbeat'));
 }
+
+/** True when the app has a file at `path` that is an image. */
+async function hasImage(path) {
+  try {
+    const response = await fetch(path, { method: 'HEAD', cache: 'no-store' });
+    return response.ok && (response.headers.get('content-type') ?? '').startsWith('image/');
+  } catch {
+    return false;
+  }
+}
+
+// The photo ghost is used only when assets/ghost.png is there. Until then, the shape ghost in scene.js stays.
+// scene.js is plain data and can't look for a file, so this is checked here, before the SDK starts.
+if (await hasImage(GHOST_PHOTO)) scene.addons.watcher.figure = { image: GHOST_PHOTO, height: GHOST_HEIGHT };
 
 const app = await startApp({ scene, rules });
 

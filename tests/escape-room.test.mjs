@@ -186,7 +186,7 @@ test('the app is played standing still, with every object in reach', () => {
 });
 
 test('the five objects are coloured built-in shapes', () => {
-  assert.deepEqual(study.objects.map((item) => item.id), ['portrait-plaque', 'music-box', 'desk-drawer', 'brass-key', 'study-door']);
+  assert.deepEqual(study.objects.map((item) => item.id), ['ghost-halo', 'portrait-plaque', 'music-box', 'desk-drawer', 'brass-key', 'study-door']);
   for (const item of study.objects) {
     assert.ok(item.shape, `${item.id} should be a built-in shape`);
     assert.match(item.color, /^#[0-9a-f]{6}$/i, `${item.id} should have a color`);
@@ -268,12 +268,10 @@ test('the ghost does not stand inside the furniture', () => {
   }
 });
 
-test('the ghost is half see-through, glows cold blue, floats and flickers when seen, with long hair and hands', () => {
+test('the ghost is half see-through, floats and flickers when seen, with long hair and hands, and no nested glow shells', () => {
   const ghost = checkWatcherSettings(scene.addons.watcher);
   assert.equal(ghost.opacity, 0.5);
-  const [, green, blue] = [1, 3, 5].map((k) => parseInt(ghost.glow.color.slice(k, k + 2), 16));
-  assert.ok(blue > green && blue > parseInt(ghost.glow.color.slice(1, 3), 16), 'the glow is blue');
-  assert.ok(ghost.glow.size <= 1, 'the glow stays inside the room around her corner');
+  assert.equal(ghost.glow, null, 'her glow is one halo sprite, the ghost-halo object, not shells around her');
   assert.ok(ghost.bob.height <= 0.15 && ghost.bob.speed <= 0.3, 'a slow float');
   assert.equal(ghost.flickerWhenSeen, true);
   const hair = ghost.parts.filter((part) => part.color === '#101015');
@@ -282,8 +280,31 @@ test('the ghost is half see-through, glows cold blue, floats and flickers when s
   assert.equal(ghost.parts.filter((part) => part.shape === 'sphere' && part.color === '#e6e4ea' && part.size[0] < 0.1).length, 2, 'two pale hands');
   const top = Math.max(...ghost.parts.map((part) => part.position[1] + part.size[1] / 2));
   assert.ok(top > 1.7 && top < 1.95, `she is ${top.toFixed(2)} m tall`);
-  assert.ok(Math.hypot(ghost.position[0], ghost.position[2]) + ghost.glow.size / 2 < 2.9, 'the halo fits the room');
-  assert.ok(Math.max(Math.abs(ghost.position[0]), Math.abs(ghost.position[2])) + ghost.glow.size / 2 <= 2, 'and the walls');
+  assert.equal(ghost.figure, null, 'the photo is added by main.js, only when assets/ghost.png exists');
+});
+
+test('the ghost-halo is one soft cold blue sprite in her corner, that can\'t be targeted, and main.js hides it when she leaves', () => {
+  const halo = object('ghost-halo');
+  const ghost = scene.addons.watcher;
+  assert.ok(Math.hypot(halo.position[0] - ghost.position[0], halo.position[2] - ghost.position[2]) < 0.1, 'in her corner');
+  assert.ok(halo.position[1] > 0.8 && halo.position[1] < 1.5, 'at her chest');
+  assert.equal(halo.abilities, undefined, 'no abilities, so it is never a target');
+  const [red, green, blue] = [1, 3, 5].map((k) => parseInt(halo.glow.color.slice(k, k + 2), 16));
+  assert.ok(blue > green && green > red, 'cold blue');
+  assert.ok(halo.glow.size <= 1.2 && Math.max(...halo.size) <= 0.05, 'a soft sprite, not a visible object');
+  const main = readFileSync(new URL('main.js', root), 'utf8');
+  assert.match(main, /result === 'timeout' && !settings\.calm\) hide\('ghost-halo'\)/);
+});
+
+test('main.js uses the photo ghost only when assets/ghost.png is a real image', () => {
+  const main = readFileSync(new URL('main.js', root), 'utf8');
+  assert.match(main, /const GHOST_PHOTO = 'assets\/ghost\.png'/);
+  assert.match(main, /if \(await hasImage\(GHOST_PHOTO\)\) scene\.addons\.watcher\.figure = \{ image: GHOST_PHOTO, height: GHOST_HEIGHT \}/);
+  assert.match(main, /startsWith\('image\/'\)/, 'a page that is not an image counts as no photo');
+  assert.ok(main.indexOf('hasImage(GHOST_PHOTO)') < main.indexOf('await startApp'), 'it is checked before the SDK starts');
+  // The settings with the photo added are valid, and keep the shapes to fall back on.
+  const withPhoto = { ...scene.addons.watcher, figure: { image: 'assets/ghost.png', height: 1.65 } };
+  assert.deepEqual(watcherProblems(withPhoto), []);
 });
 
 test('main.js gives the ghost the player\'s view, for her flicker', () => {
@@ -326,7 +347,7 @@ test('main.js plays every sound that doesn\'t start with the scene, and the hear
 
 test('the music box, drawer, key and door have a faint glow, so they can be found in the dark; the brass plaque has none', () => {
   assert.equal(object('portrait-plaque').glow, undefined, 'the plaque is a brass plate, and shows in the candlelight');
-  for (const item of study.objects.filter((entry) => entry.id !== 'portrait-plaque')) {
+  for (const item of study.objects.filter((entry) => !['portrait-plaque', 'ghost-halo'].includes(entry.id))) {
     assert.ok(item.glow, `${item.id} has a glow`);
     assert.ok(item.glow.size <= 0.5, `${item.id}'s glow is small`);
     const [red, green, blue] = [1, 3, 5].map((k) => parseInt(item.glow.color.slice(k, k + 2), 16));

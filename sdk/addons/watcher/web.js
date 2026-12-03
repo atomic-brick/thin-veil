@@ -2,7 +2,9 @@
 // space's addActor, turns it toward the player and, when time runs out,
 // brings it to the player. It plays no sound and draws nothing itself.
 
-import { checkWatcherSettings, createWatcher, watcherFrame, watcherEvent, glowShells, figureHeight, gazeAngle } from './core.js';
+import {
+  checkWatcherSettings, createWatcher, watcherFrame, watcherEvent, glowShells, figureHeight, gazeAngle, FIGURE_TINT, FIGURE_ALPHA_TEST,
+} from './core.js';
 
 /**
  * A figure in the scene, from sdk.space.addActor(look).
@@ -20,6 +22,36 @@ import { checkWatcherSettings, createWatcher, watcherFrame, watcherEvent, glowSh
  *   Tells her where the player looks, for `flickerWhenSeen`. It's the SDK's orientation, whose getRotation() has −Z forward and +Y up.
  *   Used when `sdk.orientation` isn't passed to start().
  */
+
+/**
+ * Asks the space for the figure: the photo when there is one, else the model, else the parts with their halo.
+ * If the space can't show a photo, and there are parts to fall back on, the watcher uses them and says so in
+ * the console. `config.figure` is then cleared, so the watcher stops turning the figure like a photo.
+ * @param {(look: object) => object | Promise<object>} addActor
+ * @param {import('./core.js').CheckedSettings} config  Changed when the photo can't be shown.
+ */
+async function makeActor(addActor, config) {
+  if (config.figure) {
+    try {
+      return await addActor({
+        image: config.figure.image,
+        height: config.figure.height,
+        tint: FIGURE_TINT,
+        unlit: true,
+        alphaTest: FIGURE_ALPHA_TEST,
+        billboard: true,
+      });
+    } catch (error) {
+      if (!config.parts) throw error;
+      console.warn(`Watcher addon: couldn't show the photo figure "${config.figure.image}" (${error instanceof Error ? error.message : error}). Showing the shapes in addons.watcher.parts instead.`);
+      config.figure = null;
+    }
+  }
+  if (config.model) return addActor({ model: config.model });
+  // The halo goes first, so the figure is drawn over it.
+  const halo = config.glow ? glowShells(config.glow, figureHeight(config)) : [];
+  return addActor({ parts: [...halo, ...config.parts] });
+}
 
 /**
  * Starts the watcher addon.
@@ -44,9 +76,7 @@ export async function start(sdk, settings) {
   }
   const reduceMotion = sdk.settings?.reduceMotion ?? window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
   const state = createWatcher(config, { calm: sdk.settings?.calm === true, reduceMotion });
-  // The halo goes first, so the figure is drawn over it.
-  const halo = config.glow && config.parts ? glowShells(config.glow, figureHeight(config)) : [];
-  const actor = await sdk.space.addActor(config.model ? { model: config.model } : { parts: [...halo, ...config.parts] });
+  const actor = await makeActor(sdk.space.addActor, config);
   if (typeof actor?.setPose !== 'function' || typeof actor.remove !== 'function') {
     throw new TypeError('Watcher addon: sdk.space.addActor(look) must return { setPose(pose), remove() }.');
   }

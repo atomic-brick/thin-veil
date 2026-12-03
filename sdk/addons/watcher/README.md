@@ -32,8 +32,9 @@ addons: {
 | `glow` | `{ color, size }`: a soft halo around her, `size` its width in metres (default 1, up to 5). Only with `parts`. See [The look](#the-look). |
 | `bob` | `{ height, speed }`: a slow float. `height` is the total travel in metres (up to 0.5), `speed` is cycles a second (up to 1, default 0.2). |
 | `flickerWhenSeen` | Default `false`. Her opacity flickers while the player looks straight at her. See [The look](#the-look). |
+| `figure` | `{ image, height }`: a cut-out photo instead of shapes. `image` is a `.png` or `.webp` in the app's `assets/` folder, `height` is how tall she is in metres (up to 3). See [A photo figure](#a-photo-figure). |
 
-`watcherProblems(settings)` lists every problem with where it is and how to fix it, and `start` rejects with all of them. A full figure is in `tests/fixtures/watcher-demo/woman.js`.
+`watcherProblems(settings)` lists every problem with where it is and how to fix it, and `start` rejects with all of them. A full figure is in `tests/fixtures/watcher-demo/woman.js`. One of `parts`, `model` or `figure` is needed. `parts` and `model` can't go together, and neither can `figure` and `model`.
 
 ## What it does
 
@@ -47,6 +48,25 @@ addons: {
 - **Glow:** an actor has one opacity and no glow of its own, so the halo is three nested translucent ellipsoids around the figure, the outer ones dimmer. On a dark scene they read as a soft glow with stepped edges. They fade with the figure.
 - **Bob:** her height changes by `(height / 2) × sin(2π × speed × t)`. Only the pose changes, never the position the approach starts from.
 - **Flicker when seen:** while the angle between the player's view and her chest is under 12°, her opacity dips by up to 60 percent of itself. It is smooth noise with a new level 2.5 times a second, so it never flashes more than 3 times a second. It eases in and out over about a third of a second. It needs the view: pass `orientation` to `start(sdk, settings)`, or call `watcher.setOrientation(orientation)` afterwards, where `orientation.getRotation()` has −Z forward and +Y up. Without a view she doesn't flicker.
+
+## A photo figure
+
+```js
+watcher: {
+  position: [1.4, 0, 1.5],
+  figure: { image: 'assets/ghost.png', height: 1.65 },
+  opacity: 0.5,
+  bob: { height: 0.1 },
+  flickerWhenSeen: true,
+  parts: [ /* shapes to show if the space can't show a photo */ ],
+},
+```
+
+- **What it is:** a cut-out photo, such as a PNG with a see-through background, on a flat plane `height` metres tall, with its feet at the figure's position. It always turns to face the player around the vertical axis, at once, so it's never seen edge-on. Calm mode and reduce motion don't change that. The shapes still turn slowly, at most 30° a second.
+- **How it looks:** unlit, so the candles and the moon don't change it, but fogged like the rest of the scene. It uses an alpha test (a pixel is either there or not), so its edge is clean, and a slight cold tint, `#c3d3f2`. `opacity`, `bob`, `flickerWhenSeen` and the approach work as for shapes.
+- **What the addon asks for:** `sdk.space.addActor({ image, height, tint, unlit: true, alphaTest: 0.5, billboard: true })`. The addon draws nothing itself, and doesn't import Three.js.
+- **The space must support it.** `addActor` in `sdk/space/web/actor.js` takes `parts` or a `model` today, so it throws for an image look. With `parts` in the settings, the addon then uses them and writes a warning to the console. Without `parts`, `start` fails with the space's error. Once the space handles the image look, nothing in the addon changes.
+- `glow` goes with `parts`, so a photo has none.
 
 ## Calm mode and reduce motion
 
