@@ -54,5 +54,45 @@ export const scene = {
         { id: 'desk-note', position: [1.1, 0.88, -1], size: [0.3, 0.2, 0.3], abilities: { clue: { text: 'This room stands in for a phone scan.' } } },
       ],
     },
+    {
+      // Shows the atmosphere and materials: fog, a tinted ambient light, vignette and grain; a flickering
+      // candle that casts the scene's one shadow, and a spot light; every texture preset; glow halos; dust,
+      // embers and smoke, and a spray that only shows while the flame is being used with the can.
+      id: 'candlelit',
+      title: 'The candlelit room',
+      room: {
+        size: [4, 2.6, 4],
+        materials: {
+          walls: { texture: 'wallpaper' },
+          floor: { texture: 'floorboards', repeat: [2, 2] },
+          ceiling: { texture: 'plaster', color: '#bdb6aa' },
+        },
+        furniture: [
+          { shape: 'box', size: [1.2, 0.75, 0.7], position: [0, 0.375, -1.4], material: { texture: 'wood', repeat: [2, 1] } },
+          { shape: 'plane', size: [2, 0, 1.4], position: [0, 0.006, -0.4], material: { texture: 'fabric', color: '#b05050', repeat: [3, 2] } },
+          { shape: 'box', size: [0.5, 2.2, 0.5], position: [-1.6, 1.1, -1.6], material: { texture: 'brick', repeat: [1, 3] } },
+          { shape: 'cylinder', size: [0.5, 0.8, 0.5], position: [1.6, 0.4, -1.5], material: { texture: 'metal' } },
+          { shape: 'plane', size: [1.2, 0, 1.2], position: [1.2, 0.007, 0.8], material: { texture: 'tiles', repeat: [2, 2] } },
+          { shape: 'sphere', size: [0.1, 0.1, 0.1], position: [-0.4, 0.8, -1.4], material: { color: '#ffd98a', emissive: '#ffb347', emissiveIntensity: 2 }, glow: { color: '#ffb347', size: 0.4 } },
+        ],
+      },
+      background: '#050508',
+      atmosphere: { fog: { color: '#0a0a10', density: 0.12 }, ambient: { color: '#2a3350', intensity: 0.35 }, vignette: 0.55, grain: true },
+      lights: [
+        { type: 'point', position: [0, 1.2, -1.4], color: '#ffb066', intensity: 1.1, distance: 7, castShadow: true, flicker: { amount: 0.25, speed: 2 } },
+        { type: 'spot', position: [1.4, 2.5, 0.5], target: [1.2, 0, 0.8], color: '#cfe0ff', intensity: 0.8, distance: 8 },
+      ],
+      particles: [
+        { kind: 'dust', area: { min: [-1.9, 0.2, -1.9], max: [1.9, 2.4, 1.9] }, count: 120 },
+        { kind: 'embers', at: 'candle', count: 20, rate: 6 },
+        { kind: 'smoke', at: 'candle', count: 16, rate: 3 },
+        { kind: 'spray', at: 'flame', whileUsed: true, count: 80, rate: 60 },
+      ],
+      objects: [
+        { id: 'candle', shape: 'cylinder', size: [0.05, 0.22, 0.05], position: [0, 0.86, -1.4], material: { color: '#f2e8d0' }, glow: { color: '#ffb347', size: 0.6 }, abilities: { clue: { text: 'The candle is nearly burnt down.' } } },
+        { id: 'can', shape: 'cylinder', size: [0.12, 0.3, 0.12], position: [1.2, 0.15, 0.8], material: { texture: 'metal', color: '#c0392b' }, abilities: { pickUp: true } },
+        { id: 'flame', shape: 'sphere', size: [0.2, 0.25, 0.2], position: [-1.2, 0.2, 0.9], material: { color: '#ff8a3a', emissive: '#ff6a1a', emissiveIntensity: 2 }, glow: { color: '#ff7a2a', size: 1 }, abilities: { use: { items: ['can'], seconds: 3, wrongHint: 'Use the can.' } } },
+      ],
+    },
   ],
 };

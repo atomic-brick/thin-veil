@@ -273,7 +273,7 @@ export async function startApp(options) {
     },
   };
 
-  const space = createSpace({ scene, events, settings, container: host, orientation, movement, hand });
+  const space = createSpace({ scene, events, settings, container: host, orientation, movement, hand, showMessage: (text) => ui?.showMessage(text) });
   const rules = createRules({
     events,
     actions: { show: space.show, hide: space.hide, open: space.open, setText: space.setText, endGame: space.endGame },
