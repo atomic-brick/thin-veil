@@ -2,7 +2,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { scene } from '../apps/escape-room/scene.js';
 import { validateScene, formatProblems, DEFAULTS } from '../sdk/space/core/scene-format.js';
 import { checkTimerSettings } from '../sdk/addons/timer/core.js';
@@ -19,14 +19,23 @@ test('the scene has no problems', () => {
   assert.deepEqual(problems, [], formatProblems(problems));
 });
 
-test('there is one scene, the study, in a plain room, with no model or image files', () => {
+test('there is one scene, the study, in a plain room', () => {
   assert.equal(scene.scenes.length, 1);
   assert.equal(study.id, 'study');
   assert.equal(study.title, 'The study');
   assert.ok(study.room.size && !study.room.model, 'the room should be a plain room');
   assert.deepEqual(study.room.size, [4, 2.8, 4]);
+});
+
+test('the models, textures and sounds stay around 10 MB, and every file in assets/ is used', () => {
+  const dir = new URL('assets/', root);
+  const files = readdirSync(dir).filter((name) => /\.(glb|jpg|webp|wav|mp3)$/.test(name));
+  const bytes = files.reduce((sum, name) => sum + statSync(new URL(name, dir)).size, 0);
+  assert.ok(bytes <= 10 * 1024 * 1024, `${(bytes / 1024 / 1024).toFixed(2)} MB of assets, over the 10 MB guideline`);
   const json = JSON.stringify(scene);
-  assert.doesNotMatch(json, /\.(glb|jpg|jpeg|webp|png)/, 'the room is shapes and texture presets');
+  for (const name of files) assert.ok(json.includes(`assets/${name}`), `assets/${name} isn't used by scene.js: delete it, or use it`);
+  // Everything scene.js names is in assets/ (validateScene checks this too, with the file lookup).
+  for (const [path] of json.matchAll(/assets\/[a-z0-9_.-]+/g)) assert.ok(existsSync(new URL(path, root)), `${path} is missing`);
 });
 
 test('the study is near-dark: one flickering candle with a shadow, cold moonlight, fog, vignette and grain', () => {
@@ -50,25 +59,102 @@ test('the study is near-dark: one flickering candle with a shadow, cold moonligh
   assert.equal(study.lighting.ambient, 0.35, 'the old warm fill stays as a fallback');
 });
 
-test('the walls, floor and ceiling have textures', () => {
-  assert.deepEqual(
-    [study.room.materials.walls.texture, study.room.materials.floor.texture, study.room.materials.ceiling.texture],
-    ['wallpaper', 'floorboards', 'plaster'],
-  );
+test('the walls, floor and ceiling use Poly Haven photographs, tiled at life size', () => {
+  const { walls, floor, ceiling } = study.room.materials;
+  assert.deepEqual([walls.texture, floor.texture, ceiling.texture], [
+    'assets/decrepit_wallpaper.jpg', 'assets/old_wooden_floor_01.jpg', 'assets/worn_cracked_plaster.jpg',
+  ]);
+  // Poly Haven lists each texture's real size: 2.5 m, 2 m and 1.8 m. A wall is 4 × 2.8 m, the floor and ceiling 4 × 4 m.
+  const [width, height, depth] = study.room.size;
+  const near = (actual, expected) => Math.abs(actual - expected) < 0.02;
+  assert.ok(near(walls.repeat[0], width / 2.5) && near(walls.repeat[1], height / 2.5), `wallpaper repeat ${walls.repeat}`);
+  assert.ok(near(floor.repeat[0], width / 2) && near(floor.repeat[1], depth / 2), `floor repeat ${floor.repeat}`);
+  assert.ok(near(ceiling.repeat[0], width / 1.8) && near(ceiling.repeat[1], depth / 1.8), `ceiling repeat ${ceiling.repeat}`);
   const textures = new Set(study.room.furniture.map((piece) => piece.material?.texture).filter(Boolean));
-  assert.ok(textures.has('wood') && textures.has('fabric'), 'wood and fabric on the furniture');
+  assert.ok(textures.has('wood') && textures.has('fabric'), 'wood and fabric on the rest of the furniture');
 });
 
 test('the furniture is part of the room, and has no ids or abilities', () => {
   assert.ok(study.room.furniture.length >= 4);
   for (const piece of study.room.furniture) {
-    assert.ok(piece.shape, 'each furniture piece is a built-in shape');
+    assert.ok(piece.shape || piece.model, 'each furniture piece is a built-in shape or a model');
     assert.equal(piece.id, undefined);
     assert.equal(piece.abilities, undefined);
   }
 });
 
-test('the room is lived in: shelves of book spines in varied colours, a window, curtains, an armchair, a frame and cobwebs', () => {
+/** The Poly Haven models in the room, by file. Their sizes are from their glTF accessors, in metres, at scale 1. */
+const MODELS = {
+  'vintage_grandfather_clock_01': { size: [0.626, 2.191, 0.427], lowest: 0 },
+  'rockingchair_01': { size: [0.708, 0.995, 0.833], lowest: 0.102 },
+  'woodentable_01': { size: [1.8, 0.549, 0.657], lowest: 0 },
+  'fancy_picture_frame_01': { size: [0.603, 0.464, 0.02], lowest: -0.232 },
+  'ornate_mirror_01': { size: [0.486, 0.744, 0.026], lowest: -0.411 },
+};
+const model = (name) => study.room.furniture.find((piece) => piece.model === `assets/${name}.glb`);
+
+test('the clock, table, chair, frame and mirror are Poly Haven models at real size, and the cabinet is gone', () => {
+  const models = study.room.furniture.filter((piece) => piece.model);
+  assert.deepEqual(models.map((piece) => piece.model).sort(), Object.keys(MODELS).map((name) => `assets/${name}.glb`).sort());
+  for (const piece of models) assert.equal(piece.scale, undefined, `${piece.model} stays at its own, real size`);
+  assert.equal(existsSync(new URL('assets/gothiccabinet_01.glb', root)), false, 'the cabinet does not fit a 4 × 4 m room at real size');
+  // The ones on the floor rest on it: the model's lowest point, plus its position, is the floor.
+  for (const name of ['vintage_grandfather_clock_01', 'rockingchair_01', 'woodentable_01']) {
+    const bottom = model(name).position[1] + MODELS[name].lowest;
+    assert.ok(Math.abs(bottom) < 0.005, `${name} rests on the floor, its bottom is at y = ${bottom}`);
+  }
+  // None sticks through a wall: its middle is inside the room, with half its size to spare.
+  const [width, , depth] = study.room.size;
+  for (const piece of models) {
+    const name = piece.model.slice('assets/'.length, -'.glb'.length);
+    const turned = Math.abs(piece.rotation?.[1] ?? 0) % 180 === 90;
+    const [sx, , sz] = MODELS[name].size;
+    const halfX = (turned ? sz : sx) / 2;
+    const halfZ = (turned ? sx : sz) / 2;
+    assert.ok(Math.abs(piece.position[0]) + halfX <= width / 2 + 0.01, `${name} is inside the side walls`);
+    assert.ok(Math.abs(piece.position[2]) + halfZ <= depth / 2 + 0.01, `${name} is inside the end walls`);
+  }
+});
+
+test('the candle, the music box and the drawer rest on the table\'s top, inside its edges', () => {
+  const table = model('woodentable_01');
+  const top = MODELS.woodentable_01.size[1];
+  // The table is turned a quarter, so its 1.8 m runs along z, and its 0.66 m along x.
+  assert.equal(table.rotation[1], 90);
+  const [tx, , tz] = table.position;
+  const inside = (position, size) => Math.abs(position[0] - tx) + size[0] / 2 <= 0.657 / 2 + 0.01 && Math.abs(position[2] - tz) + size[2] / 2 <= 1.8 / 2;
+  for (const id of ['music-box', 'desk-drawer']) {
+    const item = object(id);
+    assert.ok(Math.abs(item.position[1] - item.size[1] / 2 - top) < 0.005, `${id} sits on the table top`);
+    assert.ok(inside(item.position, item.size), `${id} is inside the table's edges`);
+  }
+  const flame = study.room.furniture.find((piece) => piece.glow && piece.position[0] === -1.6 && piece.position[1] < 1);
+  assert.ok(flame && flame.position[1] > top, 'the flame is above the table');
+  assert.ok(Math.abs(study.lights.find((light) => light.type === 'point').position[1] - flame.position[1] - 0.08) < 0.01, 'and the candle light is just above it');
+});
+
+test('the mirror hangs where the candle shows in it, seen from the middle of the room', () => {
+  const mirror = model('ornate_mirror_01');
+  const flame = study.room.furniture.find((piece) => piece.glow && piece.position[0] === -1.6 && piece.position[1] < 1);
+  const wallX = -study.room.size[0] / 2;
+  // The candle's image is as far behind the wall as the candle is in front. The line from the eyes to it crosses the wall at t.
+  const eye = [0, 1.5, 0];
+  const image = [2 * wallX - flame.position[0], flame.position[1], flame.position[2]];
+  const t = (wallX - eye[0]) / (image[0] - eye[0]);
+  const y = eye[1] + (image[1] - eye[1]) * t;
+  const z = eye[2] + (image[2] - eye[2]) * t;
+  const [width, height] = MODELS.ornate_mirror_01.size;
+  const centerY = mirror.position[1] + MODELS.ornate_mirror_01.lowest + height / 2;
+  assert.ok(Math.abs(y - centerY) < height / 2 - 0.05, `the candle's reflection is at y = ${y.toFixed(2)}, the mirror covers ${centerY.toFixed(2)} ± ${height / 2}`);
+  assert.ok(Math.abs(z - mirror.position[2]) < width / 2 - 0.05, `and at z = ${z.toFixed(2)}, the mirror is at ${mirror.position[2]} ± ${width / 2}`);
+  assert.deepEqual(mirror.rotation, [0, 90, 0], 'it faces into the room, along +x');
+  assert.ok(Math.abs(mirror.position[0] - wallX) < 0.01, 'on the wall');
+  // It doesn't cover the portrait (0.56 m wide, centered at z = 0) or the plaque.
+  assert.ok(mirror.position[2] - width / 2 > 0.28, 'clear of the portrait');
+  assert.ok(centerY - height / 2 > MODELS.woodentable_01.size[1], 'above the table top');
+});
+
+test('the room is lived in: shelves of book spines in varied colours, a window, curtains, a chair, a frame and cobwebs', () => {
   const furniture = study.room.furniture;
   const spines = furniture.filter((piece) => piece.shape === 'box' && piece.position[0] === 1.6 && piece.color);
   assert.ok(spines.length >= 40, `${spines.length} book spines`);
@@ -78,8 +164,13 @@ test('the room is lived in: shelves of book spines in varied colours, a window, 
   assert.ok(window, 'moonlight glows behind a window on the back wall');
   const curtains = furniture.filter((piece) => piece.material?.texture === 'fabric' && piece.position[2] > 1.9);
   assert.equal(curtains.length, 2, 'a curtain on each side of the window');
-  assert.ok(furniture.some((piece) => piece.material?.texture === 'fabric' && piece.position[2] > 1 && piece.position[1] < 1), 'an armchair');
-  assert.ok(furniture.some((piece) => piece.shape === 'box' && piece.material?.metalness > 0 && piece.size[0] >= 0.4 && piece.size[2] <= 0.03), 'a gilt picture frame');
+  const chair = model('rockingchair_01');
+  assert.ok(chair.position[2] > 1 && chair.position[0] < 0, 'a rocking chair at the back left');
+  // Her front is +z. Turned by yaw, the front points along (sin yaw, cos yaw): toward the middle of the room.
+  const yaw = (chair.rotation[1] * Math.PI) / 180;
+  const front = [Math.sin(yaw), Math.cos(yaw)];
+  assert.ok(front[0] * -chair.position[0] + front[1] * -chair.position[2] > 0.9 * Math.hypot(chair.position[0], chair.position[2]), 'turned toward the middle of the room');
+  assert.ok(model('fancy_picture_frame_01').position[2] < -1.9, 'a framed painting on the wall ahead');
   const rug = furniture.find((piece) => piece.shape === 'plane' && piece.position[1] < 0.02);
   assert.ok(rug, 'a rug on the floor');
   const webs = furniture.filter((piece) => piece.shape === 'plane' && piece.material?.opacity < 0.5 && piece.position[1] > 2.4);
@@ -168,7 +259,10 @@ test('the ghost does not stand inside the furniture', () => {
   for (const piece of study.room.furniture) {
     if (piece.shape === 'plane') continue;
     const [px, , pz] = piece.position;
-    const [sx, , sz] = piece.size;
+    // A model has no size in scene.js: its footprint is from the glTF, and a quarter turn swaps its width and depth.
+    const name = piece.model?.slice('assets/'.length, -'.glb'.length);
+    const turned = Math.abs(piece.rotation?.[1] ?? 0) % 180 === 90;
+    const [sx, , sz] = piece.model ? (turned ? [MODELS[name].size[2], 0, MODELS[name].size[0]] : MODELS[name].size) : piece.size;
     const inside = Math.abs(x - px) < sx / 2 + 0.3 && Math.abs(z - pz) < sz / 2 + 0.3;
     assert.equal(inside, false, `she overlaps the furniture at ${JSON.stringify(piece.position)}`);
   }
@@ -230,8 +324,9 @@ test('main.js plays every sound that doesn\'t start with the scene, and the hear
   assert.match(main, /stopSound\('heartbeat'\)/);
 });
 
-test('every puzzle object has a faint glow, so it can be found in the dark', () => {
-  for (const item of study.objects) {
+test('the music box, drawer, key and door have a faint glow, so they can be found in the dark; the brass plaque has none', () => {
+  assert.equal(object('portrait-plaque').glow, undefined, 'the plaque is a brass plate, and shows in the candlelight');
+  for (const item of study.objects.filter((entry) => entry.id !== 'portrait-plaque')) {
     assert.ok(item.glow, `${item.id} has a glow`);
     assert.ok(item.glow.size <= 0.5, `${item.id}'s glow is small`);
     const [red, green, blue] = [1, 3, 5].map((k) => parseInt(item.glow.color.slice(k, k + 2), 16));

@@ -1,10 +1,13 @@
 // The Silent Study: a Victorian study at night, in a 4 × 2.8 × 4 m plain
 // room centered on the calibration spot. The player faces −Z at the start:
-// the door and the grandfather clock are ahead, the desk, portrait and plaque
-// on the left (−X), the bookshelves on the right (+X), and the window, the
-// armchair and the ghost's corner behind. It's lit by one candle and the moon.
-// Everything is built-in shapes and the SDK's texture presets, with no model
-// or image files. The sounds are in assets/, made by assets/make-sounds.mjs.
+// the door, the grandfather clock and a framed painting are ahead, the table,
+// portrait, plaque and mirror on the left (−X), the bookshelves on the right
+// (+X), and the window, the rocking chair and the ghost's corner behind. It's
+// lit by one candle and the moon.
+// The walls, floor and ceiling are photographed textures, and the clock, table,
+// chair, frame and mirror are models, all CC0 from Poly Haven (see the README for
+// the credits), in assets/. The bookshelves, the objects and the rest are built-in
+// shapes. The sounds are in assets/ too, made by assets/make-sounds.mjs.
 // The puzzle chain, and when each sound plays, are in main.js.
 
 const wall = '#2b2622';
@@ -126,13 +129,16 @@ export const scene = {
       background: fogColor,
       room: {
         size: [4, 2.8, 4],
-        // The colors are a fallback: the materials below are what shows.
+        // The colors are a fallback: the photographed textures below are what shows. Poly Haven
+        // lists each texture's real size: the wallpaper repeats every 2.5 m, the boards every 2 m and
+        // the plaster every 1.8 m. A wall is 4 m wide and 2.8 m tall, and the floor and ceiling are 4 × 4 m,
+        // so the repeats are 4 / 2.5, 2.8 / 2.5, 4 / 2, and 4 / 1.8. The tints only darken them a little.
         wallColor: wall,
         floorColor: floor,
         materials: {
-          walls: { texture: 'wallpaper', color: '#4f6e58', roughness: 0.9 },
-          floor: { texture: 'floorboards', color: '#6a4c38', roughness: 0.8 },
-          ceiling: { texture: 'plaster', color: '#6f6b63' },
+          walls: { texture: 'assets/decrepit_wallpaper.jpg', repeat: [1.6, 1.12], color: '#a9bba9', roughness: 0.9 },
+          floor: { texture: 'assets/old_wooden_floor_01.jpg', repeat: [2, 2], color: '#9a8878', roughness: 0.75 },
+          ceiling: { texture: 'assets/worn_cracked_plaster.jpg', repeat: [2.22, 2.22], color: '#9a968e' },
         },
         furniture: [
           // Ahead (−Z): the dark doorway behind the door, its frame, and the grandfather clock beside it.
@@ -141,32 +147,29 @@ export const scene = {
           { shape: 'box', size: [0.08, 2.1, 0.04], position: [-0.49, 1.05, -1.88], material: { texture: 'wood', color: '#5a3b26' } },
           { shape: 'box', size: [0.08, 2.1, 0.04], position: [0.49, 1.05, -1.88], material: { texture: 'wood', color: '#5a3b26' } },
           { shape: 'box', size: [1.06, 0.08, 0.04], position: [0, 2.1, -1.88], material: { texture: 'wood', color: '#5a3b26' } },
-          { shape: 'box', size: [0.5, 2, 0.3], position: [-1, 1, -1.83], material: { texture: 'wood', color: '#4a3020' } },
-          { shape: 'box', size: [0.58, 0.14, 0.36], position: [-1, 2.07, -1.82], material: { texture: 'wood', color: '#3b2618' } },
-          { shape: 'cylinder', size: [0.3, 0.02, 0.3], position: [-1, 1.65, -1.67], rotation: [90, 0, 0], color: '#cfc3a6' },
-          { shape: 'box', size: [0.012, 0.11, 0.006], position: [-1, 1.69, -1.657], rotation: [0, 0, -35], color: '#1a120c' },
-          { shape: 'box', size: [0.01, 0.08, 0.006], position: [-1.02, 1.64, -1.657], rotation: [0, 0, 70], color: '#1a120c' },
-          { shape: 'box', size: [0.2, 0.6, 0.02], position: [-1, 0.95, -1.67], color: '#1a120c' },
-          { shape: 'sphere', size: [0.1, 0.1, 0.02], position: [-1, 0.75, -1.655], material: { color: brass, metalness: 0.7, roughness: 0.35 } },
+          // The grandfather clock, 0.63 × 2.19 × 0.43 m, its back against the wall beside the door.
+          { model: 'assets/vintage_grandfather_clock_01.glb', position: [-1, 0, -1.79] },
 
-          // Ahead, right of the door: a small dark landscape in a gilt frame.
-          { shape: 'box', size: [0.5, 0.4, 0.03], position: [1.55, 1.6, -1.985], material: { color: '#6b5420', metalness: 0.5, roughness: 0.5 } },
-          { shape: 'plane', size: [0.42, 0.32, 0], position: [1.55, 1.6, -1.968], color: '#1c2622' },
-          { shape: 'plane', size: [0.42, 0.1, 0], position: [1.55, 1.49, -1.967], color: '#141a16' },
+          // Ahead, right of the door: a framed painting, 0.6 × 0.46 m, on the wall.
+          { model: 'assets/fancy_picture_frame_01.glb', position: [1.55, 1.6, -1.998] },
 
-          // Left (−X): the desk, the candle on it, a few books, and the portrait above it.
-          { shape: 'box', size: [0.7, 0.76, 1.3], position: [-1.6, 0.38, 0], material: { texture: 'wood', color: '#6a4a32' } },
-          { shape: 'box', size: [0.74, 0.03, 1.34], position: [-1.6, 0.775, 0], material: { texture: 'wood', color: '#4a3020' } },
-          { shape: 'cylinder', size: [0.11, 0.015, 0.11], position: [-1.6, 0.798, 0.4], material: { color: brass, metalness: 0.7, roughness: 0.4 } },
-          { shape: 'box', size: [0.2, 0.05, 0.26], position: [-1.72, 0.815, 0.12], rotation: [0, 12, 0], color: '#4a1f1a' },
-          { shape: 'box', size: [0.18, 0.04, 0.24], position: [-1.72, 0.86, 0.13], rotation: [0, -6, 0], color: '#2e3b2a' },
-          { shape: 'plane', size: [0.21, 0, 0.29], position: [-1.45, 0.792, 0.2], rotation: [0, 20, 0], color: '#cbbd9a' },
-          { shape: 'cylinder', size: [0.05, 0.16, 0.05], position: [-1.6, 0.885, 0.4], material: { color: '#efe6d2', roughness: 0.6 } },
+          // Left (−X): a low table, 1.8 × 0.55 × 0.66 m, along the wall, with the candle on it, a few
+          // books and a letter, and the portrait above it. Its top is 0.549 m up.
+          { model: 'assets/woodentable_01.glb', position: [-1.6, 0, 0], rotation: [0, 90, 0] },
+          { shape: 'cylinder', size: [0.11, 0.015, 0.11], position: [-1.6, 0.557, 0.66], material: { color: brass, metalness: 0.7, roughness: 0.4 } },
+          { shape: 'box', size: [0.2, 0.05, 0.26], position: [-1.72, 0.574, 0.38], rotation: [0, 12, 0], color: '#4a1f1a' },
+          { shape: 'box', size: [0.18, 0.04, 0.24], position: [-1.72, 0.62, 0.39], rotation: [0, -6, 0], color: '#2e3b2a' },
+          { shape: 'plane', size: [0.21, 0, 0.29], position: [-1.45, 0.552, 0.4], rotation: [0, 20, 0], color: '#cbbd9a' },
+          { shape: 'cylinder', size: [0.05, 0.16, 0.05], position: [-1.6, 0.644, 0.66], material: { color: '#efe6d2', roughness: 0.6 } },
           {
-            shape: 'sphere', size: [0.03, 0.05, 0.03], position: [-1.6, 0.99, 0.4],
+            shape: 'sphere', size: [0.03, 0.05, 0.03], position: [-1.6, 0.75, 0.66],
             material: { color: '#ffcc66', emissive: '#ffb347', emissiveIntensity: 2 },
             glow: { color: '#ffb347', size: 0.7 },
           },
+          // An ornate mirror on the wall where the candle shows in it: seen from the middle of the room,
+          // the candle's image in the wall's plane is at x = −2.4, and the line from the eyes to it crosses the
+          // wall at about z = 0.55, y = 0.88. The mirror, 0.49 × 0.74 m, is centered there, clear of the portrait.
+          { model: 'assets/ornate_mirror_01.glb', position: [-1.995, 1.04, 0.55], rotation: [0, 90, 0] },
           { shape: 'box', size: [0.04, 0.7, 0.56], position: [-1.98, 1.65, 0], color: '#6b5420' },
           { shape: 'plane', size: [0, 0.6, 0.46], position: [-1.955, 1.65, 0], color: '#2a2f2a' },
           { shape: 'sphere', size: [0.01, 0.2, 0.15], position: [-1.948, 1.72, 0], color: '#d9d2c5' },
@@ -189,11 +192,9 @@ export const scene = {
           { shape: 'box', size: [0.32, 1.95, 0.07], position: [0.07, 1.47, 1.93], material: { texture: 'fabric', color: '#5a1c22' } },
           { shape: 'cylinder', size: [0.025, 1.45, 0.025], position: [-0.45, 2.47, 1.91], rotation: [0, 0, 90], material: { color: '#6b5420', metalness: 0.6, roughness: 0.5 } },
 
-          // Behind, on the left: an old armchair facing into the room.
-          { shape: 'box', size: [0.6, 0.42, 0.62], position: [-1.6, 0.21, 1.35], material: { texture: 'fabric', color: '#5c1f25' } },
-          { shape: 'box', size: [0.16, 0.66, 0.62], position: [-1.86, 0.75, 1.35], material: { texture: 'fabric', color: '#5c1f25' } },
-          { shape: 'box', size: [0.6, 0.2, 0.12], position: [-1.6, 0.52, 1.08], material: { texture: 'fabric', color: '#4e1a20' } },
-          { shape: 'box', size: [0.6, 0.2, 0.12], position: [-1.6, 0.52, 1.62], material: { texture: 'fabric', color: '#4e1a20' } },
+          // Behind, on the left: a rocking chair, 0.71 × 1 × 0.83 m, turned toward the middle of the room.
+          // The model's rockers are 0.102 m above its origin, so it sits that much lower, on the floor.
+          { model: 'assets/rockingchair_01.glb', position: [-0.85, -0.102, 1.25], rotation: [0, 140, 0] },
 
           // The rug the player stands on.
           { shape: 'plane', size: [1.6, 0, 1.2], position: [0, 0.005, 0], material: { texture: 'fabric', color: '#6a2421', repeat: [3, 2] } },
@@ -216,7 +217,7 @@ export const scene = {
       lights: [
         // The candle on the desk: the main light, and the scene's one shadow.
         {
-          type: 'point', position: [-1.6, 1.07, 0.4], color: '#ffb066', intensity: 1.3, distance: 6,
+          type: 'point', position: [-1.6, 0.83, 0.66], color: '#ffb066', intensity: 1.3, distance: 6,
           castShadow: true, flicker: { amount: 0.25, speed: 2 },
         },
         // Moonlight through the window on the back wall, falling across the ghost's corner.
@@ -248,26 +249,27 @@ export const scene = {
           size: [0.03, 0.08, 0.28],
           position: [-1.97, 1.22, 0],
           color: brass,
-          glow: { color: '#4a3c14', size: 0.32 },
+          // No glow: it's a brass plate, and it shows in the candlelight.
           abilities: { clue: { text: 'She played her song every night' } },
         },
-        // On the desk, by the candle. It turns, so a pinch and a wrist turn (or a
+        // On the table, by the candle. It turns, so a pinch and a wrist turn (or a
         // sideways drag) twist it live. One full turn of 4 steps opens the drawer (main.js).
         {
           id: 'music-box',
           shape: 'box',
           size: [0.2, 0.12, 0.14],
-          position: [-1.55, 0.85, -0.35],
+          position: [-1.55, 0.609, -0.55],
           color: '#6b2e24',
           glow: { color: '#5a3c1c', size: 0.36 },
           abilities: { turn: { steps: 4, axis: 'y' } },
         },
-        // In the desk's front, facing the player. It slides 0.35 m toward the player when main.js opens it.
+        // The table has no drawer of its own, so this is a small wooden drawer box on its top, with
+        // its front toward the player. It slides 0.35 m toward the player when main.js opens it.
         {
           id: 'desk-drawer',
           shape: 'box',
-          size: [0.5, 0.14, 0.5],
-          position: [-1.48, 0.6, 0],
+          size: [0.4, 0.12, 0.4],
+          position: [-1.6, 0.609, -0.05],
           color: lightWood,
           glow: { color: '#3e2c14', size: 0.45 },
           abilities: { open: { slide: [0.35, 0, 0], locked: true, hint: "It's locked." } },
@@ -278,7 +280,7 @@ export const scene = {
           id: 'brass-key',
           shape: 'box',
           size: [0.04, 0.02, 0.14],
-          position: [-1.08, 0.68, 0],
+          position: [-1.25, 0.679, -0.05],
           color: brass,
           glow: { color: '#7a5c1c', size: 0.26 },
           hidden: true,
