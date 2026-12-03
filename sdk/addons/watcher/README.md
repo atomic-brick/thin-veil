@@ -65,7 +65,7 @@ watcher: {
 - **What it is:** a cut-out photo, such as a PNG with a see-through background, on a flat plane `height` metres tall, with its feet at the figure's position. It always turns to face the player around the vertical axis, at once, so it's never seen edge-on. Calm mode and reduce motion don't change that. The shapes still turn slowly, at most 30° a second.
 - **How it looks:** unlit, so the candles and the moon don't change it, but fogged like the rest of the scene. It uses an alpha test (a pixel is either there or not), so its edge is clean, and a slight cold tint, `#c3d3f2`. `opacity`, `bob`, `flickerWhenSeen` and the approach work as for shapes.
 - **What the addon asks for:** `sdk.space.addActor({ image, height, tint, unlit: true, alphaTest: 0.5, billboard: true })`. The addon draws nothing itself, and doesn't import Three.js.
-- **The space must support it.** `addActor` in `sdk/space/web/actor.js` takes `parts` or a `model` today, so it throws for an image look. With `parts` in the settings, the addon then uses them and writes a warning to the console. Without `parts`, `start` fails with the space's error. Once the space handles the image look, nothing in the addon changes.
+- **The space draws it.** `addActor` in `sdk/space/web/actor.js` takes the image look (see "Actors" in `sdk/space/README.md`): a textured plane with alpha, standing on the floor, `height` tall, that faces the camera. If the image can't be loaded, `addActor` rejects with an error that names the file. With `parts` in the settings, the addon then uses them and writes a warning to the console. Without `parts`, `start` fails with that error.
 - `glow` goes with `parts`, so a photo has none.
 
 ## Calm mode and reduce motion
