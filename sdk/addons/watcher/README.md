@@ -28,6 +28,10 @@ addons: {
 | `model` | Or a `.glb` in the app's `assets/` folder, instead of `parts`. Its front faces +z, with its origin at its feet. |
 | `turnToPlayer` | Default `false`. Turns toward the player along the shorter way round, at most 30° per second. |
 | `approach` | Default `{ seconds: 2 }`. `false` turns it off. |
+| `opacity` | Default `1`. How solid she is, above 0 up to 1. About `0.5` makes a ghost. The approach's fade still goes from 0 to this. |
+| `glow` | `{ color, size }`: a soft halo around her, `size` its width in metres (default 1, up to 5). Only with `parts`. See [The look](#the-look). |
+| `bob` | `{ height, speed }`: a slow float. `height` is the total travel in metres (up to 0.5), `speed` is cycles a second (up to 1, default 0.2). |
+| `flickerWhenSeen` | Default `false`. Her opacity flickers while the player looks straight at her. See [The look](#the-look). |
 
 `watcherProblems(settings)` lists every problem with where it is and how to fix it, and `start` rejects with all of them. A full figure is in `tests/fixtures/watcher-demo/woman.js`.
 
@@ -38,10 +42,16 @@ addons: {
 - **Nothing else ends it:** a win or a loss, a second timeout, or an approach that's already done changes nothing. `scene:loaded` puts it back in its place, fully visible, ready to approach again.
 - **No sound:** it never plays a sound, so there's nothing to caption.
 
+## The look
+
+- **Glow:** an actor has one opacity and no glow of its own, so the halo is three nested translucent ellipsoids around the figure, the outer ones dimmer. On a dark scene they read as a soft glow with stepped edges. They fade with the figure.
+- **Bob:** her height changes by `(height / 2) × sin(2π × speed × t)`. Only the pose changes, never the position the approach starts from.
+- **Flicker when seen:** while the angle between the player's view and her chest is under 12°, her opacity dips by up to 60 percent of itself. It is smooth noise with a new level 2.5 times a second, so it never flashes more than 3 times a second. It eases in and out over about a third of a second. It needs the view: pass `orientation` to `start(sdk, settings)`, or call `watcher.setOrientation(orientation)` afterwards, where `orientation.getRotation()` has −Z forward and +Y up. Without a view she doesn't flicker.
+
 ## Calm mode and reduce motion
 
-- **Calm mode** (`sdk.settings.calm`, then `ui:setting-changed { name: 'calm' }`): it doesn't turn and doesn't approach. Turning calm mode on during an approach stops it where it is and emits `watcher:approached { arrived: false }`.
-- **Reduce motion** (`sdk.settings.reduceMotion`, or the device setting, then `ui:setting-changed { name: 'reduceMotion' }`): it doesn't turn. The approach becomes a fade: it fades out in its place over the first third of `approach.seconds`, then fades in at the stop point, already facing the player. It never moves while it can be seen.
+- **Calm mode** (`sdk.settings.calm`, then `ui:setting-changed { name: 'calm' }`): it doesn't turn, doesn't approach and doesn't flicker. The bob stays. Turning calm mode on during an approach stops it where it is and emits `watcher:approached { arrived: false }`.
+- **Reduce motion** (`sdk.settings.reduceMotion`, or the device setting, then `ui:setting-changed { name: 'reduceMotion' }`): it doesn't turn, bob or flicker. The approach becomes a fade: it fades out in its place over the first third of `approach.seconds`, then fades in at the stop point, already facing the player. It never moves while it can be seen.
 
 ## Use
 

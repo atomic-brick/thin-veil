@@ -2,7 +2,7 @@
 // space's addActor, turns it toward the player and, when time runs out,
 // brings it to the player. It plays no sound and draws nothing itself.
 
-import { checkWatcherSettings, createWatcher, watcherFrame, watcherEvent } from './core.js';
+import { checkWatcherSettings, createWatcher, watcherFrame, watcherEvent, glowShells, figureHeight, gazeAngle } from './core.js';
 
 /**
  * A figure in the scene, from sdk.space.addActor(look).
@@ -15,7 +15,10 @@ import { checkWatcherSettings, createWatcher, watcherFrame, watcherEvent } from 
 /**
  * @typedef {object} Watcher
  * @property {() => void} stop  Removes the figure, its listeners and its frame loop.
- * @property {() => { position: [number, number, number], yaw: number, opacity: number }} getPose
+ * @property {() => { position: [number, number, number], yaw: number, opacity: number }} getPose  Where she is, without the bob, and her fade without the opacity setting or the flicker.
+ * @property {(source: { getRotation: () => { x: number, y: number, z: number, w: number } } | null) => void} setOrientation
+ *   Tells her where the player looks, for `flickerWhenSeen`. It's the SDK's orientation, whose getRotation() has −Z forward and +Y up.
+ *   Used when `sdk.orientation` isn't passed to start().
  */
 
 /**
@@ -25,7 +28,8 @@ import { checkWatcherSettings, createWatcher, watcherFrame, watcherEvent } from 
  *   space: { addActor: (look: { parts?: object[], model?: string }) => Actor | Promise<Actor> },
  *   movement?: { getPosition: () => { x: number, z: number } },
  *   settings?: { calm?: boolean, reduceMotion?: boolean },
- * }} sdk  The SDK's public API.
+ *   orientation?: { getRotation: () => { x: number, y: number, z: number, w: number } },
+ * }} sdk  The SDK's public API. `orientation` is optional, and only `flickerWhenSeen` uses it.
  * @param {import('./core.js').WatcherSettings} settings  The watcher's settings from scene.js.
  * @returns {Promise<Watcher>}
  */
@@ -40,7 +44,9 @@ export async function start(sdk, settings) {
   }
   const reduceMotion = sdk.settings?.reduceMotion ?? window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
   const state = createWatcher(config, { calm: sdk.settings?.calm === true, reduceMotion });
-  const actor = await sdk.space.addActor(config.model ? { model: config.model } : { parts: config.parts });
+  // The halo goes first, so the figure is drawn over it.
+  const halo = config.glow && config.parts ? glowShells(config.glow, figureHeight(config)) : [];
+  const actor = await sdk.space.addActor(config.model ? { model: config.model } : { parts: [...halo, ...config.parts] });
   if (typeof actor?.setPose !== 'function' || typeof actor.remove !== 'function') {
     throw new TypeError('Watcher addon: sdk.space.addActor(look) must return { setPose(pose), remove() }.');
   }
@@ -54,11 +60,18 @@ export async function start(sdk, settings) {
   };
   const show = (pose) => actor.setPose({ position: pose.position, yaw: pose.yaw, opacity: pose.opacity });
 
+  let view = sdk.orientation ?? null;
+  /** The angle between the player's view and her, or null when there's no view or no flicker to drive. */
+  const gaze = () => {
+    if (!config.flickerWhenSeen || typeof view?.getRotation !== 'function') return null;
+    return gazeAngle(view.getRotation(), player(), state.position);
+  };
+
   let frameId = 0;
   let running = true;
   const frame = (now) => {
     if (!running) return;
-    const pose = watcherFrame(state, { now, player: player() });
+    const pose = watcherFrame(state, { now, player: player(), gaze: gaze() });
     show(pose);
     tell(pose);
     frameId = requestAnimationFrame(frame);
@@ -71,7 +84,7 @@ export async function start(sdk, settings) {
       if (name === 'calm' || name === 'reduceMotion') tell(watcherEvent(state, name, value));
     }),
   ];
-  show(state);
+  show({ ...state, opacity: state.opacity * config.opacity });
   frameId = requestAnimationFrame(frame);
 
   return {
@@ -82,5 +95,8 @@ export async function start(sdk, settings) {
       actor.remove();
     },
     getPose: () => ({ position: [...state.position], yaw: state.yaw, opacity: state.opacity }),
+    setOrientation(source) {
+      view = source;
+    },
   };
 }

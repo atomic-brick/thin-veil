@@ -13,9 +13,30 @@ export const MAX_FRAME_MS = 100;
 const RECOVER_RATE = 1;
 
 const SHAPES = ['box', 'cylinder', 'sphere', 'plane'];
-const FIELDS = ['position', 'parts', 'model', 'turnToPlayer', 'approach'];
+const FIELDS = ['position', 'parts', 'model', 'turnToPlayer', 'approach', 'opacity', 'glow', 'bob', 'flickerWhenSeen'];
 const PART_FIELDS = ['shape', 'size', 'color', 'position', 'rotation'];
 const APPROACH_FIELDS = ['seconds'];
+const GLOW_FIELDS = ['color', 'size'];
+const BOB_FIELDS = ['height', 'speed'];
+
+/** The most a bob may rise and fall in total, in metres, and its most cycles a second. A float is slow. */
+export const MAX_BOB_HEIGHT = 0.5;
+export const MAX_BOB_SPEED = 1;
+export const DEFAULT_BOB_SPEED = 0.2;
+/** The widest glow, in metres. */
+export const MAX_GLOW_SIZE = 5;
+/** She counts as seen while the player looks within this angle of her, in radians (12°). */
+export const SEEN_ANGLE = (12 * Math.PI) / 180;
+/** How fast she fades into and out of being seen, per second, so the flicker never starts with a pop. */
+const SEEN_RATE = 3;
+/** The flicker dims her to this share of her opacity at most, and takes this many new levels a second: under 3, so nothing flashes. */
+export const FLICKER_LOW = 0.4;
+export const FLICKER_SPEED = 2.5;
+/** The height of a figure made of a model, which glow can't measure, in metres. */
+const MODEL_HEIGHT = 1.7;
+/** Where the player's eyes are, and where on her to look, in metres above the floor. */
+const EYE_HEIGHT = 1.5;
+const CHEST_HEIGHT = 1.2;
 
 /** @typedef {[number, number, number]} Vec3 */
 /** @typedef {{ x: number, z: number }} Ground  A position on the floor, as movement.getPosition() returns it. */
@@ -38,6 +59,10 @@ const APPROACH_FIELDS = ['seconds'];
  * @property {string} [model]  Or a model, such as 'assets/ghost.glb', facing +z.
  * @property {boolean} [turnToPlayer]  Slowly turn to face the player. Default false.
  * @property {{ seconds: number } | false} [approach]  When time runs out, glide to the player over this many seconds. Default { seconds: 2 }; false for none.
+ * @property {number} [opacity]  How solid she is, above 0 up to 1. Default 1. About 0.5 makes a ghost.
+ * @property {{ color: string, size?: number }} [glow]  A soft halo around her, such as { color: '#6f8fd6', size: 1.1 }: its width in metres, default 1. Only with `parts`.
+ * @property {{ height?: number, speed?: number }} [bob]  A slow float up and down: `height` in metres in total (up to 0.5), `speed` in cycles a second (up to 1, default 0.2). Still with reduce motion.
+ * @property {boolean} [flickerWhenSeen]  Her opacity flickers while the player looks straight at her. Needs the player's view (see start in web.js). Steady with reduce motion and calm mode.
  */
 
 /**
@@ -47,6 +72,10 @@ const APPROACH_FIELDS = ['seconds'];
  * @property {string | null} model
  * @property {boolean} turnToPlayer
  * @property {{ seconds: number } | null} approach
+ * @property {number} opacity
+ * @property {{ color: string, size: number } | null} glow
+ * @property {{ height: number, speed: number } | null} bob
+ * @property {boolean} flickerWhenSeen
  */
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -155,7 +184,122 @@ export function watcherProblems(settings) {
       }
     }
   }
+
+  if (settings.opacity !== undefined && !(isNumber(settings.opacity) && settings.opacity > 0 && settings.opacity <= 1)) {
+    report('opacity', `must be above 0 and at most 1, such as 0.5 for a ghost. Got ${shown(settings.opacity)}.`);
+  }
+  const { glow } = settings;
+  if (glow !== undefined) {
+    if (!isObject(glow)) {
+      report('glow', `must be an object, such as { color: '#6f8fd6', size: 1.1 }. Got ${shown(glow)}.`);
+    } else {
+      unknown(glow, GLOW_FIELDS, 'glow');
+      if (!(typeof glow.color === 'string' && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(glow.color))) {
+        report('glow.color', `is needed: the halo's color, such as '#6f8fd6'. Got ${shown(glow.color)}.`);
+      }
+      if (glow.size !== undefined && !(isNumber(glow.size) && glow.size > 0 && glow.size <= MAX_GLOW_SIZE)) {
+        report('glow.size', `must be the halo's width in metres, above 0 and up to ${MAX_GLOW_SIZE}, such as 1.1. Got ${shown(glow.size)}.`);
+      }
+      if (settings.parts === undefined && settings.model !== undefined) {
+        report('glow', 'works with parts, not with a model: the halo is made of shapes around the figure. Use parts, or remove glow.');
+      }
+    }
+  }
+  const { bob } = settings;
+  if (bob !== undefined) {
+    if (!isObject(bob)) {
+      report('bob', `must be an object, such as { height: 0.08, speed: 0.2 }. Got ${shown(bob)}.`);
+    } else {
+      unknown(bob, BOB_FIELDS, 'bob');
+      if (!(isNumber(bob.height) && bob.height > 0 && bob.height <= MAX_BOB_HEIGHT)) {
+        report('bob.height', `is needed: how far she floats up and down in total, in metres, above 0 and up to ${MAX_BOB_HEIGHT}, such as 0.08. Got ${shown(bob.height)}.`);
+      }
+      if (bob.speed !== undefined && !(isNumber(bob.speed) && bob.speed > 0 && bob.speed <= MAX_BOB_SPEED)) {
+        report('bob.speed', `must be cycles a second, above 0 and up to ${MAX_BOB_SPEED}, so the float stays slow. Such as 0.2. Got ${shown(bob.speed)}.`);
+      }
+    }
+  }
+  if (settings.flickerWhenSeen !== undefined && typeof settings.flickerWhenSeen !== 'boolean') {
+    report('flickerWhenSeen', `must be true or false. Got ${shown(settings.flickerWhenSeen)}.`);
+  }
   return problems;
+}
+
+/**
+ * How tall a figure made of parts is, in metres: the top of its highest part.
+ * A model's height can't be measured here, so it counts as 1.7 m.
+ * @param {{ parts: WatcherPart[] | null }} settings
+ * @returns {number}
+ */
+export function figureHeight(settings) {
+  if (!settings.parts) return MODEL_HEIGHT;
+  return Math.max(0.3, ...settings.parts.map((part) => part.position[1] + part.size[1] / 2));
+}
+
+/** A color from '#rgb' or '#rrggbb', scaled toward black by `share` (0 to 1), as '#rrggbb'. */
+function dim(color, share) {
+  const hex = color.length === 4 ? `#${[...color.slice(1)].map((c) => c + c).join('')}` : color;
+  const channel = (offset) => Math.round(parseInt(hex.slice(offset, offset + 2), 16) * share).toString(16).padStart(2, '0');
+  return `#${channel(1)}${channel(3)}${channel(5)}`;
+}
+
+/**
+ * The halo's shapes: three nested translucent ellipsoids around the figure, the outer ones dimmer, so on a
+ * dark room they read as a soft glow. They fade with the figure, since it has one opacity.
+ * @param {{ color: string, size: number }} glow  `size` is the outer halo's width in metres.
+ * @param {number} height  The figure's height in metres.
+ * @returns {WatcherPart[]}
+ */
+export function glowShells(glow, height) {
+  return [
+    { share: 0.3, across: 1, tall: 1.3 },
+    { share: 0.55, across: 0.8, tall: 1.15 },
+    { share: 0.9, across: 0.62, tall: 1.03 },
+  ].map(({ share, across, tall }) => ({
+    shape: 'sphere',
+    size: [glow.size * across, height * tall, glow.size * across],
+    color: dim(glow.color, share),
+    position: [0, height / 2, 0],
+  }));
+}
+
+/**
+ * The angle between where the player looks and the watcher's chest, in radians, or null when it can't be told.
+ * @param {{ x: number, y: number, z: number, w: number } | null | undefined} rotation  The view's quaternion, with −Z forward and +Y up, as orientation.getRotation() returns it.
+ * @param {Ground | null} player  Where the player stands. null counts as the calibration spot.
+ * @param {Vec3} position  Where her feet are.
+ * @returns {number | null}
+ */
+export function gazeAngle(rotation, player, position) {
+  if (!rotation || ![rotation.x, rotation.y, rotation.z, rotation.w].every(isNumber)) return null;
+  const { x, y, z, w } = rotation;
+  // The view direction: the quaternion turns (0, 0, -1).
+  const forward = [-2 * (x * z + w * y), -2 * (y * z - w * x), -(1 - 2 * (x * x + y * y))];
+  const from = player && isNumber(player.x) && isNumber(player.z) ? player : ORIGIN;
+  const toward = [position[0] - from.x, position[1] + CHEST_HEIGHT - EYE_HEIGHT, position[2] - from.z];
+  const lengths = Math.hypot(...forward) * Math.hypot(...toward);
+  if (lengths < 1e-9) return null;
+  const dot = forward[0] * toward[0] + forward[1] * toward[1] + forward[2] * toward[2];
+  return Math.acos(Math.min(1, Math.max(-1, dot / lengths)));
+}
+
+/** A steady pseudo-random number from 0 up to 1 for a whole number, so a recorded walk replays the same. */
+const hash = (n) => {
+  const x = Math.sin(n * 12.9898 + 78.233) * 43758.5453;
+  return x - Math.floor(x);
+};
+
+/**
+ * How much of her opacity is left while the flicker runs, from FLICKER_LOW to 1: smooth noise that picks a new
+ * level FLICKER_SPEED times a second, under 3, so nothing flashes.
+ * @param {number} seconds  Time since the watcher started.
+ * @returns {number}
+ */
+export function flickerLevel(seconds) {
+  const at = Math.max(0, seconds) * FLICKER_SPEED;
+  const index = Math.floor(at);
+  const level = hash(index) + (hash(index + 1) - hash(index)) * smoothstep(at - index);
+  return FLICKER_LOW + (1 - FLICKER_LOW) * level;
 }
 
 /**
@@ -175,6 +319,10 @@ export function checkWatcherSettings(settings) {
     model: s.model ?? null,
     turnToPlayer: s.turnToPlayer === true,
     approach: s.approach === false ? null : { seconds: s.approach?.seconds ?? DEFAULT_APPROACH_SECONDS },
+    opacity: s.opacity ?? 1,
+    glow: s.glow ? { color: s.glow.color, size: s.glow.size ?? 1 } : null,
+    bob: s.bob ? { height: s.bob.height, speed: s.bob.speed ?? DEFAULT_BOB_SPEED } : null,
+    flickerWhenSeen: s.flickerWhenSeen === true,
   };
 }
 
@@ -280,7 +428,9 @@ export function approachPose(plan, elapsedMs, reduceMotion) {
  * @property {boolean} reduceMotion
  * @property {Vec3} position
  * @property {number} yaw
- * @property {number} opacity
+ * @property {number} opacity  The fade of the approach, from 0 to 1. The setting `opacity` and the flicker multiply it in the pose.
+ * @property {number} clock  Seconds the watcher has run, for the bob and the flicker.
+ * @property {number} seen  How much she is being looked at, 0 to 1, eased.
  * @property {'watching' | 'approaching' | 'arrived' | 'stopped'} phase  stopped: calm mode stopped an approach part way.
  * @property {{ plan: ApproachPlan | null, elapsed: number, reduce: boolean } | null} approach
  * @property {number | null} last  The last frame time.
@@ -302,6 +452,8 @@ export function createWatcher(settings, { calm = false, reduceMotion = false } =
     position: [...settings.position],
     yaw: yawToward(settings.position, ORIGIN) ?? 0,
     opacity: 1,
+    clock: 0,
+    seen: 0,
     phase: 'watching',
     approach: null,
     last: null,
@@ -345,10 +497,11 @@ export function watcherEvent(state, name, detail) {
 /**
  * Moves the watcher on by one frame.
  * @param {WatcherState} state  Changed in place.
- * @param {{ now: number, player?: Ground | null }} input  The frame time, and the player's position, or null for the calibration spot.
+ * @param {{ now: number, player?: Ground | null, gaze?: number | null }} input  The frame time, the player's position, or null for the calibration spot, and the angle between the player's view and her (see gazeAngle), or null when unknown.
  * @returns {{ position: Vec3, yaw: number, opacity: number, approached: { arrived: boolean } | null }}
+ *   `position` includes the bob, and `opacity` the setting and the flicker.
  */
-export function watcherFrame(state, { now, player = null }) {
+export function watcherFrame(state, { now, player = null, gaze = null }) {
   const dt = state.last === null ? 0 : Math.min(Math.max(now - state.last, 0), MAX_FRAME_MS);
   state.last = now;
   const seconds = dt / 1000;
@@ -379,5 +532,15 @@ export function watcherFrame(state, { now, player = null }) {
     if (turning) face();
     state.opacity = Math.min(1, state.opacity + RECOVER_RATE * seconds);
   }
-  return { position: [...state.position], yaw: state.yaw, opacity: state.opacity, approached };
+
+  const { bob, flickerWhenSeen, opacity: base } = state.settings;
+  state.clock += seconds;
+  // How much she is looked at eases in and out, so the flicker never starts or stops with a pop.
+  const looked = isNumber(gaze) && gaze <= SEEN_ANGLE ? 1 : 0;
+  state.seen += Math.sign(looked - state.seen) * Math.min(Math.abs(looked - state.seen), SEEN_RATE * seconds);
+  const flickers = flickerWhenSeen && !state.reduceMotion && !state.calm;
+  const flicker = flickers ? 1 - state.seen * (1 - flickerLevel(state.clock)) : 1;
+  const bobbing = bob && !state.reduceMotion ? (bob.height / 2) * Math.sin(2 * Math.PI * bob.speed * state.clock) : 0;
+  const position = [state.position[0], state.position[1] + bobbing, state.position[2]];
+  return { position, yaw: state.yaw, opacity: state.opacity * base * flicker, approached };
 }
