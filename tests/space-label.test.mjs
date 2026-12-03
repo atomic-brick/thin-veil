@@ -15,6 +15,10 @@ const entry = {
     { id: 'key', ...box, abilities: { pickUp: true } },
     { id: 'lock', ...box, abilities: { accept: { accepts: ['key'], hint: 'It needs a key.' } } },
     { id: 'door', ...box, abilities: { open: { locked: true, hint: 'Locked.' } } },
+    { id: 'study-door', ...box, abilities: { accept: { accepts: ['brass-key'], hint: 'Locked.' }, open: { locked: true, hint: 'Locked.' } } },
+    { id: 'brass-key', ...box, abilities: { pickUp: true } },
+    { id: 'safe', ...box, abilities: { accept: { accepts: ['key', 'brass-key'], hint: 'Locked.' }, open: { locked: true, hint: 'Locked.' } } },
+    { id: 'gate', ...box, abilities: { accept: { accepts: ['key'], hint: 'Locked.' }, open: { hint: 'Open.' } } },
     { id: 'drawer', ...box, abilities: { open: { slide: [0, 0, 0.3] }, pull: { hint: 'Pull it.' } } },
     { id: 'locked-drawer', ...box, abilities: { open: { slide: [0, 0, 0.3], locked: true, hint: 'Locked.' }, pull: { hint: 'Pull it.' } } },
     { id: 'lever', ...box, abilities: { pull: { hint: 'Pull it.' } } },
@@ -84,6 +88,36 @@ test('holding the right item makes a use target say how to use it', () => {
   handleGesture(state, 'held', 'extinguisher');
   assert.equal(gesturePhrase(state, 'fire', 'hand'), 'keep pinching to use the extinguisher');
   assert.equal(gesturePhrase(state, 'fire', 'touch'), 'press and hold to use the extinguisher');
+});
+
+test('a locked door that takes a key says what it needs, until the player holds the key', () => {
+  const state = fresh();
+  assert.equal(gestureLabel(state, 'study-door', 'hand'), 'Study door: locked, needs the brass key');
+  assert.equal(gestureLabel(state, 'study-door', 'touch'), 'Study door: locked, needs the brass key', 'the same for touch and mouse');
+  handleGesture(state, 'held', 'brass-key');
+  assert.equal(gestureLabel(state, 'study-door', 'hand'), 'Study door: pinch to give the brass key');
+  assert.equal(gestureLabel(state, 'study-door', 'touch'), 'Study door: tap to give the brass key');
+  // Holding the wrong item doesn't change it.
+  const other = fresh();
+  handleGesture(other, 'held', 'key');
+  assert.equal(gestureLabel(other, 'study-door', 'hand'), 'Study door: locked, needs the brass key');
+});
+
+test('a locked thing that takes either of two items names both; an unlocked one, or one with no accept, says what it did before', () => {
+  assert.equal(gesturePhrase(fresh(), 'safe', 'hand'), 'locked, needs the key or the brass key');
+  assert.equal(gesturePhrase(fresh(), 'gate', 'hand'), 'pinch to open', 'not locked, so it just opens');
+  assert.equal(gesturePhrase(fresh(), 'door', 'hand'), 'pinch to open', 'locked, but nothing is said to unlock it');
+  assert.equal(gesturePhrase(fresh(), 'locked-drawer', 'hand'), 'pinch to open');
+});
+
+test('once the door has the key, or is open, the label stops saying it is locked', () => {
+  const state = fresh();
+  handleGesture(state, 'held', 'brass-key');
+  handleGesture(state, 'released', 'study-door');
+  assert.equal(state.objects.get('study-door').accepted.includes('brass-key'), true, 'the door took the key');
+  assert.equal(gesturePhrase(state, 'study-door', 'hand'), 'pinch to open', 'nothing left to need');
+  applyAction(state, 'open', 'study-door');
+  assert.equal(gesturePhrase(state, 'study-door', 'hand'), '');
 });
 
 test('an object with nothing to say gets just its name', () => {

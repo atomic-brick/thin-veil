@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { scene } from '../apps/escape-room/scene.js';
 import { validateScene, formatProblems, DEFAULTS } from '../sdk/space/core/scene-format.js';
+import { createAbilityState } from '../sdk/space/core/abilities.js';
+import { gestureLabel } from '../sdk/space/core/label.js';
 import { checkTimerSettings } from '../sdk/addons/timer/core.js';
 import { watcherProblems, checkWatcherSettings } from '../sdk/addons/watcher/core.js';
 
@@ -353,6 +355,21 @@ test('the music box, drawer, key and door have a faint glow, so they can be foun
     const [red, green, blue] = [1, 3, 5].map((k) => parseInt(item.glow.color.slice(k, k + 2), 16));
     assert.ok(Math.max(red, green, blue) <= 0x80, `${item.id}'s glow is dim`);
   }
+});
+
+test('the aiming labels read naturally, and the locked door says what it needs', () => {
+  const state = createAbilityState(study);
+  const labels = (mode) => Object.fromEntries(['portrait-plaque', 'music-box', 'desk-drawer', 'brass-key', 'study-door'].map((id) => [id, gestureLabel(state, id, mode)]));
+  assert.deepEqual(labels('hand'), {
+    'portrait-plaque': 'Portrait plaque: pinch to read',
+    'music-box': 'Music box: pinch and twist',
+    'desk-drawer': 'Desk drawer: pinch to open',
+    'brass-key': 'Brass key: pinch and hold to pick up',
+    'study-door': 'Study door: locked, needs the brass key',
+  });
+  assert.equal(gestureLabel(state, 'study-door', 'touch'), 'Study door: locked, needs the brass key');
+  state.held = 'brass-key';
+  assert.equal(gestureLabel(state, 'study-door', 'hand'), 'Study door: pinch to give the brass key');
 });
 
 test('the endings tell a short story for escaping and for being caught, and wait 2.5 seconds', () => {
