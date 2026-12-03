@@ -19,7 +19,6 @@
 
 // Colours of the fire and the safety signs.
 const FLAME_ORANGE = '#ff6d00';
-const FLAME_AMBER = '#ffa726';
 const FLAME_CORE = '#ffe082';
 const SAFETY_RED = '#c62828';
 const DARK = '#25282c';
@@ -82,7 +81,7 @@ const KITCHEN = [
 
   // The fire safety poster: a red header, a flame, grey lines of text and a row of coloured squares.
   box([0.46, 0.64, 0.012], [2.0, 1.55, -2.494], plain('#f6f4ee')),
-  box([0.46, 0.1, 0.006], [2.0, 1.8, -2.487], plain(SAFETY_RED)),
+  box([0.46, 0.1, 0.006], [2.0, 1.8, -2.487], { texture: { text: 'FIRE SAFETY: P.A.S.S.', background: SAFETY_RED, color: '#ffffff', aspect: 4.6 } }),
   box([0.12, 0.16, 0.006], [1.88, 1.58, -2.487], plain(FLAME_ORANGE)),
   box([0.06, 0.09, 0.006], [1.88, 1.56, -2.483], plain(FLAME_CORE)),
   box([0.2, 0.02, 0.006], [2.08, 1.62, -2.487], plain('#8a8f96')),
@@ -111,24 +110,28 @@ const KITCHEN = [
   sphere([0.02, 0.02, 0.02], [0.04, 2.76, -0.4], glowing('#e53935', '#ff3b30', 2), { glow: { color: '#ff3b30', size: 0.12 } }),
 ];
 
+/** The type signs: the words, the colour of the plate and the colour of the words. */
+const SIGNS = {
+  water: { text: 'WATER', background: '#c62828', color: '#ffffff' },
+  'carbon-dioxide': { text: 'CO2', background: '#1b1b1b', color: '#ffffff' },
+  'wet-chemical': { text: 'WET CHEMICAL', background: '#f9a825', color: '#212121' },
+};
+
 /**
- * The wall furniture of an extinguisher station on the right wall: a back plate, two straps, a coloured type
- * sign with two bars of "text", and a hose beside it. A carbon dioxide station has a horn at the end of its
- * hose. The extinguisher itself is an object, so it can be picked up while all of this stays on the wall.
+ * The wall furniture of an extinguisher station on the right wall: a back plate, two straps, a type sign with
+ * its words drawn on it, and a hose beside it. A carbon dioxide station has a horn at the end of its hose. The
+ * extinguisher itself is an object, so it can be picked up while all of this stays on the wall.
  * @param {'water' | 'carbon-dioxide' | 'wet-chemical'} type
  * @param {number} z  Where the station is along the wall.
  */
 function stationFurniture(type, z) {
-  const sign = { water: '#1565c0', 'carbon-dioxide': '#1b1b1b', 'wet-chemical': '#f9a825' }[type];
-  const bars = type === 'wet-chemical' ? '#212121' : '#ffffff';
   const hose = plain('#1c1c1c', { roughness: 0.6 });
   return [
     box([0.03, 0.56, 0.14], [2.485, 0.75, z], plain(DARK)),
     box([0.12, 0.03, 0.2], [2.43, 0.55, z], plain('#3a3f45')),
     box([0.12, 0.03, 0.2], [2.43, 0.95, z], plain('#3a3f45')),
-    box([0.03, 0.22, 0.34], [2.485, 1.3, z], plain(sign)),
-    box([0.006, 0.035, 0.24], [2.468, 1.35, z], plain(bars)),
-    box([0.006, 0.035, 0.16], [2.468, 1.27, z], plain(bars)),
+    // The sign is 0.44 m wide and 0.22 m tall, so its picture has an aspect of 2.
+    box([0.03, 0.22, 0.44], [2.485, 1.3, z], { texture: { ...SIGNS[type], aspect: 2 }, roughness: 0.5 }),
     cylinder([0.035, 0.55, 0.035], [2.46, 0.7, z - 0.13], hose),
     type === 'carbon-dioxide'
       ? cylinder([0.09, 0.16, 0.09], [2.455, 0.46, z - 0.13], hose)
@@ -139,10 +142,26 @@ function stationFurniture(type, z) {
 /** An extinguisher: one cylinder, red for water and wet chemical, near-black for carbon dioxide. */
 const EXTINGUISHER_LOOK = {
   water: { color: '#d32f2f', roughness: 0.35, metalness: 0.3 },
-  'carbon-dioxide': { color: '#1f1f1f', roughness: 0.4, metalness: 0.4 },
+  'carbon-dioxide': { color: '#2e3135', roughness: 0.4, metalness: 0.4 },
   'wet-chemical': { color: '#d32f2f', roughness: 0.35, metalness: 0.3 },
 };
 const extinguisher = (type, z) => ({ shape: 'cylinder', size: [0.16, 0.5, 0.16], position: [2.38, 0.75, z], material: EXTINGUISHER_LOOK[type] });
+
+/** The colour of the label band round an extinguisher's body: cream for water, black for carbon dioxide, yellow for wet chemical. */
+const BAND_COLOURS = { water: '#f3ead2', 'carbon-dioxide': '#050505', 'wet-chemical': '#f9d71c' };
+
+/**
+ * The label band round the body of the extinguisher `id`: a thin cylinder ring, a little wider than the body.
+ * It is its own object, `<id>-band`, because an object is one shape. It is scenery on the wall: main.js hides it
+ * when the extinguisher is taken off the wall.
+ */
+const band = (id, type, z) => ({
+  id: `${id}-band`,
+  shape: 'cylinder',
+  size: [0.17, 0.07, 0.17],
+  position: [2.38, 0.8, z],
+  material: { color: BAND_COLOURS[type], roughness: 0.5 },
+});
 
 /** The pin: a flat gold ring on the extinguisher's top, pulled out toward the player. */
 const pin = (z) => ({
@@ -172,26 +191,40 @@ const STOVE_KNOB = { shape: 'box', size: [0.03, 0.09, 0.03], position: [0.5, 0.7
 const SMOKE_DETECTOR = { id: 'smoke-detector', shape: 'cylinder', size: [0.14, 0.04, 0.14], position: [0, 2.78, -0.4], material: plain('#f4f4f2') };
 
 /**
- * One fire's flames: three layers, an outer, a middle and an inner one with a bright core, and two tips that
- * swap to make the fire pulse. Each layer has a glow halo, big on the outer layer and small on the inner one,
- * so the halos shrink as main.js hides the layers. A tiny `-smoke` object stays after the fire is out, so
- * its smoke can linger. `scale` is 1 for a bin fire. Ids are `<name>-flame-outer`, `-middle`, `-inner`,
- * `-tip-a` and `-tip-b`, and `<name>-smoke`.
+ * One fire's anchors: three tiny, invisible objects, an outer, a middle and an inner one, that carry the glow
+ * halos (big on the outer one, small on the inner one) and the embers and the smoke. The flames themselves are
+ * not shapes: they are the SDK's flame effect (see `flameParticles`), so the fire doesn't look like a solid
+ * object. main.js hides the layers as the fire goes out, so the halos and the particles shrink with it. A
+ * `-smoke` anchor stays after the fire is out, so its smoke can linger. `scale` is 1 for a bin fire. Ids are
+ * `<name>-flame-outer`, `-middle` and `-inner`, and `<name>-smoke`.
  * @param {string} name
  * @param {[number, number, number]} base  Where the flames start.
  * @param {number} scale
  */
 function flames(name, [x, y, z], scale) {
   const s = (n) => Math.round(n * scale * 1000) / 1000;
+  const anchor = (id, height, glow) => ({ id, shape: 'sphere', size: [0.02, 0.02, 0.02], position: [x, y + s(height), z], material: { color: '#000000', opacity: 0 }, glow });
   return [
-    { id: `${name}-flame-outer`, shape: 'sphere', size: [s(0.34), s(0.55), s(0.34)], position: [x, y + s(0.27), z], material: glowing(FLAME_ORANGE, FLAME_ORANGE, 1.6, { opacity: 0.85 }), glow: { color: '#ff7a1a', size: s(1.2) } },
-    { id: `${name}-flame-middle`, shape: 'sphere', size: [s(0.24), s(0.42), s(0.24)], position: [x, y + s(0.22), z], material: glowing(FLAME_AMBER, FLAME_AMBER, 1.8, { opacity: 0.9 }), glow: { color: '#ffa726', size: s(0.75) } },
-    { id: `${name}-flame-inner`, shape: 'sphere', size: [s(0.14), s(0.3), s(0.14)], position: [x, y + s(0.18), z], material: glowing('#fff3b0', FLAME_CORE, 2.6), glow: { color: '#ffe082', size: s(0.4) } },
-    { id: `${name}-flame-tip-a`, shape: 'sphere', size: [s(0.1), s(0.22), s(0.1)], position: [x + s(0.02), y + s(0.56), z], material: glowing(FLAME_AMBER, FLAME_AMBER, 1.8) },
-    { id: `${name}-flame-tip-b`, shape: 'sphere', size: [s(0.1), s(0.2), s(0.1)], position: [x - s(0.02), y + s(0.52), z + s(0.02)], material: glowing(FLAME_ORANGE, FLAME_ORANGE, 1.8), hidden: true },
+    anchor(`${name}-flame-outer`, 0.27, { color: '#ff7a1a', size: s(1.2) }),
+    anchor(`${name}-flame-middle`, 0.22, { color: '#ffa726', size: s(0.75) }),
+    anchor(`${name}-flame-inner`, 0.18, { color: '#ffe082', size: s(0.4) }),
     { id: `${name}-smoke`, shape: 'sphere', size: [0.02, 0.02, 0.02], position: [x, y + s(0.6), z], material: { color: '#555555', opacity: 0 } },
   ];
 }
+
+/**
+ * The flame of a fire: three flame emitters on the object `at`, which are layers of one fire, a tall outer one
+ * in the flame's own colours, a shorter, paler middle one and a small, white-yellow core. They shrink and die
+ * as `at`'s use progress goes from 0 to 1, and are out while it is hidden. `offset` moves them off the object.
+ * @param {string} at
+ * @param {number} scale  1 for a bin fire.
+ * @param {[number, number, number]} [offset]
+ */
+const flameParticles = (at, scale, offset = [0, 0, 0]) => [
+  { kind: 'flame', at, size: Math.round(0.7 * scale * 1000) / 1000, count: 7, offset },
+  { kind: 'flame', at, size: Math.round(0.5 * scale * 1000) / 1000, count: 5, color: '#ffd27a', offset },
+  { kind: 'flame', at, size: Math.round(0.3 * scale * 1000) / 1000, count: 4, color: '#fff6cf', offset },
+];
 
 /** The embers, the smoke and the lingering smoke of one fire. */
 const fireParticles = (name) => [
@@ -261,6 +294,8 @@ export const scene = {
       atmosphere: ATMOSPHERE,
       lights: [CEILING_LIGHT, fireLight('bin-fire-base', [0.15, 0.45, 0])],
       particles: [
+        // The flame stands on the fire's base, so it shrinks and dies with the extinguisher's progress.
+        ...flameParticles('bin-fire-base', 1, [0, 0.02, 0]),
         ...fireParticles('bin'),
         { kind: 'spray', at: 'bin-fire-base', whileUsed: true, count: 90, rate: 70, color: '#f4f8ff' },
       ],
@@ -273,6 +308,7 @@ export const scene = {
         // Pull: the pin slides out at the wall. main.js then hides the pin and
         // the mounted extinguisher, and shows the one the player can pick up.
         { id: 'water-extinguisher-mount', ...extinguisher('water', STATION_A) },
+        band('water-extinguisher-mount', 'water', STATION_A),
         pin(STATION_A),
         { id: 'water-extinguisher', ...extinguisher('water', STATION_A), hidden: true, abilities: { pickUp: true } },
 
@@ -313,7 +349,8 @@ export const scene = {
       atmosphere: ATMOSPHERE,
       // The light follows the outer flame, which main.js hides when the pan is covered.
       lights: [CEILING_LIGHT, fireLight('pan-flame-outer', [0, 0.2, 0.12])],
-      particles: fireParticles('pan'),
+      // The flame stands on the pan, and goes out with the inner layer's anchor when main.js hides it.
+      particles: [...flameParticles('pan-flame-inner', 0.75, [0, -0.135, 0]), ...fireParticles('pan')],
       endings: {
         win: { title: 'Fire out', text: 'You smothered the pan instead of using water, and turned off the heat.' },
         timeout: { title: "Time's up", text: 'Cover the pan with the lid or the fire blanket, then turn off the heat. Never use water.' },
@@ -341,7 +378,9 @@ export const scene = {
 
         // The wrong extinguisher, a real trap: water makes a grease fire spread. The wet chemical one is made for it.
         { id: 'water-extinguisher', ...extinguisher('water', STATION_A), abilities: { pickUp: true } },
+        band('water-extinguisher', 'water', STATION_A),
         { id: 'wet-chemical-extinguisher', ...extinguisher('wet-chemical', STATION_B), abilities: { clue: { text: 'Wet chemical extinguisher: made for cooking oil fires. In this drill, smother the pan.' } } },
+        band('wet-chemical-extinguisher', 'wet-chemical', STATION_B),
 
         SMOKE_DETECTOR,
       ],
@@ -361,6 +400,9 @@ export const scene = {
       // Only one of the two fires shows at a time, so each has its own light.
       lights: [CEILING_LIGHT, fireLight('socket-fire-live', [0.3, 0.3, 0]), fireLight('socket-fire-base', [0.3, 0.3, 0])],
       particles: [
+        // Only one of the two fires shows at a time, so each has its own flame, off the wall a little.
+        ...flameParticles('socket-fire-live', 0.6, [0.1, 0.02, 0]),
+        ...flameParticles('socket-fire-base', 0.6, [0.1, 0.02, 0]),
         ...fireParticles('socket'),
         { kind: 'spray', at: 'socket-fire-base', whileUsed: true, count: 90, rate: 70, color: '#e6f0ff' },
       ],
@@ -374,10 +416,12 @@ export const scene = {
         // in "Small fire". A black sign above it marks it, and tapping it on the
         // wall says what it is.
         { id: 'carbon-dioxide-extinguisher-mount', ...extinguisher('carbon-dioxide', STATION_A), abilities: { clue: { text: CO2_CLUE } } },
+        band('carbon-dioxide-extinguisher-mount', 'carbon-dioxide', STATION_A),
         pin(STATION_A),
         { id: 'carbon-dioxide-extinguisher', ...extinguisher('carbon-dioxide', STATION_A), hidden: true, abilities: { pickUp: true, clue: { text: CO2_CLUE } } },
         // The wrong extinguisher: water on an electrical fire.
         { id: 'water-extinguisher', ...extinguisher('water', STATION_B), abilities: { pickUp: true } },
+        band('water-extinguisher', 'water', STATION_B),
 
         // Power first. The cover is pulled open along the wall, and main.js then
         // shows the switch behind it. The switch is a lever on the wall: upright

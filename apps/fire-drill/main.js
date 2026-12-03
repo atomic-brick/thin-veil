@@ -6,17 +6,16 @@
 //     the stove knob off.
 //   Electrical fire: pull the breaker cover open and switch the power off,
 //     which makes the fire one the extinguisher works on, then put it out.
-// The flames shrink as the fire goes out, its smoke lingers for a moment, and
-// the sounds start and stop with what the player does. The timer addon
+// The flames are the SDK's flame effect, which flickers on its own and shrinks
+// with the extinguisher's progress. Here the layers' glow halos, embers and
+// smoke go out step by step, the smoke lingers for a moment, and the sounds
+// start and stop with what the player does. The timer addon
 // (pressure mode) ends a scene with a timeout, set in scene.js.
 
 import { startApp } from '../../sdk/index.js';
 import { scene } from './scene.js';
 import { aimStep, createTraining, mistakeFor, stepsFor } from './core.js';
 import { createPanel } from './panel.js';
-
-/** How often the flame tips swap, in milliseconds. */
-const PULSE_MS = 600;
 
 /** How long a fire's smoke lingers after the fire is out, in milliseconds. */
 const LINGER_MS = 3000;
@@ -36,10 +35,9 @@ const CARD_DELAY_MS = 80;
 /** The running app, set once startApp() has resolved. The report card's buttons use it. */
 let app = null;
 
-/** The ids of one fire's flames: three layers, two tips that swap to make it pulse, and the smoke that lingers. */
+/** The ids of one fire's layers, which carry the glow halos, the embers and the smoke, and the smoke that lingers. */
 const flamesOf = (name) => ({
   rest: [`${name}-flame-outer`, `${name}-flame-middle`, `${name}-flame-inner`],
-  tips: [`${name}-flame-tip-a`, `${name}-flame-tip-b`],
   smoke: `${name}-smoke`,
 });
 
@@ -66,11 +64,9 @@ function quietly(action, id) {
  * The scenario rules, called once when the app starts.
  * @param {import('../../sdk/index.js').RuleHelpers & { settings: { reduceMotion: boolean } }} sdk
  */
-function rules({ on, show, hide, endGame, playSound, stopSound, settings }) {
+function rules({ on, show, hide, endGame, playSound, stopSound }) {
   let sceneId = null;
   let fireOut = false;
-  let phase = 0;
-  let pulse = null;
   let crackleTimer = null;
   let hissTimer = null;
   let hissOn = false;
@@ -150,33 +146,6 @@ function rules({ on, show, hide, endGame, playSound, stopSound, settings }) {
     }), CARD_DELAY_MS);
   });
 
-  function stopPulse() {
-    if (pulse !== null) clearInterval(pulse);
-    pulse = null;
-  }
-
-  /** Shows one tip and hides the other. */
-  function showTip(next) {
-    const flames = fire();
-    if (!flames || fireOut) return;
-    phase = next;
-    show(flames.tips[next]);
-    hide(flames.tips[1 - next]);
-  }
-
-  /** Swaps the tips every PULSE_MS. With reduce motion on, the tips stay still. */
-  function startPulse() {
-    stopPulse();
-    pulse = setInterval(() => {
-      if (fireOut) return;
-      if (settings.reduceMotion === true) {
-        if (phase !== 0) showTip(0);
-        return;
-      }
-      showTip(1 - phase);
-    }, PULSE_MS);
-  }
-
   function stopHiss() {
     clearTimeout(hissTimer);
     hissTimer = null;
@@ -203,12 +172,11 @@ function rules({ on, show, hide, endGame, playSound, stopSound, settings }) {
     quietly(stopSound, 'smoke-alarm');
   }
 
-  /** Puts the flames out: hides every flame, stops the pulse and the crackle, and lets the smoke linger. */
+  /** Puts the fire out: hides every layer, so the flame, the halos and the light go with it, stops the crackle, and lets the smoke linger. */
   function extinguish() {
     fireOut = true;
-    stopPulse();
     const flames = fire();
-    for (const id of [...flames.rest, ...flames.tips]) hide(id);
+    for (const id of flames.rest) hide(id);
     clearTimeout(crackleTimer);
     quietly(stopSound, 'fire-crackle');
     const { smoke } = flames;
@@ -229,29 +197,28 @@ function rules({ on, show, hide, endGame, playSound, stopSound, settings }) {
     stopHiss();
     sceneId = id;
     fireOut = false;
-    phase = 0;
     covered = false;
     heatOff = false;
-    startPulse();
     // The alarm starts with the scene. The fire crackles a moment later, so both captions are seen.
     crackleTimer = setTimeout(() => {
       if (!fireOut && sceneId === id) quietly(playSound, 'fire-crackle');
     }, CRACKLE_DELAY_MS);
   });
   // A timeout or a win: the loops stop. The smoke carries on for its moment.
-  on('game:ended', () => {
-    stopPulse();
-    silence();
-  });
+  on('game:ended', silence);
 
   // Pull: the pin comes out at the wall, and the extinguisher the player can pick up takes its place.
   on('object:opened', 'extinguisher-pin', () => {
     const { mount, held } = fire();
     hide('extinguisher-pin');
     hide(mount);
+    quietly(hide, `${mount}-band`);
     show(held);
     quietly(playSound, 'pin-click');
   });
+
+  // An extinguisher taken off the wall takes its label band with it: the band is its own object, so it is hidden here.
+  on('object:picked', ({ id }) => quietly(hide, `${id}-band`));
 
   // Squeeze: the hiss plays while the player squeezes. The flames shrink as the extinguisher works: the outer
   // layer goes at a third of the progress and the middle one at two thirds, and the fire's light and the

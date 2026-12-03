@@ -16,11 +16,15 @@ Walk with real steps, or in seated play with the hold-to-walk button or the WASD
 
 ## The fire
 
-Each fire is made of three layers of flame (outer, middle and an inner one with a bright core) and two tips that swap to make it pulse. Each layer has a glow halo, and the fire has an orange point light that flickers by 0.35, rising embers and rising smoke. As the extinguisher works, `object:used` progress shrinks the fire together: the light dims in step with the progress (a `follow` light), the outer layer and its halo go at a third, the middle layer at two thirds, and the rest when it's out. The smoke lingers for 3 seconds after that. With reduce motion on, the tips stop swapping, the light is steady and the particles stay still.
+A fire is not a solid shape. It is the SDK's flame effect (particles of kind `flame`): three emitters on the fire, a tall one in the flame's own yellow, orange and red, a shorter, paler one and a small white-yellow core. Each is several camera-facing flame tongues that rise, sway, stretch and fade on their own random cycles, so the fire flickers like a real one. Around it: a glow halo on each of three invisible layers, an orange point light that flickers by 0.35, rising embers and rising smoke.
+
+As the extinguisher works, `object:used` progress shrinks the fire together: the flame and the light dim in step with the progress (the flame stands on the fire's base, and the light follows it), the outer layer's halo, embers and smoke go at a third, the middle layer's at two thirds, and the rest when it's out. The smoke lingers for 3 seconds after that. In the grease fire the flame goes out the moment the pan is covered. With reduce motion on, the flame is a gentle steady glow, the light is steady and the particles stay still.
 
 ## The extinguishers
 
-Every extinguisher is one cylinder: red for water, near-black for carbon dioxide. The detail is on the wall, and stays when the extinguisher is picked up: a bracket, a coloured sign above it (blue WATER, black CO2, yellow WET CHEMICAL) and a hose beside it, with a horn on the carbon dioxide one. The aiming label names the type, such as "Carbon dioxide extinguisher: pinch and hold to pick up".
+Every extinguisher is one cylinder: red for water, charcoal for carbon dioxide. Its detail is on the wall, and stays when the extinguisher is picked up: a bracket, a sign above it with its words drawn on it (WATER in white on red, CO2 in white on black, WET CHEMICAL in dark on yellow), and a hose beside it, with a horn on the carbon dioxide one. Round the body of each extinguisher on the wall is a thin label band: cream for water, black for carbon dioxide, yellow for wet chemical. The band is its own object, so it is hidden when the extinguisher is taken off the wall, and the one in your hand has none. The aiming label names the type, such as "Carbon dioxide extinguisher: pinch and hold to pick up".
+
+The poster on the ahead wall has its title, "FIRE SAFETY: P.A.S.S.", drawn on its red header. The signs and the title use the SDK's text textures, so there are no image files.
 
 Spray comes out while the player squeezes, and stops a moment after they stop.
 

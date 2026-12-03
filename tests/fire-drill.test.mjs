@@ -129,7 +129,9 @@ test('the kitchen has a fridge, a microwave, a sink, a stove with four knobs, a 
   assert.equal(find(sized([0.4, 0.02, 0.4])).length, 1, 'the sink');
   assert.equal(find((item) => item.shape === 'cylinder' && item.rotation?.[0] === 90 && item.position[1] === 0.75).length, 4, 'four knob bases on the stove');
   assert.equal(find((item) => item.shape === 'cylinder' && item.rotation?.[0] === 90 && item.size[0] > 0.3 && item.position[1] > 2).length, 2, 'the clock and its rim');
-  assert.ok(find((item) => item.material?.color === '#c62828' && item.size[0] === 0.46).length === 1, 'the poster has a red header');
+  const [header] = find((item) => item.size[0] === 0.46 && item.size[1] === 0.1);
+  assert.deepEqual(header.material.texture, { text: 'FIRE SAFETY: P.A.S.S.', background: '#c62828', color: '#ffffff', aspect: 4.6 }, 'the poster has a red header with its title');
+  assert.equal(header.size[0] / header.size[1], header.material.texture.aspect, 'the title is not stretched');
   assert.ok(find((item) => item.position[2] <= -2.48 && item.size[1] === 0.64).length === 1, 'the poster');
   assert.ok(find((item) => item.material?.color === '#2e7d32').length === 1, 'the green square on the poster');
   assert.equal(objectIn('small-fire', 'smoke-detector').position[1], 2.78, 'the smoke detector is on the ceiling');
@@ -188,25 +190,57 @@ test('a light dims as its fire is put out: it follows what the extinguisher uses
   assert.notEqual(objectIn('grease-fire', 'pan-flame-outer').hidden, true);
 });
 
-test('flames: three layers with an emissive core and a glow halo that shrinks layer by layer, and two tips that pulse', () => {
+test('the fire is not a solid shape: its layers are tiny invisible anchors, with halos that shrink layer by layer', () => {
   const fires = { 'small-fire': 'bin', 'grease-fire': 'pan', 'electrical-fire': 'socket' };
   for (const [sceneId, name] of Object.entries(fires)) {
-    const layer = (part) => objectIn(sceneId, `${name}-flame-${part}`);
-    const [outer, middle, inner] = ['outer', 'middle', 'inner'].map(layer);
-    for (const flame of [outer, middle, inner, layer('tip-a'), layer('tip-b')]) {
-      assert.equal(flame.shape, 'sphere', flame.id);
-      assert.ok(flame.size[1] > flame.size[0], `${flame.id} isn't stretched upward`);
-      assert.equal(flame.abilities, undefined, `${flame.id} can be targeted`);
-      assert.ok(flame.material.emissive && flame.material.emissiveIntensity >= 1.5, `${flame.id} doesn't give off light`);
+    const layers = ['outer', 'middle', 'inner'].map((part) => objectIn(sceneId, `${name}-flame-${part}`));
+    for (const layer of layers) {
+      assert.equal(layer.shape, 'sphere', layer.id);
+      assert.ok(Math.max(...layer.size) <= 0.02, `${layer.id} is a solid shape: ${layer.size}`);
+      assert.equal(layer.material.opacity, 0, `${layer.id} shows`);
+      assert.equal(layer.abilities, undefined, `${layer.id} can be targeted`);
+      assert.notEqual(layer.hidden, true, `${layer.id} starts hidden, so it has no halo`);
     }
-    assert.ok(inner.material.emissiveIntensity > outer.material.emissiveIntensity, 'the core is the brightest');
+    const [outer, middle, inner] = layers;
     assert.ok(outer.glow.size > middle.glow.size && middle.glow.size > inner.glow.size, 'the halos shrink inward');
-    assert.ok(outer.size[1] > middle.size[1] && middle.size[1] > inner.size[1], 'the layers are nested');
-    assert.deepEqual(sceneById(sceneId).objects.filter(({ id, hidden }) => id.startsWith(`${name}-flame-`) && hidden).map(({ id }) => id), [`${name}-flame-tip-b`], 'only the second tip starts hidden, so main.js can swap them');
+    assert.ok(outer.position[1] > middle.position[1] && middle.position[1] > inner.position[1], 'the layers are stacked');
+    // The solid flame shapes and the pulsing tips are gone: the flame effect flickers on its own.
+    const solid = sceneById(sceneId).objects.filter(({ id, size }) => id.includes('-flame-') && Math.max(...size) > 0.02);
+    assert.deepEqual(solid.map(({ id }) => id), []);
+    assert.equal(hasObject(sceneId, `${name}-flame-tip-a`) || hasObject(sceneId, `${name}-flame-tip-b`), false);
     const smoke = objectIn(sceneId, `${name}-smoke`);
     assert.equal(smoke.material.opacity, 0, 'the smoke anchor is invisible');
     assert.ok(Math.max(...smoke.size) <= 0.02);
   }
+});
+
+test('each fire is the SDK\'s flame effect: three emitters, tall and warm, shorter and paler, and a small white-yellow core', () => {
+  const stands = { 'small-fire': ['bin-fire-base'], 'grease-fire': ['pan-flame-inner'], 'electrical-fire': ['socket-fire-live', 'socket-fire-base'] };
+  const scales = { 'small-fire': 1, 'grease-fire': 0.75, 'electrical-fire': 0.6 };
+  for (const id of IDS) {
+    const flameEmitters = sceneById(id).particles.filter((particle) => particle.kind === 'flame');
+    assert.deepEqual([...new Set(flameEmitters.map((emitter) => emitter.at))], stands[id], `scene "${id}"`);
+    for (const at of stands[id]) {
+      assert.ok(hasObject(id, at), `${at} isn't in scene "${id}"`);
+      const [outer, middle, core] = flameEmitters.filter((emitter) => emitter.at === at);
+      assert.ok(outer.size > middle.size && middle.size > core.size, 'tall, shorter, small');
+      assert.ok(Math.abs(outer.size - 0.7 * scales[id]) < 0.002, `the outer flame is ${outer.size} m`);
+      assert.deepEqual([outer.count, middle.count, core.count], [7, 5, 4]);
+      assert.equal(outer.color, undefined, 'the outer flame has the flame\'s own colours');
+      assert.ok(core.color > middle.color, 'the core is the palest');
+    }
+  }
+});
+
+test('the flame dies with the fire: on the object the extinguisher uses, or on what main.js hides when the pan is covered', () => {
+  // Small and electrical fires: the base is used, so the flame shrinks with progress, and goes out when it is hidden.
+  assert.ok(objectIn('small-fire', 'bin-fire-base').abilities.use);
+  assert.ok(objectIn('electrical-fire', 'socket-fire-base').abilities.use);
+  assert.equal(objectIn('electrical-fire', 'socket-fire-live').hidden, undefined, 'the live fire\'s flame shows at the start');
+  assert.equal(objectIn('electrical-fire', 'socket-fire-base').hidden, true, 'the other flame is out until the power is off');
+  // The grease fire has no use: its flame is on a layer that main.js hides when the pan is covered.
+  assert.equal(objectIn('grease-fire', 'pan-flame-inner').abilities, undefined);
+  assert.notEqual(objectIn('grease-fire', 'pan-flame-inner').hidden, true);
 });
 
 test('particles: embers and smoke rise from the flames, smoke lingers at its own anchor, and spray comes only while squeezing', () => {
@@ -223,14 +257,20 @@ test('particles: embers and smoke rise from the flames, smoke lingers at its own
   for (const entry of scene.scenes) assert.ok(entry.particles.every((p) => p.count <= 300));
 });
 
+/** An extinguisher object: not its pin, and not its label band. */
+const isExtinguisher = ({ id }) => id.includes('extinguisher') && id !== 'extinguisher-pin' && !id.endsWith('-band');
+
+/** How bright a #rrggbb colour is, from 0 to 1. */
+const brightness = (hex) => [1, 3, 5].reduce((sum, k) => sum + parseInt(hex.slice(k, k + 2), 16), 0) / (3 * 255);
+
 test('every extinguisher is one cylinder: red for water, near-black for carbon dioxide', () => {
   const found = [];
   for (const entry of scene.scenes) {
-    for (const object of entry.objects.filter(({ id }) => id.includes('extinguisher') && id !== 'extinguisher-pin')) {
+    for (const object of entry.objects.filter(isExtinguisher)) {
       found.push(`${entry.id}/${object.id}`);
       assert.equal(object.shape, 'cylinder', object.id);
       assert.deepEqual(object.size, [0.16, 0.5, 0.16]);
-      if (object.id.startsWith('carbon-dioxide')) assert.equal(object.material.color, '#1f1f1f', 'near-black');
+      if (object.id.startsWith('carbon-dioxide')) assert.ok(brightness(object.material.color) < 0.2, `${object.material.color} isn't near-black`);
       else assert.equal(object.material.color, '#d32f2f', 'red');
     }
   }
@@ -245,12 +285,60 @@ test('every extinguisher is one cylinder: red for water, near-black for carbon d
   ]);
 });
 
-test('extinguisher stations: a bracket, a coloured type sign above and a hose beside, and they stay on the wall', () => {
-  const colours = { 'small-fire': ['#1565c0'], 'grease-fire': ['#1565c0', '#f9a825'], 'electrical-fire': ['#1b1b1b', '#1565c0'] };
+test('extinguisher signs have their words drawn on them: WATER on red, CO2 on black, WET CHEMICAL on yellow', () => {
+  const textures = (id) => sceneById(id).room.furniture.filter((item) => item.size[0] === 0.03 && item.size[1] === 0.22 && item.size[2] === 0.44).map((sign) => sign.material.texture);
+  const water = { text: 'WATER', background: '#c62828', color: '#ffffff', aspect: 2 };
+  const co2 = { text: 'CO2', background: '#1b1b1b', color: '#ffffff', aspect: 2 };
+  const wetChemical = { text: 'WET CHEMICAL', background: '#f9a825', color: '#212121', aspect: 2 };
+  assert.deepEqual(textures('small-fire'), [water]);
+  assert.deepEqual(textures('grease-fire'), [water, wetChemical]);
+  assert.deepEqual(textures('electrical-fire'), [co2, water]);
+  // The plate is 0.44 m wide and 0.22 m tall, so a picture with an aspect of 2 isn't stretched.
+  for (const id of IDS) for (const sign of sceneById(id).room.furniture.filter((item) => item.material?.texture?.text)) {
+    if (sign.size[2] === 0.44) assert.equal(sign.size[2] / sign.size[1], sign.material.texture.aspect, sign.material.texture.text);
+  }
+});
+
+test('every extinguisher has a label band round its body: cream for water, black for carbon dioxide, yellow for wet chemical', () => {
+  const colours = { water: '#f3ead2', 'carbon-dioxide': '#050505', 'wet-chemical': '#f9d71c' };
+  const bands = [];
+  for (const entry of scene.scenes) {
+    for (const extinguisher of entry.objects.filter(isExtinguisher)) {
+      // The picked-up extinguisher appears where the mounted one was, so only the one on the wall has a band.
+      if (extinguisher.hidden === true) {
+        assert.equal(hasObject(entry.id, `${extinguisher.id}-band`), false, `${extinguisher.id} starts hidden, so it has no band to show`);
+        continue;
+      }
+      const type = extinguisher.id.replace(/-extinguisher.*$/, '');
+      const ring = objectIn(entry.id, `${extinguisher.id}-band`);
+      bands.push(`${entry.id}/${ring.id}`);
+      assert.equal(ring.shape, 'cylinder', ring.id);
+      assert.equal(ring.material.color, colours[type], ring.id);
+      assert.ok(ring.size[1] <= 0.08, `${ring.id} isn't thin`);
+      assert.ok(ring.size[0] > extinguisher.size[0] && ring.size[0] < extinguisher.size[0] * 1.2, `${ring.id} isn't a ring a little wider than the body`);
+      assert.deepEqual([ring.position[0], ring.position[2]], [extinguisher.position[0], extinguisher.position[2]], `${ring.id} isn't round the body`);
+      assert.ok(ring.position[1] > extinguisher.position[1] - extinguisher.size[1] / 2 && ring.position[1] < extinguisher.position[1] + extinguisher.size[1] / 2, `${ring.id} isn't on the body`);
+      assert.equal(ring.abilities, undefined, `${ring.id} can be targeted`);
+      assert.notEqual(ring.hidden, true);
+    }
+  }
+  assert.deepEqual(bands, [
+    'small-fire/water-extinguisher-mount-band',
+    'grease-fire/water-extinguisher-band',
+    'grease-fire/wet-chemical-extinguisher-band',
+    'electrical-fire/carbon-dioxide-extinguisher-mount-band',
+    'electrical-fire/water-extinguisher-band',
+  ]);
+  const body = objectIn('electrical-fire', 'carbon-dioxide-extinguisher').material.color;
+  assert.ok(brightness(body) - brightness(colours['carbon-dioxide']) > 0.1, 'the black band shows on the body');
+});
+
+test('extinguisher stations: a bracket, a type sign above and a hose beside, and they stay on the wall', () => {
+  const words = { 'small-fire': ['WATER'], 'grease-fire': ['WATER', 'WET CHEMICAL'], 'electrical-fire': ['CO2', 'WATER'] };
   for (const id of IDS) {
     const { furniture } = sceneById(id).room;
-    const signs = furniture.filter((item) => item.size[0] === 0.03 && item.size[1] === 0.22 && item.size[2] === 0.34);
-    assert.deepEqual(signs.map((sign) => sign.material.color), colours[id], `scene "${id}"`);
+    const signs = furniture.filter((item) => item.size[0] === 0.03 && item.size[1] === 0.22 && item.size[2] === 0.44);
+    assert.deepEqual(signs.map((sign) => sign.material.texture.text), words[id], `scene "${id}"`);
     for (const sign of signs) {
       const z = sign.position[2];
       const near = (item) => Math.abs(item.position[2] - z) < 0.2;
