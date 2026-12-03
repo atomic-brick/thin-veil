@@ -8,7 +8,7 @@
 - [x] 6. Screens: the theme in `style.css`, the story line on the start screen and the candle timer. (6.1, 6.2, 6.3, 6.4)
 - [x] 7. Update the app README and KIRO_USAGE.md. (7.1, 7.2)
 - [x] 8. The tool: `tools/polyhaven.mjs`, with tests for the packing and docs. (8.1)
-- [ ] 9. Run it for the textures and models into `apps/escape-room/assets/`, and keep the total near 10 MB. (8.5)
+- [x] 9. Run it for the textures and models into `apps/escape-room/assets/`, and keep the total near 10 MB. (8.5)
 - [ ] 10. Scene: textures on the room, models for the clock, chair, table, frame, cabinet and mirror, the drawer on the table, and the credits in the README. (8.2, 8.3, 8.4, 8.6)
 - [ ] 11. The photo ghost: the watcher's `figure` setting, checks, tests and README, and `main.js` using it only when `assets/ghost.png` exists. The study's halo becomes one soft sprite. (9.1, 9.2, 9.3, 9.4)
 - [ ] 12. The frame's plate stops glowing, and a locked object's aiming label says what it needs, with a test. (10.1, 10.2)
