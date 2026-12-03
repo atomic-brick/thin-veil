@@ -12,6 +12,8 @@
 
 import { startApp } from '../../sdk/index.js';
 import { scene } from './scene.js';
+import { aimStep, createTraining, mistakeFor, stepsFor } from './core.js';
+import { createPanel } from './panel.js';
 
 /** How often the flame tips swap, in milliseconds. */
 const PULSE_MS = 600;
@@ -24,6 +26,15 @@ const CRACKLE_DELAY_MS = 2500;
 
 /** The hiss stops when no object:used event has come for this long, in milliseconds. */
 const HISS_GAP_MS = 450;
+
+/** How often to check whether the player is aiming the extinguisher at the base of the fire, in milliseconds. */
+const AIM_MS = 150;
+
+/** How long after the game ends the report card opens, so it opens after the SDK's end screen and is on top of it. */
+const CARD_DELAY_MS = 80;
+
+/** The running app, set once startApp() has resolved. The report card's buttons use it. */
+let app = null;
 
 /** The ids of one fire's flames: three layers, two tips that swap to make it pulse, and the smoke that lingers. */
 const flamesOf = (name) => ({
@@ -70,6 +81,74 @@ function rules({ on, show, hide, endGame, playSound, stopSound, settings }) {
   let heatOff = false;
 
   const fire = () => SCENARIOS[sceneId];
+
+  // The training panel and the report card. These listeners come first, so a step is ticked
+  // before the rules below end the game, and the report card counts it.
+  const panel = createPanel();
+  const titles = Object.fromEntries(scene.scenes.map(({ id, title }) => [id, title]));
+  let training = null;
+  let aimTimer = null;
+  let cardTimer = null;
+
+  /** Ticks, or unticks, the checklist steps an event changes. */
+  function tick(changes) {
+    for (const change of changes) {
+      if (training.apply(change, performance.now())) panel.update(change.step, change.done);
+    }
+  }
+
+  function stopAiming() {
+    clearInterval(aimTimer);
+    aimTimer = null;
+  }
+
+  /**
+   * Loads a scenario through the SDK's own menu: showMenu() closes the end screen and opens the menu, and
+   * pressing the scenario's button loads it, with the loading indicator and everything else the SDK does.
+   */
+  function play(id) {
+    panel.closeCard();
+    if (!app || !id) return;
+    app.ui.showMenu();
+    const choice = [...document.querySelectorAll('.tv-ui-menu-screen button')].find((node) => node.textContent === titles[id]);
+    choice?.click();
+  }
+
+  on('scene:loaded', ({ id }) => {
+    clearTimeout(cardTimer);
+    stopAiming();
+    panel.closeCard();
+    training = createTraining(id, performance.now());
+    panel.show(training.scenario);
+    // Aiming has no SDK event, so ask the space where the player points the extinguisher.
+    if (training.scenario.aim) {
+      aimTimer = setInterval(() => {
+        if (app) tick(aimStep(id, app.space.getHeld(), app.space.getTarget()));
+      }, AIM_MS);
+    }
+  });
+  for (const name of ['object:pulled', 'object:turned', 'object:accepted', 'object:used']) {
+    on(name, (detail) => {
+      if (training) tick(stepsFor(training.sceneId, name, detail));
+    });
+  }
+  on('object:rejected', (detail) => {
+    if (training) training.addMistake(mistakeFor(training.sceneId, detail));
+  });
+  on('game:ended', ({ result }) => {
+    stopAiming();
+    panel.hide();
+    if (!training) return;
+    const summary = training.summarise(performance.now(), result);
+    const { sceneId: ended } = training;
+    cardTimer = setTimeout(() => panel.showCard(summary, {
+      sceneTitle: titles[ended],
+      nextTitle: summary.next ? titles[summary.next] : null,
+      onRetry: () => play(ended),
+      onNext: () => play(summary.next),
+      onReport: () => panel.closeCard(),
+    }), CARD_DELAY_MS);
+  });
 
   function stopPulse() {
     if (pulse !== null) clearInterval(pulse);
@@ -224,4 +303,4 @@ function rules({ on, show, hide, endGame, playSound, stopSound, settings }) {
   });
 }
 
-await startApp({ scene, rules });
+app = await startApp({ scene, rules });

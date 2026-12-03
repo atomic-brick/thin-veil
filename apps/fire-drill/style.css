@@ -1,8 +1,327 @@
+/* Fire Drill's safety-training theme: white on dark grey, with safety red and
+   yellow, in a bold sans-serif. It sets the SDK's --tv-*, --tv-timer-* and
+   --tv-coach-* variables, and styles the training panel and the report card
+   that panel.js builds. Text is at least 16px, text contrast at least 4.5:1
+   (white on dark grey is about 15:1, white on safety red 5.6:1, white on green
+   5.1:1, dark on yellow 11:1), and buttons at least 44 x 44 px. Nothing here
+   animates or flashes. tests/fire-drill-training.test.mjs checks these rules. */
+
+:root {
+  --fd-red: #c62828;
+  --fd-green: #2e7d32;
+  --fd-yellow: #ffc400;
+  --fd-grey: #22262a;
+  --fd-grey-light: #33383d;
+  --fd-line: #4a5056;
+  --fd-text: #ffffff;
+  --fd-muted: #d4d8dc;
+  --fd-ink: #15181b;
+  --fd-focus: #7cc7ff;
+  --fd-font: "Segoe UI", "Helvetica Neue", Arial, system-ui, sans-serif;
+}
+
 html,
 body {
   margin: 0;
   height: 100%;
-  background: #1c1e21;
-  color: #f4f1ea;
-  font: 16px/1.5 system-ui, sans-serif;
+  background: var(--fd-grey);
+  color: var(--fd-text);
+  font: 700 max(16px, 1rem) / 1.5 var(--fd-font);
+}
+
+/* The SDK's screens, timer and coach, in this theme. The SDK's stylesheet loads after this one, so these selectors are more specific. */
+body .tv-ui {
+  --tv-text: var(--fd-text);
+  --tv-muted: var(--fd-muted);
+  --tv-bg: var(--fd-grey);
+  --tv-surface: var(--fd-grey-light);
+  --tv-accent: var(--fd-yellow);
+  --tv-accent-text: var(--fd-ink);
+  --tv-focus: var(--fd-focus);
+  font-family: var(--fd-font);
+  font-weight: 700;
+}
+
+body .tv-ui .tv-ui-screen {
+  border: 3px solid var(--fd-yellow);
+  border-radius: 6px;
+  padding-top: 2rem;
+  /* A yellow and black hazard stripe along the top edge. */
+  background: repeating-linear-gradient(-45deg, var(--fd-yellow) 0 12px, var(--fd-ink) 12px 24px) top / 100% 12px no-repeat, var(--fd-grey);
+}
+
+body .tv-ui .tv-ui-screen h2 {
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+body .tv-ui .tv-ui-notice {
+  border-left: 6px solid var(--fd-red);
+}
+
+body .tv-ui .tv-ui-button {
+  border-radius: 6px;
+  font-weight: 800;
+}
+
+body .tv-ui .tv-ui-message {
+  border-radius: 6px;
+}
+
+body .tv-ui .tv-ui-hint {
+  border-color: var(--fd-yellow);
+}
+
+body .tv-timer {
+  --tv-timer-text: var(--fd-text);
+  --tv-timer-bg: var(--fd-grey);
+  --tv-timer-low: #ff8a80;
+  border-radius: 6px;
+  font-weight: 800;
+}
+
+body .tv-coach {
+  --tv-coach-text: var(--fd-text);
+  --tv-coach-bg: var(--fd-grey);
+  --tv-coach-accent: var(--fd-yellow);
+  --tv-coach-muted: var(--fd-muted);
+  border-radius: 6px;
+  font-family: var(--fd-font);
+  font-weight: 700;
+}
+
+/* The training panel: the checklist, ticking as the steps happen, and the instructor tip. */
+.fd-panel {
+  box-sizing: border-box;
+  position: fixed;
+  top: calc(68px + env(safe-area-inset-top, 0px));
+  left: calc(12px + env(safe-area-inset-left, 0px));
+  z-index: 9;
+  width: min(17rem, 60vw);
+  border: 3px solid var(--fd-yellow);
+  border-radius: 6px;
+  background: var(--fd-grey);
+  color: var(--fd-text);
+  font: 700 max(16px, 1rem) / 1.35 var(--fd-font);
+  /* Touches go through to the space, except on the title, which opens and closes the panel. */
+  pointer-events: none;
+}
+
+.fd-panel[hidden] {
+  display: none;
+}
+
+.fd-title {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 0.75rem;
+  background: var(--fd-red);
+  color: var(--fd-text);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.fd-title:focus-visible {
+  outline: 3px solid var(--fd-focus);
+  outline-offset: -3px;
+}
+
+.fd-steps {
+  display: grid;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  list-style: none;
+}
+
+.fd-step {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 2rem;
+}
+
+.fd-key {
+  box-sizing: border-box;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--fd-yellow);
+  color: var(--fd-ink);
+  font-weight: 800;
+}
+
+.fd-label {
+  flex: 1;
+}
+
+.fd-mark {
+  flex: none;
+  width: 1.5rem;
+  text-align: center;
+  font-weight: 800;
+}
+
+/* A step that is done has a check mark and a green badge, so it differs in more than color. */
+.fd-done .fd-key {
+  background: var(--fd-green);
+  color: var(--fd-text);
+}
+
+.fd-done .fd-label {
+  color: var(--fd-muted);
+}
+
+.fd-tip {
+  margin: 0;
+  padding: 0.625rem 0.75rem;
+  border-top: 2px solid var(--fd-line);
+  background: var(--fd-grey-light);
+  font-weight: 700;
+}
+
+.fd-tip strong {
+  color: var(--fd-yellow);
+  font-weight: 800;
+}
+
+/* Only for screen readers: the announcement when a step is ticked. */
+.fd-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The report card, a dialog on top of the SDK's end screen. */
+.fd-card {
+  box-sizing: border-box;
+  width: min(92vw, 34rem);
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 3px solid var(--fd-yellow);
+  border-radius: 6px;
+  background: var(--fd-grey);
+  color: var(--fd-text);
+  font: 700 max(16px, 1rem) / 1.5 var(--fd-font);
+}
+
+.fd-card::backdrop {
+  background: rgb(0 0 0 / 70%);
+}
+
+.fd-card-head {
+  padding: 1rem 1.25rem;
+  background: var(--fd-red);
+  color: var(--fd-text);
+}
+
+.fd-card[data-result="win"] .fd-card-head {
+  background: var(--fd-green);
+}
+
+.fd-card h2 {
+  margin: 0;
+  font-size: max(16px, 1.6rem);
+  font-weight: 800;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.fd-scenario {
+  margin: 0.25rem 0 0;
+}
+
+.fd-rows {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 1rem 1.25rem 0;
+}
+
+.fd-rows div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 0.375rem;
+  border-bottom: 1px solid var(--fd-line);
+}
+
+.fd-rows dt {
+  color: var(--fd-muted);
+}
+
+.fd-rows dd {
+  margin: 0;
+  font-weight: 800;
+  text-align: right;
+}
+
+.fd-card section {
+  padding: 0.75rem 1.25rem 0;
+}
+
+.fd-card h3 {
+  margin: 0 0 0.25rem;
+  color: var(--fd-yellow);
+  font-size: max(16px, 1.125rem);
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.fd-card section p,
+.fd-card section ul {
+  margin: 0;
+}
+
+.fd-card section ul {
+  padding-left: 1.25rem;
+}
+
+.fd-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 1.25rem;
+}
+
+.fd-button {
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.5rem 1.25rem;
+  border: 2px solid var(--fd-text);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fd-text);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.fd-button-primary {
+  border-color: var(--fd-yellow);
+  background: var(--fd-yellow);
+  color: var(--fd-ink);
+}
+
+.fd-button:focus-visible {
+  outline: 3px solid var(--fd-focus);
+  outline-offset: 3px;
 }
