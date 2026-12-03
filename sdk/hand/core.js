@@ -1,6 +1,8 @@
 // Hand measures from MediaPipe's 21 hand landmarks.
 // Pure: no browser APIs, and time comes from each frame's timestamp.
 
+import { createLandmarkFilter } from './core/one-euro.js';
+
 /** @typedef {{ x: number, y: number, z?: number }} Landmark one landmark in 0..1 video space */
 /** @typedef {{ x: number, y: number }} Point a position in 0..1 screen space */
 
@@ -102,6 +104,8 @@ export const USE_TURN_RAD = (25 * Math.PI) / 180;
 export const LOST_MS = 500;
 /** The low-light tip shows when no hand has been seen for this long since the camera started or the last hand. */
 export const LOW_LIGHT_MS = 3000;
+/** A frame whose hand confidence is below this is ignored, as if no hand was seen. */
+export const MIN_CONFIDENCE = 0.5;
 /** Time constant of the wrist turn smoothing. */
 export const TURN_SMOOTHING_MS = 50;
 export const LOW_LIGHT_TEXT = 'More light helps hand tracking. Touch and mouse always work.';
@@ -113,6 +117,7 @@ export const DEFAULT_SCREEN = Object.freeze({ width: 390, height: 844 });
  * @typedef {object} HandFrame
  * @property {number} time time of the frame in ms, from a clock that only moves forward
  * @property {Landmark[] | null} landmarks the 21 landmarks of one hand, or null when none was detected
+ * @property {number} [confidence] 0..1, how sure the detector is that this is a hand. Below MIN_CONFIDENCE the frame counts as no hand. Missing means sure.
  * @property {number} [aspect] video width divided by height, 1 when missing
  * @property {number} [width] screen width in px, used to measure how far the point moved
  * @property {number} [height] screen height in px
@@ -132,14 +137,19 @@ export const DEFAULT_SCREEN = Object.freeze({ width: 390, height: 844 });
  * @property {number | null} pinch 0..1, high when pinched: 1 at or below the pinch threshold, 0 at or above the release threshold
  * @property {Point | null} point where the fingers meet, in 0..1 screen space
  * @property {number | null} wristTurn smoothed angle of the knuckle line in radians, in -PI..PI, growing clockwise on screen
+ * @property {number | null} size wrist to middle finger base, in video heights. It grows as the hand moves toward the camera.
+ * @property {number} hold 0..1, how far a pinch is toward counting as a hold: 0 when open, 1 once held
  */
 
 /**
  * Turns frames into gestures. It reads no clock: time comes from each frame.
- * @param {{ mirrored?: boolean }} [options] mirrored: the camera image is a mirror, so x is flipped
+ * @param {{ mirrored?: boolean, filter?: boolean }} [options] mirrored: the camera image is a mirror, so x is flipped.
+ *   filter: smooth the landmarks with a One Euro filter. Off unless true. The camera hand turns it on, and tests that feed exact poses leave it off.
  */
 export function createGestures(options = {}) {
   const mirrored = Boolean(options.mirrored);
+  const filtered = options.filter === true;
+  const smoother = createLandmarkFilter();
   let s = fresh();
 
   function fresh() {
@@ -150,6 +160,8 @@ export function createGestures(options = {}) {
       pinch: null,
       point: null,
       angle: null,
+      size: null,
+      hold: 0,
       seenAt: null,
       watchFrom: null,
       hinted: false,
@@ -169,22 +181,27 @@ export function createGestures(options = {}) {
   function update(frame) {
     const events = [];
     s.watchFrom ??= frame.time;
-    if (isHand(frame.landmarks)) see(frame, events);
+    const unsure = Number.isFinite(frame.confidence) && frame.confidence < MIN_CONFIDENCE;
+    if (!unsure && isHand(frame.landmarks)) see(frame, events);
     else miss(frame.time, events);
     return events;
   }
 
   function see(frame, events) {
-    const landmarks = mirrored ? mirrorLandmarks(frame.landmarks) : frame.landmarks;
+    const flipped = mirrored ? mirrorLandmarks(frame.landmarks) : frame.landmarks;
+    const landmarks = filtered ? smoother.smooth(flipped, frame.time) : flipped;
     const aspect = frame.aspect ?? 1;
     s.ratio = pinchRatio(landmarks, aspect);
     s.pinch = pinchStrength(s.ratio);
     s.point = pinchPoint(landmarks);
+    s.size = gap(landmarks[WRIST], landmarks[MIDDLE_BASE], aspect);
     s.angle = smoothAngle(s.angle, wristAngle(landmarks, aspect), frame.time - s.seenAt);
     s.visible = true;
     s.seenAt = frame.time;
     s.watchFrom = frame.time;
     grip(frame, events);
+    if (s.grip === 'held') s.hold = 1;
+    else s.hold = s.grip === 'pinched' ? Math.min(1, (frame.time - s.pinchStart) / HOLD_MS) : 0;
   }
 
   // A frame without a hand changes nothing until the hand has been gone for LOST_MS,
@@ -194,7 +211,9 @@ export function createGestures(options = {}) {
       events.push(event('hand:lost', { held: s.grip === 'held' }));
       s.visible = false;
       s.grip = 'open';
-      s.ratio = s.pinch = s.point = s.angle = null;
+      s.ratio = s.pinch = s.point = s.angle = s.size = null;
+      s.hold = 0;
+      smoother.reset();
     }
     if (!s.visible && !s.hinted && time - s.watchFrom >= LOW_LIGHT_MS) {
       s.hinted = true;
@@ -244,7 +263,7 @@ export function createGestures(options = {}) {
      * @returns {HandState}
      */
     getState() {
-      return { visible: s.visible, pinch: s.pinch, point: s.point && { ...s.point }, wristTurn: s.angle };
+      return { visible: s.visible, pinch: s.pinch, point: s.point && { ...s.point }, wristTurn: s.angle, size: s.size, hold: s.hold };
     },
     /**
      * Whether the fingers are open, pinched, or pinched for HOLD_MS or longer.
@@ -256,6 +275,7 @@ export function createGestures(options = {}) {
     /** Forgets everything, as at the start of a camera session. */
     reset() {
       s = fresh();
+      smoother.reset();
     },
     /**
      * Forgets the hand when the camera stops, such as when the tab is hidden.
@@ -265,6 +285,7 @@ export function createGestures(options = {}) {
     drop() {
       const events = s.visible ? [event('hand:lost', { held: s.grip === 'held' })] : [];
       s = { ...fresh(), hinted: s.hinted };
+      smoother.reset();
       return events;
     },
   };

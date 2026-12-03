@@ -10,7 +10,7 @@ import {
 const MODEL_URL = new URL('../../vendor/mediapipe/hand_landmarker.task', import.meta.url).href;
 // FilesetResolver adds "/vision_wasm_internal.js" and ".wasm", so no trailing slash.
 const WASM_URL = new URL('../../vendor/mediapipe/wasm', import.meta.url).href;
-const HIDDEN_STATE = Object.freeze({ visible: false, pinch: null, point: null, wristTurn: null });
+const HIDDEN_STATE = Object.freeze({ visible: false, pinch: null, point: null, wristTurn: null, size: null, hold: 0 });
 
 /**
  * @typedef {object} HandOptions
@@ -181,6 +181,8 @@ export function createHand(options) {
     send(gestures.update({
       time: now,
       landmarks: result?.landmarks?.[0] ?? null,
+      // The handedness score is the detector's confidence that this is a hand.
+      confidence: (result?.handedness ?? result?.handednesses)?.[0]?.[0]?.score,
       aspect: video.videoWidth / video.videoHeight || 1,
       width: window.innerWidth,
       height: window.innerHeight,
@@ -209,7 +211,7 @@ export function createHand(options) {
       if (failure && id === session) throw failure;
       return false;
     }
-    gestures = createGestures({ mirrored: isMirrored(camera.opened) });
+    gestures = createGestures({ mirrored: isMirrored(camera.opened), filter: true });
     if (document.hidden) {
       // The tab was hidden while loading: the camera reopens when it's shown again.
       release(camera.opened, camera.element);
