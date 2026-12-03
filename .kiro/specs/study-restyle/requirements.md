@@ -66,3 +66,28 @@ As a player, I want the screens to match the room.
 
 1. `npm test` and `npm run check` SHALL pass.
 2. The app README SHALL describe the new look, the sounds and how to remake them.
+
+## 8. A realistic room (new direction)
+
+As a player, I want the study to look like a real old room, not a room of boxes.
+
+1. `tools/polyhaven.mjs <asset-id> <out-folder> [--texture]` SHALL download a Poly Haven (CC0) model, pack its 1k glTF and every file it includes into one binary `.glb`, or with `--texture` download only the 1k Diffuse `.jpg`, and print the file size and a CC0 credit line. It SHALL use no dependencies and no network in its tests.
+2. WHEN the study loads THEN the walls, floor and ceiling SHALL use the textures `decrepit_wallpaper`, `old_wooden_floor_01` and `worn_cracked_plaster`, tiled so the pattern is as big as in life.
+3. WHEN the study loads THEN the grandfather clock, an armchair-sized rocking chair, a table, a gothic cabinet, a picture frame and an ornate mirror SHALL be Poly Haven models at real size, standing on the floor or hanging on a wall. The mirror SHALL hang where the candle reflects in it.
+4. The coloured-spine bookshelf, the candle and every puzzle object SHALL stay where the player can find them. The desk drawer SHALL still line up with the table it sits in, or stay a shape on top of it.
+5. The app's models, textures and sounds SHALL stay around 10 MB in total. IF they go over THEN the cabinet SHALL be dropped first.
+6. The app README SHALL credit every Poly Haven asset.
+
+## 9. A photo ghost
+
+As a developer, I want the watcher to show a cut-out photo, so a real ghost image can replace the shapes.
+
+1. WHEN `addons.watcher.figure` is `{ image, height }` THEN the watcher SHALL show that `.png` or `.webp` as a cut-out on a plane, `height` metres tall, that always turns to face the player around the vertical axis.
+2. The image SHALL be unlit, fogged like the scene, edge-cut with an alpha test, and tinted slightly cold. `opacity`, `bob` and `flickerWhenSeen` SHALL work on it as on the shapes.
+3. WHEN `figure` is wrong THEN `watcherProblems` SHALL say which field, and how to fix it.
+4. The study SHALL use the photo ghost only if `apps/escape-room/assets/ghost.png` exists. Otherwise it SHALL keep the shape ghost, with one soft additive halo sprite instead of the nested glow shells.
+
+## 10. Smaller fixes
+
+1. The picture frame's plate SHALL NOT glow.
+2. WHILE an object that accepts an item is locked and the player isn't holding that item THEN its aiming label SHALL read "<Name>: locked, needs the <item>", such as "Study door: locked, needs the brass key". The label SHALL still read "pinch to give the brass key" while the player holds the key.

@@ -47,6 +47,26 @@ The music box turns (no `pickUp`), so the SDK makes a hold on it a twist. The ke
 - The endings keep their texts in `scene.js`, and gain a story line each.
 - The timer is drawn as a candle with `::before` (wax) and `::after` (flame). `main.js` sets `--study-candle`, the share of time left, on the timer element. The flame sways slowly and stays still with reduce motion.
 
+## A realistic room (new direction)
+
+- **`tools/polyhaven.mjs`:** reads `https://api.polyhaven.com/files/<id>`. For a model, it takes `gltf["1k"].gltf`: the `.gltf` url and its `include` list (the `.bin` and the texture `.jpg` files). It packs them into one `.glb`: the buffers joined into one `BIN` chunk with 4-byte padding, each `.jpg` as a bufferView of that chunk, the `buffers` and `images` entries rewritten (`uri` removed, `bufferView` and `mimeType` added). For `--texture`, it takes `Diffuse["1k"].jpg`. Output names are lowercase (`rockingchair_01.glb`), because the scene format only accepts lowercase asset paths. The packing is a pure function, `packGlb(gltf, files)`, tested with a tiny fixture glTF. The check scripts treat the tool as a Node file (like `scripts/`), because it holds the API's address.
+- **Textures:** Poly Haven lists each texture's real size. `decrepit_wallpaper` is 2.5 m, `old_wooden_floor_01` 2 m and `worn_cracked_plaster` 1.8 m, so the walls repeat `[1.6, 1.12]` (one 4 m × 2.8 m wall), the floor `[2, 2]` and the ceiling `[2.22, 2.22]`.
+- **Models:** each model's size comes from the accessor bounds in its glTF, so it can be placed at real size on the floor. The bookshelf with coloured spines, the candle and the puzzle objects stay. The desk drawer is a shape on top of the table model, if the table's front doesn't line up with it.
+- **Budget:** about 10 MB for the app's models, textures and sounds. If it is over, the cabinet goes first.
+
+## The photo ghost (watcher addon)
+
+- `figure: { image, height }`: an `assets/…` path ending in `.png` or `.webp`, and a height in metres above 0 and up to 3. It replaces `parts` and `model`, so the three are exclusive.
+- The figure is a plane the image is on, with its feet on the pose position. It needs Three.js, which only the space may import, so the addon passes `{ image, height }` to `sdk.space.addActor()`. **The space's `addActor` doesn't take an image figure yet.** The watcher can only ask the space for one, and `sdk/space` is the other window's. This needs a decision, listed in the pull request.
+- **The fence:** the photo needs Three.js, and the watcher may not import it. So the watcher validates `figure`, turns the plane to face the player, and asks the space for it through `addActor({ image, height, tint, unlit, alphaTest, billboard })`. The space's `addActor` doesn't take that look yet, and `sdk/space` is out of this step's scope. Until it does, `addActor` throws for an image look, so a watcher with `figure` and `parts` falls back to `parts` with a console warning, and a watcher with only `figure` fails with that error. The pull request lists the change the space needs.
+- **Using it in the study:** `scene.js` is plain data and can't test whether a file exists. `main.js` asks for `assets/ghost.png` before it starts the SDK and adds `figure` to the watcher's settings only when the file is there. Until then the shape ghost stays.
+- **The halo, until then:** the nested shells go from the study's ghost (the addon keeps `glow`). One soft additive halo is the SDK's own scene `glow`, on a tiny object (`ghost-halo`) in her corner. `main.js` hides it when she leaves the corner to glide to the player.
+
+## Smaller fixes
+
+- The frame's plate is part of the frame, so it loses its glow.
+- `gesturePhrase` in `sdk/space/core/label.js` says "locked, needs the brass key" for a locked object that accepts an item, unless that item is held.
+
 ## Testing
 
 `npm test` and `npm run check`. `tests/escape-room.test.mjs` is updated for the new look and the sounds. A scratch script checks the aiming labels with the SDK's `gestureLabel`. The look, the sound and the ghost are checked by hand in a browser. The space demo's headless script only takes pages that follow its `?auto` convention, which the app doesn't, so it isn't run.
