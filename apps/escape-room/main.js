@@ -7,6 +7,8 @@
 import { startApp } from '../../sdk/index.js';
 import { scene } from './scene.js';
 
+/** The line of story on the start screen. */
+const STORY = 'The candle was lit before you came, and she has been waiting a long time for it to burn down.';
 /** The ghost counts as close at this distance from the player, in metres. */
 const WHISPER_DISTANCE = 1.5;
 /** The heartbeat starts when this many seconds are left. */
@@ -52,6 +54,34 @@ const app = await startApp({ scene, rules });
 // The ghost flickers while the player looks straight at her, so she needs the player's view.
 app?.addons.watcher?.setOrientation(app.orientation);
 
+/** Adds the line of story under the start screen's title. The screen has no field for one. */
+function addStory(dialog) {
+  const title = dialog.querySelector('h2');
+  if (!title || dialog.querySelector('.study-story')) return;
+  const story = document.createElement('p');
+  story.className = 'study-story';
+  story.id = 'study-story';
+  story.textContent = STORY;
+  title.after(story);
+  // Screen readers read the story with the rest of the screen's description.
+  dialog.setAttribute('aria-describedby', `study-story ${dialog.getAttribute('aria-describedby') ?? ''}`.trim());
+}
+
+if (app) {
+  const existing = document.querySelector('.tv-ui-start');
+  if (existing) {
+    addStory(existing);
+  } else {
+    const waiting = new MutationObserver(() => {
+      const start = document.querySelector('.tv-ui-start');
+      if (!start) return;
+      waiting.disconnect();
+      addStory(start);
+    });
+    waiting.observe(document.body, { childList: true, subtree: true });
+  }
+}
+
 if (app) {
   const { watcher, timer } = app.addons;
   let whispered = false;
@@ -69,6 +99,10 @@ if (app) {
     }
     // The heartbeat loops for the last minute. There's no timer in calm mode, so no heartbeat.
     const left = timer?.getRemaining();
+    // The timer is a candle: its wax burns down with the time left (see style.css).
+    if (typeof left === 'number') {
+      document.querySelector('.tv-timer')?.style.setProperty('--study-candle', String(Math.min(1, left / scene.addons.timer.seconds)));
+    }
     if (!ended && !beating && typeof left === 'number' && left <= HEARTBEAT_SECONDS) {
       beating = true;
       app.space.playSound('heartbeat');

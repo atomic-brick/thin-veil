@@ -242,10 +242,57 @@ test('every puzzle object has a faint glow, so it can be found in the dark', () 
   }
 });
 
-test('the endings have the win and timeout texts, and a 2.5 second delay', () => {
-  assert.deepEqual(scene.endings, {
-    win: { title: 'You escaped', text: "The door slides open. You're free." },
-    timeout: { title: "Time's up", text: "The candle goes out. She's beside you now." },
-    delaySeconds: 2.5,
-  });
+test('the endings tell a short story for escaping and for being caught, and wait 2.5 seconds', () => {
+  assert.equal(scene.endings.win.title, 'You escaped');
+  assert.equal(scene.endings.timeout.title, "Time's up");
+  for (const result of ['win', 'timeout']) {
+    const { text } = scene.endings[result];
+    assert.ok(text.length > 60 && text.length < 200, `the ${result} line is a sentence or two, not ${text.length} characters`);
+  }
+  assert.match(scene.endings.win.text, /door/);
+  assert.match(scene.endings.timeout.text, /candle/);
+  assert.equal(scene.endings.delaySeconds, 2.5);
+  assert.deepEqual(Object.keys(scene.endings).sort(), ['delaySeconds', 'timeout', 'win']);
+});
+
+/** The relative luminance of '#rrggbb', and the contrast of two colors, as WCAG defines them. */
+const luminance = (hex) => [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16) / 255)
+  .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+  .reduce((sum, c, k) => sum + c * [0.2126, 0.7152, 0.0722][k], 0);
+const contrast = (a, b) => (Math.max(luminance(a), luminance(b)) + 0.05) / (Math.min(luminance(a), luminance(b)) + 0.05);
+
+test('style.css sets the SDK\'s variables with readable colors, serif headings and no web fonts', () => {
+  const css = readFileSync(new URL('style.css', root), 'utf8');
+  const variable = (name) => css.match(new RegExp(`${name}:\\s*(#[0-9a-f]{6})`, 'i'))?.[1];
+  for (const name of ['--tv-text', '--tv-muted', '--tv-bg', '--tv-surface', '--tv-accent', '--tv-accent-text', '--tv-timer-text', '--tv-timer-bg', '--tv-timer-low', '--tv-coach-text', '--tv-coach-bg', '--tv-coach-accent', '--tv-coach-muted']) {
+    assert.ok(variable(name), `${name} is set`);
+  }
+  const pairs = [
+    ['--tv-text', '--tv-bg'], ['--tv-muted', '--tv-bg'], ['--tv-text', '--tv-surface'], ['--tv-muted', '--tv-surface'],
+    ['--tv-accent-text', '--tv-accent'], ['--tv-timer-text', '--tv-timer-bg'], ['--tv-timer-low', '--tv-timer-bg'],
+    ['--tv-coach-text', '--tv-coach-bg'], ['--tv-coach-muted', '--tv-coach-bg'], ['--tv-coach-bg', '--tv-coach-accent'],
+  ];
+  for (const [text, background] of pairs) {
+    assert.ok(contrast(variable(text), variable(background)) >= 4.5, `${text} on ${background}: ${contrast(variable(text), variable(background)).toFixed(1)}:1`);
+  }
+  assert.match(css, /\.tv-ui-screen h2,[^{]*\{[^}]*font-family: Georgia/);
+  assert.doesNotMatch(css, /@font-face|url\(|@import/, 'no web fonts, images or imports');
+  assert.match(css, /text-shadow/);
+  assert.match(css, /--study-candle/);
+  assert.match(css, /prefers-reduced-motion: reduce\) \{\s*html \.tv-timer::after \{\s*animation: none/);
+});
+
+test('the candle timer: main.js feeds the wax, and the flame sways slowly', () => {
+  const css = readFileSync(new URL('style.css', root), 'utf8');
+  assert.match(readFileSync(new URL('main.js', root), 'utf8'), /setProperty\('--study-candle'/);
+  const sway = Number(css.match(/animation: study-flame ([\d.]+)s/)?.[1]);
+  assert.ok(sway >= 1, `the flame takes ${sway} s a sway, so it never flashes`);
+});
+
+test('the start screen gets one line of story and the content notice', () => {
+  const main = readFileSync(new URL('main.js', root), 'utf8');
+  const story = main.match(/const STORY = '([^']+)'/)?.[1];
+  assert.ok(story && story.split(/[.!?]\s/).length === 1, 'one sentence of story');
+  assert.match(main, /story\.className = 'study-story'/);
+  assert.equal(scene.notice, 'Contains a ghost, darkness and a countdown. No gore and no jump scares.');
 });

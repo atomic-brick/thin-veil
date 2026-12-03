@@ -75,8 +75,8 @@ export const scene = {
   notice: 'Contains a ghost, darkness and a countdown. No gore and no jump scares.',
   calmMode: true,
   endings: {
-    win: { title: 'You escaped', text: "The door slides open. You're free." },
-    timeout: { title: "Time's up", text: "The candle goes out. She's beside you now." },
+    win: { title: 'You escaped', text: 'The key turns, the door gives, and you step out into the night. Behind you, very faintly, the music box begins to play again.' },
+    timeout: { title: "Time's up", text: 'The candle gutters out. In the dark, something cold settles beside you, and at last the song stops.' },
     delaySeconds: 2.5,
   },
   addons: {
