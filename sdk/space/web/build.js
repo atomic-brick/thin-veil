@@ -12,6 +12,7 @@ import { clone as cloneModel } from 'three/addons/utils/SkeletonUtils.js';
 import { DEFAULTS, DEFAULT_LIGHTS } from '../core/scene-format.js';
 import { walkingArea } from '../core/room.js';
 import { shapePose } from '../core/shapes.js';
+import { createMaterialLibrary } from './materials.js';
 
 /** Three.js intensities for scene.js intensity 1. */
 const AMBIENT_INTENSITY = 1.6;
@@ -86,18 +87,19 @@ export const UNIT_SHAPES = {
 };
 
 /** Makes shape meshes for one scene, sharing one geometry per shape and one material per color. */
-function shapeMaker() {
+function shapeMaker(library) {
   const geometries = new Map();
   const materials = new Map();
   return {
-    /** @param {{ shape: 'box' | 'cylinder' | 'sphere' | 'plane', size: [number, number, number], color?: string }} item */
-    make({ shape, size, color = DEFAULTS.shapeColor }) {
+    /** @param {{ shape: 'box' | 'cylinder' | 'sphere' | 'plane', size: [number, number, number], color?: string, material?: import('../core/materials.js').MaterialSpec }} item */
+    make({ shape, size, color = DEFAULTS.shapeColor, material }) {
       if (!geometries.has(shape)) geometries.set(shape, UNIT_SHAPES[shape]());
       const key = `${color} ${shape === 'plane'}`;
-      if (!materials.has(key)) {
+      if (!material && !materials.has(key)) {
         materials.set(key, new MeshStandardMaterial({ color: new Color(color), roughness: 0.8, metalness: 0, side: shape === 'plane' ? DoubleSide : FrontSide }));
       }
-      const mesh = new Mesh(geometries.get(shape), materials.get(key));
+      const look = material ? library.get(material, { plane: shape === 'plane' }) : materials.get(key);
+      const mesh = new Mesh(geometries.get(shape), look);
       const { scale, rotation } = shapePose(shape, size);
       mesh.scale.set(scale[0], scale[1], scale[2]);
       mesh.rotation.set(rotation[0], rotation[1], rotation[2]);
@@ -113,33 +115,39 @@ function shapeMaker() {
 /** A furniture item or an object's look: a copy of its model, or its shape. */
 const lookOf = (item, models, shapes) => (item.model ? cloneModel(models.get(item.model)) : shapes.make(item));
 
-function plainRoom({ size, wallColor = DEFAULTS.wallColor, floorColor = DEFAULTS.floorColor, furniture = [] }, models, shapes) {
+function plainRoom({ size, wallColor = DEFAULTS.wallColor, floorColor = DEFAULTS.floorColor, materials, furniture = [] }, models, shapes, library) {
   const [width, height, depth] = size;
-  const walls = new MeshStandardMaterial({ color: new Color(wallColor), roughness: 0.95, metalness: 0 });
-  const ceiling = new MeshStandardMaterial({ color: new Color(wallColor).multiplyScalar(0.8), roughness: 0.95, metalness: 0 });
-  const floor = new MeshStandardMaterial({ color: new Color(floorColor), roughness: 0.85, metalness: 0 });
+  const colors = { walls: new Color(wallColor), ceiling: new Color(wallColor).multiplyScalar(0.8), floor: new Color(floorColor) };
+  const roughness = { walls: 0.95, ceiling: 0.95, floor: 0.85 };
+  const plain = new Map();
+  /** A surface's material: its own from scene.js, with a texture tiled by the surface's size, or the plain color. */
+  const surface = (kind, w, h) => {
+    if (materials?.[kind]) return library.get(materials[kind], { size: [w, h], fallbackColor: `#${colors[kind].getHexString()}` });
+    if (!plain.has(kind)) plain.set(kind, new MeshStandardMaterial({ color: colors[kind], roughness: roughness[kind], metalness: 0 }));
+    return plain.get(kind);
+  };
   const room = new Group();
   room.name = 'room';
-  const face = (w, h, material, place) => {
-    const mesh = new Mesh(new PlaneGeometry(w, h), material);
+  const face = (w, h, kind, place) => {
+    const mesh = new Mesh(new PlaneGeometry(w, h), surface(kind, w, h));
     place(mesh);
     room.add(mesh);
   };
-  face(width, depth, floor, (mesh) => mesh.rotation.set(-Math.PI / 2, 0, 0));
-  face(width, depth, ceiling, (mesh) => {
+  face(width, depth, 'floor', (mesh) => mesh.rotation.set(-Math.PI / 2, 0, 0));
+  face(width, depth, 'ceiling', (mesh) => {
     mesh.rotation.set(Math.PI / 2, 0, 0);
     mesh.position.y = height;
   });
-  face(width, height, walls, (mesh) => mesh.position.set(0, height / 2, -depth / 2));
-  face(width, height, walls, (mesh) => {
+  face(width, height, 'walls', (mesh) => mesh.position.set(0, height / 2, -depth / 2));
+  face(width, height, 'walls', (mesh) => {
     mesh.rotation.y = Math.PI;
     mesh.position.set(0, height / 2, depth / 2);
   });
-  face(depth, height, walls, (mesh) => {
+  face(depth, height, 'walls', (mesh) => {
     mesh.rotation.y = Math.PI / 2;
     mesh.position.set(-width / 2, height / 2, 0);
   });
-  face(depth, height, walls, (mesh) => {
+  face(depth, height, 'walls', (mesh) => {
     mesh.rotation.y = -Math.PI / 2;
     mesh.position.set(width / 2, height / 2, 0);
   });
@@ -211,15 +219,22 @@ async function loadModels(entry) {
  * @returns {Promise<BuiltScene>}
  */
 export async function buildScene(entry) {
-  const [models, background] = await Promise.all([loadModels(entry), loadBackground(entry).catch((error) => ({ error }))]);
-  if ('error' in background) {
+  const library = createMaterialLibrary();
+  const [models, background, textures] = await Promise.all([
+    loadModels(entry),
+    loadBackground(entry).catch((error) => ({ error })),
+    library.load(entry, assetUrl, loadError).then(() => null, (error) => ({ error })),
+  ]);
+  const failure = textures ?? ('error' in background ? background : null);
+  if (failure) {
     for (const model of models.values()) disposeTree(model);
-    throw background.error;
+    library.dispose();
+    throw failure.error;
   }
 
   const root = new Group();
   root.name = `scene ${entry.id}`;
-  const shapes = shapeMaker();
+  const shapes = shapeMaker(library);
   if ('model' in entry.room && entry.room.model) {
     const room = new Group();
     room.name = 'room';
@@ -227,7 +242,7 @@ export async function buildScene(entry) {
     room.add(cloneModel(models.get(entry.room.model)));
     root.add(room);
   } else {
-    root.add(plainRoom(entry.room, models, shapes));
+    root.add(plainRoom(entry.room, models, shapes, library));
   }
   addLights(root, entry.lighting);
 
@@ -270,6 +285,7 @@ export async function buildScene(entry) {
       for (const object of objects.values()) disposeTree(object.holder);
       for (const model of models.values()) disposeTree(model);
       shapes.dispose();
+      library.dispose();
       markerGeometry.dispose();
       markerMaterial.dispose();
       if ('isTexture' in background) background.dispose();
