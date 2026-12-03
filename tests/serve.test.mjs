@@ -75,6 +75,8 @@ test('it serves files with the right content types', async () => {
     assert.equal(res.headers['x-content-type-options'], 'nosniff');
   }
   assert.equal(contentType('a.MP3'), 'audio/mpeg');
+  assert.equal(contentType('alarm.wav'), 'audio/wav');
+  assert.equal(contentType('alarm.OGG'), 'audio/ogg');
 });
 
 test('a folder serves its index.html, and a folder without a slash redirects', async () => {
