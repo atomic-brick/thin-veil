@@ -4,7 +4,8 @@
 // on the left (−X), the bookshelves on the right (+X), and the window, the
 // armchair and the ghost's corner behind. It's lit by one candle and the moon.
 // Everything is built-in shapes and the SDK's texture presets, with no model
-// or image files. The puzzle chain and the sounds are in main.js.
+// or image files. The sounds are in assets/, made by assets/make-sounds.mjs.
+// The puzzle chain, and when each sound plays, are in main.js.
 
 const wall = '#2b2622';
 const floor = '#3a2a1f';
@@ -226,6 +227,18 @@ export const scene = {
         { kind: 'dust', area: { min: [-1.9, 0.8, -0.5], max: [-0.7, 2.1, 1.2] }, count: 70, color: '#ffd9a0' },
         // A little pale dust in the moonbeam.
         { kind: 'dust', area: { min: [-0.8, 0.3, 0.6], max: [1.2, 2.2, 1.9] }, count: 35, color: '#b9c8e6' },
+      ],
+      // Made by assets/make-sounds.mjs. Every sound has a caption. The room tone and the
+      // candle start with the scene, and main.js plays the rest at the right moments.
+      sounds: [
+        { id: 'room-tone', file: 'assets/room-tone.wav', caption: 'A low hum fills the room', loop: true, autoplay: true, volume: 0.55 },
+        { id: 'candle-crackle', file: 'assets/candle-crackle.wav', caption: 'The candle crackles', loop: true, autoplay: true, volume: 0.45 },
+        { id: 'music-box', file: 'assets/music-box.wav', caption: 'A music box plays a slow, off-key tune', at: 'music-box', volume: 0.85 },
+        { id: 'drawer-creak', file: 'assets/drawer-creak.wav', caption: 'The drawer creaks open', at: 'desk-drawer' },
+        { id: 'key-clink', file: 'assets/key-clink.wav', caption: 'A key clinks', at: 'brass-key' },
+        { id: 'door-unlock', file: 'assets/door-unlock.wav', caption: 'A lock turns, and the door unlocks', at: 'study-door' },
+        { id: 'whisper', file: 'assets/whisper.wav', caption: 'A whisper, close behind you', volume: 0.7 },
+        { id: 'heartbeat', file: 'assets/heartbeat.wav', caption: 'A heartbeat, slow and loud', loop: true, volume: 0.85 },
       ],
       objects: [
         // Below the portrait. Its clue points at the music box.
