@@ -3,7 +3,7 @@
 // brings it to the player. It plays no sound and draws nothing itself.
 
 import {
-  checkWatcherSettings, createWatcher, watcherFrame, watcherEvent, glowShells, figureHeight, gazeAngle, FIGURE_TINT, FIGURE_ALPHA_TEST,
+  checkWatcherSettings, createWatcher, watcherFrame, watcherEvent, glowShells, figureHeight, FIGURE_TINT, FIGURE_ALPHA_TEST,
 } from './core.js';
 
 /**
@@ -91,17 +91,14 @@ export async function start(sdk, settings) {
   const show = (pose) => actor.setPose({ position: pose.position, yaw: pose.yaw, opacity: pose.opacity });
 
   let view = sdk.orientation ?? null;
-  /** The angle between the player's view and her, or null when there's no view or no flicker to drive. */
-  const gaze = () => {
-    if (!config.flickerWhenSeen || typeof view?.getRotation !== 'function') return null;
-    return gazeAngle(view.getRotation(), player(), state.position);
-  };
+  /** Where the player looks, as a quaternion, or null when there's no view. It drives the flicker and moveWhenUnseen. */
+  const rotation = () => (typeof view?.getRotation === 'function' ? view.getRotation() : null);
 
   let frameId = 0;
   let running = true;
   const frame = (now) => {
     if (!running) return;
-    const pose = watcherFrame(state, { now, player: player(), gaze: gaze() });
+    const pose = watcherFrame(state, { now, player: player(), rotation: rotation() });
     show(pose);
     tell(pose);
     frameId = requestAnimationFrame(frame);

@@ -32,6 +32,7 @@ addons: {
 | `glow` | `{ color, size }`: a soft halo around her, `size` its width in metres (default 1, up to 5). Only with `parts`. See [The look](#the-look). |
 | `bob` | `{ height, speed }`: a slow float. `height` is the total travel in metres (up to 0.5), `speed` is cycles a second (up to 1, default 0.2). |
 | `flickerWhenSeen` | Default `false`. Her opacity flickers while the player looks straight at her. See [The look](#the-look). |
+| `moveWhenUnseen` | Default `false`. She moves only while she is more than 50° off the player's look direction. In view she freezes, facing the player, and what she was doing waits. See [Moving when unseen](#moving-when-unseen). |
 | `figure` | `{ image, height }`: a cut-out photo instead of shapes. `image` is a `.png` or `.webp` in the app's `assets/` folder, `height` is how tall she is in metres (up to 3). See [A photo figure](#a-photo-figure). |
 
 `watcherProblems(settings)` lists every problem with where it is and how to fix it, and `start` rejects with all of them. A full figure is in `tests/fixtures/watcher-demo/woman.js`. One of `parts`, `model` or `figure` is needed. `parts` and `model` can't go together, and neither can `figure` and `model`.
@@ -48,6 +49,13 @@ addons: {
 - **Glow:** an actor has one opacity and no glow of its own, so the halo is three nested translucent ellipsoids around the figure, the outer ones dimmer. On a dark scene they read as a soft glow with stepped edges. They fade with the figure.
 - **Bob:** her height changes by `(height / 2) × sin(2π × speed × t)`. Only the pose changes, never the position the approach starts from.
 - **Flicker when seen:** while the angle between the player's view and her chest is under 12°, her opacity dips by up to 60 percent of itself. It is smooth noise with a new level 2.5 times a second, so it never flashes more than 3 times a second. It eases in and out over about a third of a second. It needs the view: pass `orientation` to `start(sdk, settings)`, or call `watcher.setOrientation(orientation)` afterwards, where `orientation.getRotation()` has −Z forward and +Y up. Without a view she doesn't flicker.
+
+## Moving when unseen
+
+With `moveWhenUnseen: true`, she moves only while she is out of the player's view: more than 50° off the look direction, measured to her chest from the player's eyes (`VIEW_ANGLE` in `core/view.js`). While she is in view, she freezes and faces the player at once. The approach when time runs out waits too: its clock only runs while she is unseen, so the glide takes `approach.seconds` of unseen time, and `watcher:approached` comes after that. Stages and walks wait for her to be unseen in the same way (see below).
+
+- **The view.** The addon needs where the player looks. Pass `orientation` to `start(sdk, settings)`, or call `watcher.setOrientation(orientation)` (see [The look](#the-look)). `orientation.getRotation()` is a quaternion with −Z forward and +Y up. With no view, she counts as out of view, so she moves.
+- `core/view.js` has the pure helpers: `forwardOf(rotation)`, `groundForward(rotation)`, `viewAngle(rotation, eye, point)` and `isInView(angle)`. `watcherFrame` takes `rotation` (or a precomputed `gaze` angle) and returns `inView`.
 
 ## A photo figure
 

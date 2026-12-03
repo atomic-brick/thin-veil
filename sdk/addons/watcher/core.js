@@ -2,6 +2,8 @@
 // and the approach when time runs out. Pure: time comes in as a parameter,
 // in milliseconds.
 
+import { viewAngle, isInView, EYE_HEIGHT, CHEST_HEIGHT } from './core/view.js';
+
 /** The fastest the watcher turns: 30° per second, in radians. */
 export const MAX_TURN_RATE = Math.PI / 6;
 /** How close the approach comes, in metres. */
@@ -13,7 +15,7 @@ export const MAX_FRAME_MS = 100;
 const RECOVER_RATE = 1;
 
 const SHAPES = ['box', 'cylinder', 'sphere', 'plane'];
-const FIELDS = ['position', 'parts', 'model', 'turnToPlayer', 'approach', 'opacity', 'glow', 'bob', 'flickerWhenSeen', 'figure'];
+const FIELDS = ['position', 'parts', 'model', 'turnToPlayer', 'approach', 'opacity', 'glow', 'bob', 'flickerWhenSeen', 'figure', 'moveWhenUnseen'];
 const FIGURE_FIELDS = ['image', 'height'];
 
 /** The tallest a photo figure may be, in metres. */
@@ -45,9 +47,7 @@ export const FLICKER_LOW = 0.4;
 export const FLICKER_SPEED = 2.5;
 /** The height of a figure made of a model, which glow can't measure, in metres. */
 const MODEL_HEIGHT = 1.7;
-/** Where the player's eyes are, and where on her to look, in metres above the floor. */
-const EYE_HEIGHT = 1.5;
-const CHEST_HEIGHT = 1.2;
+export { VIEW_ANGLE, forwardOf, groundForward, viewAngle, isInView } from './core/view.js';
 
 /** @typedef {[number, number, number]} Vec3 */
 /** @typedef {{ x: number, z: number }} Ground  A position on the floor, as movement.getPosition() returns it. */
@@ -74,6 +74,7 @@ const CHEST_HEIGHT = 1.2;
  * @property {{ color: string, size?: number }} [glow]  A soft halo around her, such as { color: '#6f8fd6', size: 1.1 }: its width in metres, default 1. Only with `parts`.
  * @property {{ height?: number, speed?: number }} [bob]  A slow float up and down: `height` in metres in total (up to 0.5), `speed` in cycles a second (up to 1, default 0.2). Still with reduce motion.
  * @property {boolean} [flickerWhenSeen]  Her opacity flickers while the player looks straight at her. Needs the player's view (see start in web.js). Steady with reduce motion and calm mode.
+ * @property {boolean} [moveWhenUnseen]  She moves only while she is out of the player's view (more than 50° off the look direction). In view she freezes, facing the player. Needs the player's view (see start in web.js). Default false.
  * @property {{ image: string, height: number }} [figure]  A cut-out photo instead of shapes: `image` is a .png or .webp in the app's assets/ folder, such as 'assets/ghost.png', and `height` is how tall she is in metres, up to 3. It turns to face the player, around the vertical axis, all the time. `parts` can go with it, as what to show when the space can't show a photo.
  */
 
@@ -89,6 +90,7 @@ const CHEST_HEIGHT = 1.2;
  * @property {{ height: number, speed: number } | null} bob
  * @property {boolean} flickerWhenSeen
  * @property {{ image: string, height: number } | null} figure
+ * @property {boolean} moveWhenUnseen
  */
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -252,6 +254,9 @@ export function watcherProblems(settings) {
   if (settings.flickerWhenSeen !== undefined && typeof settings.flickerWhenSeen !== 'boolean') {
     report('flickerWhenSeen', `must be true or false. Got ${shown(settings.flickerWhenSeen)}.`);
   }
+  if (settings.moveWhenUnseen !== undefined && typeof settings.moveWhenUnseen !== 'boolean') {
+    report('moveWhenUnseen', `must be true or false. Got ${shown(settings.moveWhenUnseen)}.`);
+  }
   return problems;
 }
 
@@ -301,16 +306,8 @@ export function glowShells(glow, height) {
  * @returns {number | null}
  */
 export function gazeAngle(rotation, player, position) {
-  if (!rotation || ![rotation.x, rotation.y, rotation.z, rotation.w].every(isNumber)) return null;
-  const { x, y, z, w } = rotation;
-  // The view direction: the quaternion turns (0, 0, -1).
-  const forward = [-2 * (x * z + w * y), -2 * (y * z - w * x), -(1 - 2 * (x * x + y * y))];
   const from = player && isNumber(player.x) && isNumber(player.z) ? player : ORIGIN;
-  const toward = [position[0] - from.x, position[1] + CHEST_HEIGHT - EYE_HEIGHT, position[2] - from.z];
-  const lengths = Math.hypot(...forward) * Math.hypot(...toward);
-  if (lengths < 1e-9) return null;
-  const dot = forward[0] * toward[0] + forward[1] * toward[1] + forward[2] * toward[2];
-  return Math.acos(Math.min(1, Math.max(-1, dot / lengths)));
+  return viewAngle(rotation, [from.x, EYE_HEIGHT, from.z], [position[0], position[1] + CHEST_HEIGHT, position[2]]);
 }
 
 /** A steady pseudo-random number from 0 up to 1 for a whole number, so a recorded walk replays the same. */
@@ -354,6 +351,7 @@ export function checkWatcherSettings(settings) {
     bob: s.bob ? { height: s.bob.height, speed: s.bob.speed ?? DEFAULT_BOB_SPEED } : null,
     flickerWhenSeen: s.flickerWhenSeen === true,
     figure: s.figure ? { image: s.figure.image, height: s.figure.height } : null,
+    moveWhenUnseen: s.moveWhenUnseen === true,
   };
 }
 
@@ -528,11 +526,12 @@ export function watcherEvent(state, name, detail) {
 /**
  * Moves the watcher on by one frame.
  * @param {WatcherState} state  Changed in place.
- * @param {{ now: number, player?: Ground | null, gaze?: number | null }} input  The frame time, the player's position, or null for the calibration spot, and the angle between the player's view and her (see gazeAngle), or null when unknown.
- * @returns {{ position: Vec3, yaw: number, opacity: number, approached: { arrived: boolean } | null }}
- *   `position` includes the bob, and `opacity` the setting and the flicker.
+ * @param {{ now: number, player?: Ground | null, gaze?: number | null, rotation?: import('./core/view.js').Quaternion | null }} input
+ *   The frame time, the player's position (or null for the calibration spot), and where the player looks: the angle between the view and her (see gazeAngle), or the view's quaternion. With neither, it can't be told, and she counts as out of view.
+ * @returns {{ position: Vec3, yaw: number, opacity: number, approached: { arrived: boolean } | null, inView: boolean }}
+ *   `position` includes the bob, and `opacity` the setting and the flicker. `inView` is whether she is within 50° of the look direction.
  */
-export function watcherFrame(state, { now, player = null, gaze = null }) {
+export function watcherFrame(state, { now, player = null, gaze = null, rotation = null }) {
   const dt = state.last === null ? 0 : Math.min(Math.max(now - state.last, 0), MAX_FRAME_MS);
   state.last = now;
   const seconds = dt / 1000;
@@ -542,11 +541,16 @@ export function watcherFrame(state, { now, player = null, gaze = null }) {
     if (wanted !== null) state.yaw = turnToward(state.yaw, wanted, seconds);
   };
   let approached = null;
+  // The angle between the player's view and her, from the caller or from the view's quaternion.
+  const lookAngle = isNumber(gaze) ? gaze : rotation ? gazeAngle(rotation, player, state.position) : null;
+  const inView = isInView(lookAngle);
+  // With moveWhenUnseen she doesn't move while she can be seen: whatever she was doing waits.
+  const frozen = state.settings.moveWhenUnseen && inView;
 
   if (state.phase === 'approaching' && state.approach) {
     const approach = state.approach;
     if (approach.plan === null) approach.plan = planApproach(state.position, target, state.settings.approach.seconds);
-    else approach.elapsed += dt;
+    else if (!frozen) approach.elapsed += dt;
     const pose = approachPose(approach.plan, approach.elapsed, approach.reduce);
     state.position = pose.position;
     state.opacity = pose.opacity;
@@ -566,7 +570,8 @@ export function watcherFrame(state, { now, player = null, gaze = null }) {
 
   // A photo is flat: it always faces the player, around the vertical axis, so it is never seen edge-on.
   // That's not a turn the player sees as motion, so calm mode and reduce motion don't change it.
-  if (state.settings.figure) {
+  // With moveWhenUnseen she faces the player too: in view she is frozen, looking at them, and out of view nobody sees.
+  if (state.settings.figure || state.settings.moveWhenUnseen) {
     const wanted = yawToward(state.position, target);
     if (wanted !== null) state.yaw = wanted;
   }
@@ -574,11 +579,11 @@ export function watcherFrame(state, { now, player = null, gaze = null }) {
   const { bob, flickerWhenSeen, opacity: base } = state.settings;
   state.clock += seconds;
   // How much she is looked at eases in and out, so the flicker never starts or stops with a pop.
-  const looked = isNumber(gaze) && gaze <= SEEN_ANGLE ? 1 : 0;
+  const looked = isNumber(lookAngle) && lookAngle <= SEEN_ANGLE ? 1 : 0;
   state.seen += Math.sign(looked - state.seen) * Math.min(Math.abs(looked - state.seen), SEEN_RATE * seconds);
   const flickers = flickerWhenSeen && !state.reduceMotion && !state.calm;
   const flicker = flickers ? 1 - state.seen * (1 - flickerLevel(state.clock)) : 1;
   const bobbing = bob && !state.reduceMotion ? (bob.height / 2) * Math.sin(2 * Math.PI * bob.speed * state.clock) : 0;
   const position = [state.position[0], state.position[1] + bobbing, state.position[2]];
-  return { position, yaw: state.yaw, opacity: state.opacity * base * flicker, approached };
+  return { position, yaw: state.yaw, opacity: state.opacity * base * flicker, approached, inView };
 }
