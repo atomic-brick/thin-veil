@@ -25,10 +25,87 @@ export const PRESET_DEFAULTS = Object.freeze({
 
 const PLAIN = Object.freeze({ roughness: 0.85, metalness: 0 });
 
+/** The fields of a text texture. */
+export const TEXT_TEXTURE_FIELDS = Object.freeze(['text', 'background', 'color', 'aspect']);
+
+/** The longest text a text texture may draw, in characters. */
+export const MAX_TEXT_LENGTH = 32;
+
+/** The width of a text texture's canvas, in pixels. Nothing is above 512. */
+export const TEXT_CANVAS_WIDTH = 512;
+
+/** The shapes a text texture may be: its width divided by its height. */
+export const MIN_TEXT_ASPECT = 0.5;
+export const MAX_TEXT_ASPECT = 8;
+
+/**
+ * A texture drawn from some text, such as a sign: bold text in `color` on a `background`.
+ * @typedef {object} TextTexture
+ * @property {string} text  Up to 32 characters, such as 'WET CHEMICAL'. Long text on two words is set on two lines.
+ * @property {string} [background]  '#rrggbb'. Default white.
+ * @property {string} [color]  The text's color, '#rrggbb'. Default near-black.
+ * @property {number} [aspect]  The shape of the picture, width divided by height, from 0.5 to 8, so the text isn't stretched on the surface it goes on: a sign 0.44 m wide and 0.22 m tall is 2. Default 2.
+ */
+
+/**
+ * True when a texture is a text texture, an object, rather than a preset name or an image path.
+ * @param {unknown} texture
+ * @returns {texture is TextTexture}
+ */
+export const isTextTexture = (texture) => texture !== null && typeof texture === 'object' && !Array.isArray(texture);
+
+/**
+ * Fills in what a text texture leaves out.
+ * @param {TextTexture} spec
+ * @returns {{ text: string, background: string, color: string, aspect: number }}
+ */
+export function resolveTextTexture(spec) {
+  return { text: spec.text, background: spec.background ?? '#ffffff', color: spec.color ?? '#111111', aspect: spec.aspect ?? 2 };
+}
+
+/**
+ * The size of a text texture's canvas, 512 pixels wide at the most.
+ * @param {number} aspect
+ * @returns {{ width: number, height: number }}
+ */
+export function textTextureSize(aspect) {
+  const height = Math.round(TEXT_CANVAS_WIDTH / Math.min(MAX_TEXT_ASPECT, Math.max(MIN_TEXT_ASPECT, aspect)));
+  return { width: TEXT_CANVAS_WIDTH, height: Math.max(64, Math.min(TEXT_CANVAS_WIDTH, height)) };
+}
+
+/**
+ * What identifies a text texture, so the same sign is drawn once and shared.
+ * @param {TextTexture} spec
+ * @returns {string}
+ */
+export const textTextureKey = (spec) => JSON.stringify(resolveTextTexture(spec));
+
+/**
+ * Where the text goes: on one line, or, for text with a space in it, on two, whichever lets it be bigger. It
+ * fills most of the picture without touching its edges.
+ * @param {string} text
+ * @param {number} width  The canvas width in pixels.
+ * @param {number} height  The canvas height in pixels.
+ * @param {(line: string) => number} widthAt100  How wide a line is at a font size of 100 pixels, as measureText says.
+ * @returns {{ lines: string[], size: number }}  `size` is the font size in pixels.
+ */
+export function layoutText(text, width, height, widthAt100) {
+  const room = width * 0.84;
+  const fit = (lines, limit) => Math.min(limit, (100 * room) / Math.max(1, ...lines.map(widthAt100)));
+  const one = { lines: [text], size: fit([text], height * 0.62) };
+  const spaces = [...text.matchAll(/ /g)].map((match) => match.index);
+  if (spaces.length === 0) return one;
+  // Split at the space nearest the middle, so the two lines are about as long.
+  const at = spaces.reduce((best, index) => (Math.abs(index - text.length / 2) < Math.abs(best - text.length / 2) ? index : best));
+  const lines = [text.slice(0, at), text.slice(at + 1)];
+  const two = { lines, size: fit(lines, height * 0.36) };
+  return two.size > one.size * 1.3 ? two : one;
+}
+
 /**
  * A surface's look. Every field is optional.
  * @typedef {object} MaterialSpec
- * @property {string} [texture]  A preset ('wallpaper', 'wood', 'floorboards', 'plaster', 'tiles', 'metal', 'brick' or 'fabric'), or a path such as 'assets/stone.jpg' (.jpg or .webp).
+ * @property {string | TextTexture} [texture]  A preset ('wallpaper', 'wood', 'floorboards', 'plaster', 'tiles', 'metal', 'brick' or 'fabric'), a path such as 'assets/stone.jpg' (.jpg or .webp), or a text texture such as `{ text: 'WATER', background: '#c62828', color: '#ffffff' }`.
  * @property {string} [color]  '#rrggbb'. With a texture it tints the texture. Without one it's the surface's color.
  * @property {number} [roughness]  0 is a mirror, 1 is matte.
  * @property {number} [metalness]  0 to 1.
@@ -50,11 +127,12 @@ export const isPreset = (texture) => typeof texture === 'string' && TEXTURE_PRES
  * @param {object} [surface]
  * @param {[number, number]} [surface.size]  The surface's width and height in metres, for the default repeat.
  * @param {string} [surface.fallbackColor]  The color when the material has none and no texture.
- * @returns {{ texture: string | null, color: string, roughness: number, metalness: number, emissive: string | null, emissiveIntensity: number, opacity: number, repeat: [number, number] }}
+ * @returns {{ texture: string | TextTexture | null, color: string, roughness: number, metalness: number, emissive: string | null, emissiveIntensity: number, opacity: number, repeat: [number, number] }}
  */
 export function resolveMaterial(spec, { size, fallbackColor = '#9a958c' } = {}) {
   const given = spec ?? {};
-  const texture = given.texture ?? null;
+  // A text texture is filled in, so two signs that differ only in what they leave out are one look.
+  const texture = isTextTexture(given.texture) ? resolveTextTexture(given.texture) : given.texture ?? null;
   const base = isPreset(texture) ? PRESET_DEFAULTS[texture] : PLAIN;
   let repeat = [1, 1];
   if (typeof given.repeat === 'number') repeat = [given.repeat, given.repeat];

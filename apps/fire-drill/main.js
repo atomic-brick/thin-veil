@@ -1,113 +1,247 @@
 // Fire Drill: starts the SDK with scene.js and adds each scenario's rules.
-// See .kiro/specs/fire-drill/design.md.
+// See .kiro/specs/fire-drill/design.md and .kiro/specs/drill-restyle/design.md.
 //   Small fire: pull the pin, which swaps in the extinguisher the player can
 //     pick up, then use it on the base of the fire until it's out.
 //   Kitchen grease fire: cover the pan with the lid or the blanket, and turn
 //     the stove knob off.
-//   Electrical fire: open the breaker box and switch the power off, which
-//     makes the fire one the extinguisher works on, then put it out.
-// The timer addon (pressure mode) ends a scene with a timeout, set in scene.js.
+//   Electrical fire: pull the breaker cover open and switch the power off,
+//     which makes the fire one the extinguisher works on, then put it out.
+// The flames are the SDK's flame effect, which flickers on its own and shrinks
+// with the extinguisher's progress. Here the layers' glow halos, embers and
+// smoke go out step by step, the smoke lingers for a moment, and the sounds
+// start and stop with what the player does. The timer addon
+// (pressure mode) ends a scene with a timeout, set in scene.js.
 
 import { startApp } from '../../sdk/index.js';
 import { scene } from './scene.js';
+import { aimStep, createTraining, mistakeFor, stepsFor } from './core.js';
+import { createPanel } from './panel.js';
 
-/** How often the flame tips swap, in milliseconds. */
-const PULSE_MS = 600;
+/** How long a fire's smoke lingers after the fire is out, in milliseconds. */
+const LINGER_MS = 3000;
 
-/** The flames of each scenario's fire. Each has two tips that swap to make it pulse. */
-const FLAMES = {
-  'small-fire': { tips: ['bin-flame-tip-a', 'bin-flame-tip-b'], rest: ['bin-flame-outer', 'bin-flame-middle', 'bin-flame-inner'] },
-  'grease-fire': { tips: ['pan-flame-tip-a', 'pan-flame-tip-b'], rest: ['pan-flame-outer', 'pan-flame-inner'] },
-  'electrical-fire': { tips: ['socket-flame-tip-a', 'socket-flame-tip-b'], rest: ['socket-flame-outer', 'socket-flame-middle', 'socket-flame-inner'] },
+/** How long after the alarm the fire starts to crackle, so both captions show. */
+const CRACKLE_DELAY_MS = 2500;
+
+/** The hiss stops when no object:used event has come for this long, in milliseconds. */
+const HISS_GAP_MS = 450;
+
+/** How often to check whether the player is aiming the extinguisher at the base of the fire, in milliseconds. */
+const AIM_MS = 150;
+
+/** How long after the game ends the report card opens, so it opens after the SDK's end screen and is on top of it. */
+const CARD_DELAY_MS = 80;
+
+/** The running app, set once startApp() has resolved. The report card's buttons use it. */
+let app = null;
+
+/** The ids of one fire's layers, which carry the glow halos, the embers and the smoke, and the smoke that lingers. */
+const flamesOf = (name) => ({
+  rest: [`${name}-flame-outer`, `${name}-flame-middle`, `${name}-flame-inner`],
+  smoke: `${name}-smoke`,
+});
+
+/** Each scenario's fire, and the extinguisher it is put out with, if any. */
+const SCENARIOS = {
+  'small-fire': { ...flamesOf('bin'), base: 'bin-fire-base', mount: 'water-extinguisher-mount', held: 'water-extinguisher' },
+  'grease-fire': { ...flamesOf('pan') },
+  'electrical-fire': { ...flamesOf('socket'), base: 'socket-fire-base', mount: 'carbon-dioxide-extinguisher-mount', held: 'carbon-dioxide-extinguisher' },
 };
 
 /** The cover that shows on the pan for each item it accepts. */
 const PAN_COVERS = { 'fire-blanket': 'pan-cover-blanket', 'pan-lid': 'pan-cover-lid' };
 
+/** Does something with an id the scene may not have, such as stopping a sound it doesn't play, and carries on if it fails. */
+function quietly(action, id) {
+  try {
+    action(id);
+  } catch {
+    // The scene has no such object or sound, or it changed meanwhile.
+  }
+}
+
 /**
  * The scenario rules, called once when the app starts.
  * @param {import('../../sdk/index.js').RuleHelpers & { settings: { reduceMotion: boolean } }} sdk
  */
-function rules({ on, show, hide, endGame, settings }) {
+function rules({ on, show, hide, endGame, playSound, stopSound }) {
   let sceneId = null;
   let fireOut = false;
-  let phase = 0;
-  let pulse = null;
+  let crackleTimer = null;
+  let hissTimer = null;
+  let hissOn = false;
+  let smokeTimer = null;
 
   // The knob turns the stove off at value 1 or 3, and the pan has a cover.
   let covered = false;
   let heatOff = false;
 
-  function stopPulse() {
-    if (pulse !== null) clearInterval(pulse);
-    pulse = null;
+  const fire = () => SCENARIOS[sceneId];
+
+  // The training panel and the report card. These listeners come first, so a step is ticked
+  // before the rules below end the game, and the report card counts it.
+  const panel = createPanel();
+  const titles = Object.fromEntries(scene.scenes.map(({ id, title }) => [id, title]));
+  let training = null;
+  let aimTimer = null;
+  let cardTimer = null;
+
+  /** Ticks, or unticks, the checklist steps an event changes. */
+  function tick(changes) {
+    for (const change of changes) {
+      if (training.apply(change, performance.now())) panel.update(change.step, change.done);
+    }
   }
 
-  /** Shows one tip and hides the other. */
-  function showTip(next) {
-    const flames = FLAMES[sceneId];
-    if (!flames || fireOut) return;
-    phase = next;
-    show(flames.tips[next]);
-    hide(flames.tips[1 - next]);
+  function stopAiming() {
+    clearInterval(aimTimer);
+    aimTimer = null;
   }
 
-  /** Swaps the tips every PULSE_MS. With reduce motion on, the tips stay still. */
-  function startPulse() {
-    stopPulse();
-    pulse = setInterval(() => {
-      if (fireOut) return;
-      if (settings.reduceMotion === true) {
-        if (phase !== 0) showTip(0);
-        return;
-      }
-      showTip(1 - phase);
-    }, PULSE_MS);
-  }
-
-  /** Puts the flames out: hides every flame and stops the pulse. */
-  function extinguish() {
-    fireOut = true;
-    stopPulse();
-    const flames = FLAMES[sceneId];
-    for (const id of [...flames.rest, ...flames.tips]) hide(id);
+  /**
+   * Loads a scenario through the SDK's own menu: showMenu() closes the end screen and opens the menu, and
+   * pressing the scenario's button loads it, with the loading indicator and everything else the SDK does.
+   */
+  function play(id) {
+    panel.closeCard();
+    if (!app || !id) return;
+    app.ui.showMenu();
+    const choice = [...document.querySelectorAll('.tv-ui-menu-screen button')].find((node) => node.textContent === titles[id]);
+    choice?.click();
   }
 
   on('scene:loaded', ({ id }) => {
-    sceneId = id;
-    fireOut = false;
-    phase = 0;
-    covered = false;
-    heatOff = false;
-    startPulse();
+    clearTimeout(cardTimer);
+    stopAiming();
+    panel.closeCard();
+    training = createTraining(id, performance.now());
+    panel.show(training.scenario);
+    // Aiming has no SDK event, so ask the space where the player points the extinguisher.
+    if (training.scenario.aim) {
+      aimTimer = setInterval(() => {
+        if (app) tick(aimStep(id, app.space.getHeld(), app.space.getTarget()));
+      }, AIM_MS);
+    }
   });
-  on('game:ended', stopPulse);
-
-  // Pull: the pin comes out at the wall, and the extinguisher the player can pick up takes its place.
-  on('object:opened', 'pin', () => {
-    hide('pin');
-    hide('extinguisher-mount');
-    show('extinguisher');
-  });
-
-  // The flames shrink as the extinguisher works, and the fire is out when it completes.
-  function putOutWith(fireId, flames) {
-    on('object:used', fireId, ({ progress }) => {
-      if (progress >= 1 / 3) hide(flames[0]);
-      if (progress >= 2 / 3) hide(flames[1]);
-    });
-    on('object:completed', fireId, () => {
-      extinguish();
-      hide(fireId);
-      endGame('win');
+  for (const name of ['object:pulled', 'object:turned', 'object:accepted', 'object:used']) {
+    on(name, (detail) => {
+      if (training) tick(stepsFor(training.sceneId, name, detail));
     });
   }
-  putOutWith('bin-fire', FLAMES['small-fire'].rest);
-  putOutWith('socket-fire', FLAMES['electrical-fire'].rest);
+  on('object:rejected', (detail) => {
+    if (training) training.addMistake(mistakeFor(training.sceneId, detail));
+  });
+  on('game:ended', ({ result }) => {
+    stopAiming();
+    panel.hide();
+    if (!training) return;
+    const summary = training.summarise(performance.now(), result);
+    const { sceneId: ended } = training;
+    cardTimer = setTimeout(() => panel.showCard(summary, {
+      sceneTitle: titles[ended],
+      nextTitle: summary.next ? titles[summary.next] : null,
+      onRetry: () => play(ended),
+      onNext: () => play(summary.next),
+      onReport: () => panel.closeCard(),
+    }), CARD_DELAY_MS);
+  });
+
+  function stopHiss() {
+    clearTimeout(hissTimer);
+    hissTimer = null;
+    if (hissOn) quietly(stopSound, 'extinguisher-hiss');
+    hissOn = false;
+  }
+
+  /** The hiss plays while object:used events keep coming, and stops shortly after they don't. */
+  function hiss() {
+    if (!hissOn) {
+      hissOn = true;
+      quietly(playSound, 'extinguisher-hiss');
+    }
+    clearTimeout(hissTimer);
+    hissTimer = setTimeout(stopHiss, HISS_GAP_MS);
+  }
+
+  /** Stops the alarm, the crackle and the hiss. */
+  function silence() {
+    clearTimeout(crackleTimer);
+    crackleTimer = null;
+    stopHiss();
+    quietly(stopSound, 'fire-crackle');
+    quietly(stopSound, 'smoke-alarm');
+  }
+
+  /** Puts the fire out: hides every layer, so the flame, the halos and the light go with it, stops the crackle, and lets the smoke linger. */
+  function extinguish() {
+    fireOut = true;
+    const flames = fire();
+    for (const id of flames.rest) hide(id);
+    clearTimeout(crackleTimer);
+    quietly(stopSound, 'fire-crackle');
+    const { smoke } = flames;
+    smokeTimer = setTimeout(() => quietly(hide, smoke), LINGER_MS);
+  }
+
+  /** The player has put the fire out: the alarm stops, a chime rings, and the game is won. */
+  function win() {
+    silence();
+    quietly(playSound, 'success-chime');
+    endGame('win');
+  }
+
+  on('scene:loaded', ({ id }) => {
+    // Anything left over from the scene before, such as smoke that was lingering, has no place in this one.
+    clearTimeout(smokeTimer);
+    clearTimeout(crackleTimer);
+    stopHiss();
+    sceneId = id;
+    fireOut = false;
+    covered = false;
+    heatOff = false;
+    // The alarm starts with the scene. The fire crackles a moment later, so both captions are seen.
+    crackleTimer = setTimeout(() => {
+      if (!fireOut && sceneId === id) quietly(playSound, 'fire-crackle');
+    }, CRACKLE_DELAY_MS);
+  });
+  // A timeout or a win: the loops stop. The smoke carries on for its moment.
+  on('game:ended', silence);
+
+  // Pull: the pin comes out at the wall, and the extinguisher the player can pick up takes its place.
+  on('object:opened', 'extinguisher-pin', () => {
+    const { mount, held } = fire();
+    hide('extinguisher-pin');
+    hide(mount);
+    quietly(hide, `${mount}-band`);
+    show(held);
+    quietly(playSound, 'pin-click');
+  });
+
+  // An extinguisher taken off the wall takes its label band with it: the band is its own object, so it is hidden here.
+  on('object:picked', ({ id }) => quietly(hide, `${id}-band`));
+
+  // Squeeze: the hiss plays while the player squeezes. The flames shrink as the extinguisher works: the outer
+  // layer goes at a third of the progress and the middle one at two thirds, and the fire's light and the
+  // layers' glow halos shrink with them. The fire is out when it completes.
+  function putOutWith(base) {
+    on('object:used', base, ({ progress }) => {
+      const { rest } = fire();
+      hiss();
+      if (progress >= 1 / 3) hide(rest[0]);
+      if (progress >= 2 / 3) hide(rest[1]);
+    });
+    on('object:completed', base, () => {
+      extinguish();
+      hide(base);
+      win();
+    });
+  }
+  putOutWith(SCENARIOS['small-fire'].base);
+  putOutWith(SCENARIOS['electrical-fire'].base);
 
   // Grease fire: the pan's cover and the stove knob both have to be done.
   function checkGreaseFire() {
-    if (covered && heatOff) endGame('win');
+    if (covered && heatOff) win();
   }
   on('object:accepted', 'pan', ({ item }) => {
     show(PAN_COVERS[item]);
@@ -116,6 +250,7 @@ function rules({ on, show, hide, endGame, settings }) {
     checkGreaseFire();
   });
   on('object:turned', 'stove-knob', ({ value }) => {
+    quietly(playSound, 'knob-click');
     heatOff = value % 2 === 1;
     checkGreaseFire();
   });
@@ -123,15 +258,16 @@ function rules({ on, show, hide, endGame, settings }) {
   // Electrical fire: the cover opens, the switch shows, and only with the power off can the extinguisher work.
   on('object:opened', 'breaker-cover', () => show('breaker-switch'));
   on('object:turned', 'breaker-switch', ({ value }) => {
+    quietly(playSound, 'breaker-clunk');
     const off = value % 2 === 1;
     if (off) {
       hide('socket-fire-live');
-      show('socket-fire');
+      show('socket-fire-base');
     } else {
-      hide('socket-fire');
+      hide('socket-fire-base');
       show('socket-fire-live');
     }
   });
 }
 
-await startApp({ scene, rules });
+app = await startApp({ scene, rules });
