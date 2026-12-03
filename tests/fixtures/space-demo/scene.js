@@ -77,6 +77,8 @@ export const scene = {
           { shape: 'cylinder', size: [0.5, 0.8, 0.5], position: [1.6, 0.4, -1.5], material: { texture: 'metal' } },
           { shape: 'plane', size: [1.2, 0, 1.2], position: [1.2, 0.007, 0.8], material: { texture: 'tiles', repeat: [2, 2] } },
           { shape: 'sphere', size: [0.1, 0.1, 0.1], position: [-0.4, 0.8, -1.4], material: { color: '#ffd98a', emissive: '#ffb347', emissiveIntensity: 2 }, glow: { color: '#ffb347', size: 0.4 } },
+          // A sign: a text texture, with bold text on a background, drawn on a canvas.
+          { shape: 'box', size: [0.03, 0.25, 0.5], position: [1.97, 1.6, 0.2], material: { texture: { text: 'EXIT', background: '#1fbf5b', color: '#ffffff' } } },
         ],
       },
       background: '#050508',
@@ -92,6 +94,10 @@ export const scene = {
         { kind: 'embers', at: 'candle', count: 20, rate: 6 },
         { kind: 'smoke', at: 'candle', count: 16, rate: 3 },
         { kind: 'spray', at: 'flame', whileUsed: true, count: 80, rate: 60 },
+        // Flames: tongues that rise, sway and fade on their own cycles. The candle's is small and steady, and the other
+        // one shrinks and dies as the can puts it out.
+        { kind: 'flame', at: 'candle', size: 0.14, count: 3, offset: [0, 0.12, 0] },
+        { kind: 'flame', at: 'flame', size: 0.6, count: 7 },
       ],
       objects: [
         { id: 'candle', shape: 'cylinder', size: [0.05, 0.22, 0.05], position: [0, 0.86, -1.4], material: { color: '#f2e8d0' }, glow: { color: '#ffb347', size: 0.6 }, abilities: { clue: { text: 'The candle is nearly burnt down.' } } },

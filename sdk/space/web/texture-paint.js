@@ -3,6 +3,7 @@
 // code, because it draws with a canvas.
 
 import { createRandom } from '../core/flicker.js';
+import { layoutText, resolveTextTexture, textTextureSize } from '../core/materials.js';
 
 /** Canvas sizes, in pixels. Nothing is above 512. */
 const SIZES = { wallpaper: 512, wood: 512, floorboards: 512, plaster: 256, tiles: 512, metal: 256, brick: 512, fabric: 256 };
@@ -243,6 +244,43 @@ const painters = {
     speckle(ctx, size, random, 900, 0.06);
   },
 };
+
+/** The font of a text texture: bold, in a sans-serif every device has. */
+const TEXT_FONT = '"Segoe UI", "Helvetica Neue", Arial, sans-serif';
+
+/**
+ * Draws a text texture on a new canvas: bold text, centered, on a background, with a thin frame in the text's
+ * color. The canvas is 512 pixels wide at the most.
+ * @param {import('../core/materials.js').TextTexture} spec
+ * @returns {HTMLCanvasElement}
+ */
+export function paintText(spec) {
+  const { text, background, color, aspect } = resolveTextTexture(spec);
+  const { width, height } = textTextureSize(aspect);
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = background;
+  ctx.fillRect(0, 0, width, height);
+  ctx.globalAlpha = 0.6;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(2, height * 0.035);
+  ctx.strokeRect(height * 0.06, height * 0.06, width - height * 0.12, height - height * 0.12);
+  ctx.globalAlpha = 1;
+  const measure = (line) => {
+    ctx.font = `bold 100px ${TEXT_FONT}`;
+    return ctx.measureText(line).width;
+  };
+  const { lines, size } = layoutText(text, width, height, measure);
+  ctx.font = `bold ${Math.floor(size)}px ${TEXT_FONT}`;
+  ctx.fillStyle = color;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const step = size * 1.08;
+  lines.forEach((line, k) => ctx.fillText(line, width / 2, height / 2 + (k - (lines.length - 1) / 2) * step));
+  return canvas;
+}
 
 /**
  * Draws a preset on a new canvas. The same name always gives the same picture.

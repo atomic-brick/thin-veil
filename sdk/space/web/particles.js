@@ -30,6 +30,8 @@ export function createParticleSystem(entry, root, objects, { halved }) {
   const texture = softDot();
   let isHalved = halved;
   const emitters = (entry.particles ?? []).map((def, k) => {
+    // A flame isn't made of points: flames.js draws it.
+    if (def.kind === 'flame') return null;
     const profile = PROFILES[def.kind];
     const state = createParticles({
       kind: def.kind,
@@ -63,7 +65,7 @@ export function createParticleSystem(entry, root, objects, { halved }) {
     points.frustumCulled = false;
     root.add(points);
     return { def, state, profile, points, geometry, material, colors, colorAttribute, positions };
-  });
+  }).filter(Boolean);
 
   return {
     /**

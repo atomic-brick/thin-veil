@@ -3,8 +3,8 @@
 // every surface and scene. Browser code.
 
 import { CanvasTexture, Color, DoubleSide, FrontSide, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, TextureLoader } from 'three';
-import { isPreset, materialImages, resolveMaterial } from '../core/materials.js';
-import { paintPreset } from './texture-paint.js';
+import { isPreset, isTextTexture, materialImages, resolveMaterial, textTextureKey } from '../core/materials.js';
+import { paintPreset, paintText } from './texture-paint.js';
 
 /** Each preset's canvas, drawn the first time it's needed. Shared by every scene. */
 const canvases = new Map();
@@ -13,6 +13,18 @@ function presetCanvas(name) {
   if (!canvases.has(name)) canvases.set(name, paintPreset(name));
   return canvases.get(name);
 }
+
+/** Each text texture's canvas, drawn the first time it's needed, by what identifies it. Shared by every scene. */
+const textCanvases = new Map();
+
+function textCanvas(spec) {
+  const key = textTextureKey(spec);
+  if (!textCanvases.has(key)) textCanvases.set(key, paintText(spec));
+  return textCanvases.get(key);
+}
+
+/** What identifies a texture: a preset's name, an image's path, or a text texture's key. */
+const keyOf = (texture) => (isTextTexture(texture) ? `text ${textTextureKey(texture)}` : texture);
 
 /**
  * Creates the materials of one scene. Call load() first when the scene uses
@@ -27,17 +39,20 @@ export function createMaterialLibrary() {
   const tiled = new Map();
   const materials = new Map();
 
-  function baseFor(name) {
-    if (!bases.has(name)) {
-      if (isPreset(name)) bases.set(name, new CanvasTexture(presetCanvas(name)));
-      else if (images.has(name)) bases.set(name, images.get(name));
-      else throw new Error(`The texture "${name}" wasn't loaded. Call load(entry) before get().`);
+  /** The texture as loaded or drawn: `texture` is a preset's name, an image's path, or a text texture. */
+  function baseFor(texture) {
+    const key = keyOf(texture);
+    if (!bases.has(key)) {
+      if (isTextTexture(texture)) bases.set(key, new CanvasTexture(textCanvas(texture)));
+      else if (isPreset(texture)) bases.set(key, new CanvasTexture(presetCanvas(texture)));
+      else if (images.has(texture)) bases.set(key, images.get(texture));
+      else throw new Error(`The texture "${texture}" wasn't loaded. Call load(entry) before get().`);
     }
-    return bases.get(name);
+    return bases.get(key);
   }
 
   function textureFor(name, repeat) {
-    const key = `${name} ${repeat[0]} ${repeat[1]}`;
+    const key = `${keyOf(name)} ${repeat[0]} ${repeat[1]}`;
     if (!tiled.has(key)) {
       const texture = baseFor(name).clone();
       texture.wrapS = RepeatWrapping;

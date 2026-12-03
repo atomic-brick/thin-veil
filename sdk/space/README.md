@@ -123,17 +123,40 @@ Each of these is a field on a scene in `scene.js`, checked by `validateScene`. T
 **Materials**
 
 - `room.materials: { walls, floor, ceiling }` for a plain room, and `material` on a furniture shape or a shape object. They take `{ texture, color, roughness, metalness, emissive, emissiveIntensity, opacity, repeat }`. A model has its own materials, so `material` is for shapes.
-- `texture` is one of `'wallpaper'` (a damask), `'wood'`, `'floorboards'`, `'plaster'`, `'tiles'`, `'metal'`, `'brick'` and `'fabric'`, or a path such as `'assets/stone.jpg'` (`.jpg` or `.webp`). The presets are drawn on a canvas of at most 512 px by seeded code, so they look the same on every device. Each is drawn once and shared by every surface and scene. An image that doesn't load fails with an error that names the file, what uses it and the scene.
+- `texture` is one of `'wallpaper'` (a damask), `'wood'`, `'floorboards'`, `'plaster'`, `'tiles'`, `'metal'`, `'brick'` and `'fabric'`, a path such as `'assets/stone.jpg'` (`.jpg` or `.webp`), or a **text texture**, below. The presets are drawn on a canvas of at most 512 px by seeded code, so they look the same on every device. Each is drawn once and shared by every surface and scene. An image that doesn't load fails with an error that names the file, what uses it and the scene.
 - `color` tints the texture. With no texture, it's the surface's color, and it replaces `color` on a shape and `wallColor` and `floorColor` on a room.
 - `repeat` is how many times the texture tiles across the surface, a number or `[across, down]`. Room surfaces default to one tile a metre, shapes to 1.
+
+**Text textures.** A sign without an image file: `texture: { text, background, color, aspect }`.
+
+```js
+{ shape: 'box', size: [0.03, 0.22, 0.44], position: [2.485, 1.3, 0.1], material: { texture: { text: 'WET CHEMICAL', background: '#f9a825', color: '#212121', aspect: 2 } } }
+```
+
+- It draws `text` in bold, centered, in `color` (default near-black) on `background` (default white), with a thin frame, on a canvas at most 512 pixels wide and tall. `text` is up to 32 characters. Text with a space in it goes on two lines when that makes it clearly bigger, such as "WET" over "CHEMICAL".
+- `aspect` is the picture's width divided by its height (0.5 to 8, default 2). Match it to the surface, so the text isn't stretched: a sign 0.44 m wide and 0.22 m tall is 2, and a banner 0.46 m by 0.1 m is 4.6.
+- It is drawn on every face of a box, so put it on a thin plate against a wall, or on a plane. Each sign is drawn once and shared by every surface and scene that uses the same text, background, color and aspect. Everything else in a material still works with it: `color` tints it, and `emissive` makes it glow.
 
 **`glow: { color, size }`** on any object or furniture item adds a soft additive halo of that color, `size` metres wide (default 0.4), at the item's center. The halo isn't part of the item for targeting, and it hides when the object is hidden or held.
 
 **`particles`**
 
-- `{ kind: 'dust' | 'embers' | 'smoke' | 'spray', area: { min, max } | at: 'object-id', count, color, rate }`. Use `area` for a box in the room, or `at` to start from an object. `count` is at most 300. `rate` is new particles a second.
+- `{ kind: 'dust' | 'embers' | 'smoke' | 'spray' | 'flame', area: { min, max } | at: 'object-id', count, color, rate }`. A `flame` is different, see below. Use `area` for a box in the room, or `at` to start from an object. `count` is at most 300. `rate` is new particles a second.
 - They drift slowly. With reduce motion a few of them stay still.
 - `whileUsed: true` with `at`: emits only while `object:used` events for that object keep arriving, and the particles fade out when they stop. The id is the object being used, such as the fire, not the item held.
+
+**Flames.** `{ kind: 'flame', at: 'object-id', size, count, color, offset }` stands a fire on an object, so it doesn't look like a solid shape.
+
+```js
+particles: [{ kind: 'flame', at: 'bin-fire-base', size: 0.7, count: 8, offset: [0, 0.05, 0] }]
+```
+
+- It draws `count` flame tongues (default 6, at most 24) as camera-facing sprites with a flame picture drawn on a canvas: a teardrop with a white-yellow core, then orange, then a red edge that fades to transparent. They are added together, so overlapping tongues glow brighter, and they write no depth, so they don't cut holes in each other.
+- Each tongue rises from the object's position (plus `offset`), sways, stretches and fades on its own random cycle of 0.5 to 1.2 seconds. Every cycle leans, climbs and stretches differently, so the fire flickers and never repeats. The randomness is a hash of the tongue and the cycle, so a test sees what a phone sees.
+- `size` is how tall the tallest tongue is, in metres (0.05 to 3, default 0.5). `color` tints the flame, which is yellow, orange and red without it. `offset` moves the flame off the object, such as away from a wall.
+- It shrinks and dies as the object's use progress (`object:used`) goes from 0 to 1, like a light that follows the object, and it is out while the object is hidden or held. To put a fire out in one step instead, hide the object.
+- A flame has no `rate`, `whileUsed` or `area`. With reduce motion it is a gentle steady glow of 3 tongues, and a slow device halves the tongues.
+- An emitter of another kind can't have `size` or `offset`.
 
 **Speed.** The pixel ratio is capped at 2. If the frame rate stays under 30 fps for 3 seconds, the space turns shadows off and halves the particles for the rest of the session, and says so once through the `showMessage` option, which `sdk/index.js` connects to `ui.showMessage`. If a scene has no shadows or particles, nothing is turned down and nothing is said.
 
@@ -244,8 +267,8 @@ A scan shows your room to everyone who opens the app, because the site is public
 ## Files
 
 - `index.js`: the public API.
-- `core/`: pure logic, tested in Node: `scene-format.js` (types, defaults, `validateScene`), `abilities.js` (the ability state machine, holds and use progress), `manipulation.js` (twist and pull), `label.js` (the aiming label's words), `held.js` (where the held object is drawn), `shapes.js` (the built-in shapes and their sizes), `targeting.js`, `room.js`, `motion.js` and `math.js`. For the atmosphere: `atmosphere-format.js` (the checks for atmosphere, lights, particles, materials and glow), `materials.js` (the presets and defaults), `flicker.js` (flicker and the seeded generator), `follow.js` (how bright and where a light that follows an object is), `particles.js` (the simulation) and `quality.js` (the frame-rate monitor).
-- `web/`: browser code: `space.js` (`createSpace`), `build.js` (rooms, furniture, lights, models and shapes, and freeing them), `actor.js` (figures for addons), `overlay.js` (reticle, outline, the held object), `label.js` (the label on the screen) and `sound.js`. For the atmosphere: `materials.js` and `texture-paint.js` (the material library and the drawn presets), `lights.js`, `glow.js`, `particles.js`, `atmosphere.js` (fog, vignette and grain) and `scene-effects.js` (builds and updates a scene's lights, glow and particles).
+- `core/`: pure logic, tested in Node: `scene-format.js` (types, defaults, `validateScene`), `abilities.js` (the ability state machine, holds and use progress), `manipulation.js` (twist and pull), `label.js` (the aiming label's words), `held.js` (where the held object is drawn), `shapes.js` (the built-in shapes and their sizes), `targeting.js`, `room.js`, `motion.js` and `math.js`. For the atmosphere: `atmosphere-format.js` (the checks for atmosphere, lights, particles, materials and glow), `materials.js` (the presets and defaults), `flicker.js` (flicker and the seeded generator), `follow.js` (how bright and where a light that follows an object is), `flame.js` (the flame tongues' cycles and the flame picture), `particles.js` (the simulation) and `quality.js` (the frame-rate monitor).
+- `web/`: browser code: `space.js` (`createSpace`), `build.js` (rooms, furniture, lights, models and shapes, and freeing them), `actor.js` (figures for addons), `overlay.js` (reticle, outline, the held object), `label.js` (the label on the screen) and `sound.js`. For the atmosphere: `materials.js` and `texture-paint.js` (the material library, and the drawn presets and text textures), `lights.js`, `glow.js`, `particles.js`, `atmosphere.js` (fog, vignette and grain) and `flames.js` (the flame sprites), `scene-effects.js` (builds and updates a scene's lights, glow, particles and flames).
 
 ## Testing
 
