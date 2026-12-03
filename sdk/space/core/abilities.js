@@ -26,6 +26,7 @@ export const MAX_FRAME_MS = 100;
  * @property {number} progress  Use progress, 0 to 1.
  * @property {boolean} done  True once the use is complete.
  * @property {string[]} accepted  The objects this one has accepted.
+ * @property {boolean} pulled  True once the player has pulled it.
  */
 
 /**
@@ -35,17 +36,22 @@ export const MAX_FRAME_MS = 100;
  * @property {Map<string, ObjectState>} objects
  * @property {string | null} held  The object the player holds.
  * @property {{ pinchSeen: boolean } | null} hold  The hold in progress: from hand:held until it ends.
+ * @property {import('./manipulation.js').Drag | null} drag  The twist or pull in progress, which manipulation.js runs.
  * @property {boolean} ended  True after game:ended. Gestures do nothing then.
  * @property {{ last: number | null, sweepRef: number | null, sweepAt: number, lastEmit: number }} timing
  */
 
 /**
  * @typedef {object} Effect  Something the browser code shows.
- * @property {'pick' | 'return' | 'consume' | 'open' | 'turn' | 'show' | 'hide'} type
+ * @property {'pick' | 'return' | 'consume' | 'open' | 'turn' | 'show' | 'hide' | 'twist' | 'pulling' | 'pull' | 'unpull'} type
  *   pick: move to the held view. return: back to its place. consume: used up, hidden.
+ *   twist: follow the wrist live, at `turns`. pulling: follow the hand live, at `progress`.
+ *   pull: pulled all the way. unpull: spring back from `from`.
  * @property {string} id
- * @property {number} [from]  For turn: steps turned before.
+ * @property {number} [from]  For turn: steps turned before, which can be a fraction after a live twist. For open: how open it already is, from 0 to 1, default 0. For unpull: the progress it springs back from.
  * @property {number} [to]  For turn: steps turned after.
+ * @property {number} [turns]  For twist: steps turned so far, a fraction while twisting.
+ * @property {number} [progress]  For pulling: 0 to 1.
  */
 
 /**
@@ -74,14 +80,22 @@ export function createAbilityState(entry) {
       progress: 0,
       done: false,
       accepted: [],
+      pulled: false,
     });
   }
-  return { sceneId: entry.id, defs, objects, held: null, hold: null, ended: false, timing: { last: null, sweepRef: null, sweepAt: -Infinity, lastEmit: -Infinity } };
+  return { sceneId: entry.id, defs, objects, held: null, hold: null, drag: null, ended: false, timing: { last: null, sweepRef: null, sweepAt: -Infinity, lastEmit: -Infinity } };
 }
 
-const abilitiesOf = (state, id) => state.defs.get(id)?.abilities ?? {};
-const newResult = () => ({ events: [], effects: [] });
-const emit = (result, name, detail) => result.events.push({ name, detail });
+/**
+ * An object's abilities, or {} when it has none.
+ * @param {AbilityState} state
+ * @param {string} id
+ */
+export const abilitiesOf = (state, id) => state.defs.get(id)?.abilities ?? {};
+/** An empty result, for code that builds one. @returns {Result} */
+export const newResult = () => ({ events: [], effects: [] });
+/** Adds an event to a result. */
+export const emit = (result, name, detail) => result.events.push({ name, detail });
 
 /**
  * True when the player can target the object: it's visible, not held, and has
@@ -92,8 +106,9 @@ const emit = (result, name, detail) => result.events.push({ name, detail });
 export function isTargetable(state, id) {
   const object = state.objects.get(id);
   if (!object || !object.visible || state.held === id) return false;
-  const { pickUp, accept, use, turn, open, clue } = abilitiesOf(state, id);
+  const { pickUp, accept, use, turn, open, clue, pull } = abilitiesOf(state, id);
   if (pickUp || turn || clue) return true;
+  if (pull && !object.pulled) return true;
   if (open && !object.open) return true;
   if (accept && accept.accepts.some((item) => !object.accepted.includes(item))) return true;
   return Boolean(use && !object.done);
@@ -125,6 +140,8 @@ function openObject(state, id, result) {
   const object = state.objects.get(id);
   object.open = true;
   object.locked = false;
+  // An object that opens needs no pulling any more.
+  if (abilitiesOf(state, id).pull) object.pulled = true;
   result.effects.push({ type: 'open', id });
   emit(result, 'object:opened', { id });
 }
@@ -134,16 +151,20 @@ function turnObject(state, id, result) {
   const object = state.objects.get(id);
   object.turns += 1;
   result.effects.push({ type: 'turn', id, from: object.turns - 1, to: object.turns });
-  emit(result, 'object:turned', { id, value: object.turns % steps });
+  // A twist the other way can leave the count below 0, so the value wraps upward.
+  emit(result, 'object:turned', { id, value: ((object.turns % steps) + steps) % steps });
 }
 
 /** The tap order for a target: open while closed, then turn, then clue. */
 function tap(state, id, result) {
-  const { open, turn, clue } = abilitiesOf(state, id);
+  const { open, turn, clue, pull } = abilitiesOf(state, id);
   const object = state.objects.get(id);
   if (open && !object.open) {
     if (object.locked) emit(result, 'hint:shown', { id, text: open.hint, kind: 'locked' });
+    else if (pull && !object.pulled) emit(result, 'hint:shown', { id, text: pull.hint, kind: 'pull' });
     else openObject(state, id, result);
+  } else if (pull && !object.pulled) {
+    emit(result, 'hint:shown', { id, text: pull.hint, kind: 'pull' });
   } else if (turn) {
     turnObject(state, id, result);
   } else if (clue) {
@@ -364,4 +385,5 @@ export function endGame(state, outcome) {
 export function markEnded(state) {
   state.ended = true;
   state.hold = null;
+  state.drag = null;
 }

@@ -119,6 +119,7 @@ import { SHAPES } from './shapes.js';
  * @property {{ steps: number, axis?: 'x' | 'y' | 'z' }} [turn]  Turns one step per tap, through `steps` positions, around its own axis. Default axis 'z'.
  * @property {{ angle?: number, axis?: 'x' | 'y' | 'z', slide?: Vec3, locked?: boolean, hint?: string }} [open]  Opens once: swings by `angle` degrees around its origin (default 90, axis 'y'), or slides by `slide` metres, like a drawer. A locked object shows its hint instead, until main.js calls open(id).
  * @property {{ text: string }} [clue]  Shows its text when tapped. main.js can change it with setText(id, text).
+ * @property {{ distance?: number, hint: string }} [pull]  The player pinches it and pulls toward themselves (touch: presses and drags down). It then emits object:pulled and moves `distance` metres toward the player (default 0.3). With `open` too, pulling opens it, and `distance` isn't used. A tap shows the hint.
  */
 
 /**
@@ -151,6 +152,7 @@ export const DEFAULTS = Object.freeze({
   openAngle: 90,
   openAxis: 'y',
   turnAxis: 'z',
+  pullDistance: 0.3,
   volume: 1,
   shapeColor: '#9a958c',
 });
@@ -160,7 +162,10 @@ export const DEFAULT_LIGHTS = Object.freeze([
   Object.freeze({ type: 'directional', position: Object.freeze([1, 3, 2]), intensity: 1 }),
 ]);
 
-export const ABILITY_NAMES = Object.freeze(['pickUp', 'accept', 'use', 'turn', 'open', 'clue']);
+export const ABILITY_NAMES = Object.freeze(['pickUp', 'accept', 'use', 'turn', 'open', 'clue', 'pull']);
+
+/** The farthest an object may be pulled, in metres. */
+export const MAX_PULL_DISTANCE = 2;
 
 /** The results an ending can be written for: how the game ended. The timer addon ends it with 'timeout'. */
 export const ENDING_RESULTS = Object.freeze(['win', 'lose', 'timeout']);
@@ -184,6 +189,7 @@ const FIELDS = {
   turn: ['steps', 'axis'],
   open: ['angle', 'axis', 'slide', 'locked', 'hint'],
   clue: ['text'],
+  pull: ['distance', 'hint'],
   sound: ['id', 'file', 'caption', 'at', 'loop', 'autoplay', 'volume'],
 };
 
@@ -690,6 +696,21 @@ export function validateScene(scene, { fileExists, addonNames } = {}) {
       }
       const clue = section('clue', "{ text: 'The year the house was built: 1887.' }");
       if (clue && !isText(clue.text)) report(where('clue.text'), `is needed: the text shown when the player taps the object. Got ${shown(clue.text)}.`);
+      const pull = section('pull', "{ distance: 0.3, hint: 'Pinch it and pull it toward you.' }");
+      if (pull) {
+        if (pull.distance !== undefined && !(isNumber(pull.distance) && pull.distance > 0 && pull.distance <= MAX_PULL_DISTANCE)) {
+          report(where('pull.distance'), `must be how far it moves toward the player, in metres, above 0 and up to ${MAX_PULL_DISTANCE}, such as 0.3. Got ${shown(pull.distance)}.`);
+        }
+        if (!isText(pull.hint)) {
+          report(where('pull.hint'), `is needed: the hint shown when the player taps the object instead of pulling it, such as 'Pinch it and pull it toward you.' Got ${shown(pull.hint)}.`);
+        }
+        if (abilities.pickUp === true) {
+          report(where('pull'), "can't go with pickUp: a hold would both pick the object up and start the pull. Remove one.");
+        }
+        if (abilities.turn !== undefined) {
+          report(where('pull'), "can't go with turn: a hold would both twist and pull the object. Remove one.");
+        }
+      }
     });
 
     // Sounds
