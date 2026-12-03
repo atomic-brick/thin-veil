@@ -3,7 +3,7 @@
 // objects, and frees them again. Browser code.
 
 import {
-  BoxGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide, EquirectangularReflectionMapping, FrontSide, Group,
+  AmbientLight, BoxGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide, EquirectangularReflectionMapping, FrontSide, Group,
   HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, PointLight, SphereGeometry, SRGBColorSpace,
   TextureLoader,
 } from 'three';
@@ -13,6 +13,7 @@ import { DEFAULTS, DEFAULT_LIGHTS } from '../core/scene-format.js';
 import { walkingArea } from '../core/room.js';
 import { shapePose } from '../core/shapes.js';
 import { createMaterialLibrary } from './materials.js';
+import { createSceneEffects, FULL_QUALITY } from './scene-effects.js';
 
 /** Three.js intensities for scene.js intensity 1. */
 const AMBIENT_INTENSITY = 1.6;
@@ -39,6 +40,7 @@ const MARKER_COLOR = 0xffd27a;
  * @property {Map<string, BuiltObject>} objects
  * @property {Color | import('three').Texture} background
  * @property {import('../core/room.js').Area} area  The walking area.
+ * @property {ReturnType<typeof createSceneEffects>} effects  The scene's own lights, glow halos and particles.
  * @property {() => void} dispose  Frees the scene's GPU memory, including objects that were moved out of the root.
  */
 
@@ -161,10 +163,15 @@ function plainRoom({ size, wallColor = DEFAULTS.wallColor, floorColor = DEFAULTS
   return room;
 }
 
-function addLights(root, lighting) {
+function addLights({ lighting, atmosphere, lights: placed }, root) {
   const ambient = lighting?.ambient ?? DEFAULTS.ambient;
-  const lights = lighting ? lighting.lights ?? [] : DEFAULT_LIGHTS;
-  if (ambient > 0) root.add(new HemisphereLight(0xffffff, 0x8a8076, ambient * AMBIENT_INTENSITY));
+  // A scene with its own lights doesn't get the default light on top of them.
+  const lights = lighting ? lighting.lights ?? [] : placed ? [] : DEFAULT_LIGHTS;
+  if (atmosphere?.ambient) {
+    root.add(new AmbientLight(new Color(atmosphere.ambient.color ?? DEFAULTS.lightColor), (atmosphere.ambient.intensity ?? 1) * AMBIENT_INTENSITY));
+  } else if (ambient > 0) {
+    root.add(new HemisphereLight(0xffffff, 0x8a8076, ambient * AMBIENT_INTENSITY));
+  }
   for (const light of lights) {
     const color = new Color(light.color ?? DEFAULTS.lightColor);
     const intensity = light.intensity ?? DEFAULTS.lightIntensity;
@@ -216,9 +223,10 @@ async function loadModels(entry) {
 /**
  * Builds a scene completely, so a failed load never leaves half a scene.
  * @param {import('../core/scene-format.js').SceneEntry} entry  A valid scene.
+ * @param {import('./scene-effects.js').Quality} [quality]  What to leave turned down, on a slow device.
  * @returns {Promise<BuiltScene>}
  */
-export async function buildScene(entry) {
+export async function buildScene(entry, quality = FULL_QUALITY) {
   const library = createMaterialLibrary();
   const [models, background, textures] = await Promise.all([
     loadModels(entry),
@@ -244,7 +252,7 @@ export async function buildScene(entry) {
   } else {
     root.add(plainRoom(entry.room, models, shapes, library));
   }
-  addLights(root, entry.lighting);
+  addLights(entry, root);
 
   const markerGeometry = new SphereGeometry(MARKER_RADIUS, 16, 12);
   const markerMaterial = new MeshBasicMaterial({ color: MARKER_COLOR, transparent: true, opacity: 0.9 });
@@ -274,13 +282,17 @@ export async function buildScene(entry) {
     objects.set(def.id, { def, holder, opener, turner, marker });
   }
 
+  const effects = createSceneEffects(entry, root, objects, quality);
+
   return {
     entry,
     root,
     objects,
     background,
+    effects,
     area: walkingArea(entry.room),
     dispose() {
+      effects.dispose();
       disposeTree(root);
       for (const object of objects.values()) disposeTree(object.holder);
       for (const model of models.values()) disposeTree(model);

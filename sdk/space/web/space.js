@@ -3,7 +3,7 @@
 // orientation and movement, and targets objects with the screen center or
 // the hand point. Browser code: the logic lives in ../core/.
 
-import { Box3, Object3D, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
+import { Box3, Object3D, PCFSoftShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
 import { validateScene, formatProblems, DEFAULTS } from '../core/scene-format.js';
 import {
   createAbilityState, targetableIds, handleGesture, updateUse, applyAction, endGame as endGameState, markEnded,
@@ -15,6 +15,8 @@ import { buildScene } from './build.js';
 import { buildActor } from './actor.js';
 import { createOverlay } from './overlay.js';
 import { createSound } from './sound.js';
+import { createAtmosphere } from './atmosphere.js';
+import { FULL_QUALITY } from './scene-effects.js';
 
 const FOV = 70;
 const CENTER = Object.freeze({ x: 0.5, y: 0.5 });
@@ -104,6 +106,10 @@ export function createSpace(options) {
   const prefs = { ...settings };
   /** @type {ReturnType<typeof createSound> | null} */
   let sound = null;
+  /** @type {ReturnType<typeof createAtmosphere> | null} */
+  let atmosphere = null;
+  /** What's turned on. A slow device turns shadows and half the particles off, for good. */
+  let quality = FULL_QUALITY;
   /** Where each object's sounds come from, by object id. They stay in the scene while the object is held. */
   let anchors = new Map();
 
@@ -265,6 +271,7 @@ export function createSpace(options) {
     if (!current || !renderer) return;
     runAnimations(now);
     updateMarkers(now);
+    current.built.effects.update(now, reduceMotion());
     placeAnchors();
     renderer.clear();
     renderer.render(world, camera);
@@ -283,6 +290,8 @@ export function createSpace(options) {
     current = { entry: built.entry, built, state: createAbilityState(built.entry) };
     world.add(built.root);
     world.background = built.background;
+    atmosphere.apply(built.entry.atmosphere);
+    renderer.shadowMap.enabled = built.effects.hasShadows && quality.shadows;
     renderer.domElement.setAttribute('aria-label', [file.title, built.entry.title].filter(Boolean).join(': '));
     anchors = new Map();
     for (const def of built.entry.sounds ?? []) {
@@ -303,12 +312,15 @@ export function createSpace(options) {
       throw new Error(`The space needs WebGL2, and this browser couldn't start it (${error instanceof Error ? error.message : error}). Try current Chrome, Edge, Firefox or Safari, with hardware acceleration on.`);
     }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.type = PCFSoftShadowMap;
     renderer.autoClear = false;
     const canvas = renderer.domElement;
     canvas.setAttribute('role', 'img');
     Object.assign(canvas.style, { display: 'block', width: '100%', height: '100%', touchAction: 'none', userSelect: 'none', webkitUserSelect: 'none', webkitTouchCallout: 'none' });
     if (container === document.body) Object.assign(canvas.style, { position: 'fixed', inset: '0' });
     container.append(canvas);
+    atmosphere = createAtmosphere({ world, container });
+    atmosphere.setReduceMotion(reduceMotion());
     resize();
     const observer = new ResizeObserver(resize);
     observer.observe(container);
@@ -324,7 +336,7 @@ export function createSpace(options) {
     const promise = (async () => {
       let results;
       try {
-        results = await Promise.allSettled([buildScene(entry), sound.prepare(entry)]);
+        results = await Promise.allSettled([buildScene(entry, quality), sound.prepare(entry)]);
       } finally {
         if (loading?.promise === promise) loading = null;
       }
@@ -377,7 +389,10 @@ export function createSpace(options) {
       if (!detail || typeof detail.name !== 'string') return;
       prefs[detail.name] = detail.value;
       if (detail.name === 'sound') sound?.setMuted(detail.value === false);
+      if (detail.name === 'reduceMotion') atmosphere?.setReduceMotion(reduceMotion());
     });
+    // Emitters with whileUsed keep going while their object keeps being used.
+    subscribe('object:used', (detail) => current?.built.effects.noteUsed(detail?.id, performance.now()));
     const lifted = () => onGesture('lifted');
     window.addEventListener('pointerup', lifted, { passive: true });
     window.addEventListener('pointercancel', lifted, { passive: true });
@@ -458,6 +473,8 @@ export function createSpace(options) {
     sound = null;
     anchors = new Map();
     overlay.dispose();
+    atmosphere?.dispose();
+    atmosphere = null;
     for (const actor of [...actors]) actor.remove();
     actors.clear();
     if (current) {
