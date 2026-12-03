@@ -11,8 +11,8 @@ const SKIPPED = new Set(['.git', 'node_modules']);
 /** Files we didn't write: vendored libraries, and fixtures that are broken on purpose. */
 const NOT_OURS = ['vendor/', 'tests/fixtures/'];
 
-/** Files that run in Node, not in the browser. */
-const NODE_DIRS = ['scripts/', 'tests/'];
+/** Files that run in Node, not in the browser. tools/polyhaven.mjs is a command line tool that holds Poly Haven's address. */
+const NODE_DIRS = ['scripts/', 'tests/', 'tools/polyhaven'];
 
 /**
  * @typedef {object} Problem
