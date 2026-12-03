@@ -84,6 +84,8 @@ export const scene = {
       lights: [
         { type: 'point', position: [0, 1.2, -1.4], color: '#ffb066', intensity: 1.1, distance: 7, castShadow: true, flicker: { amount: 0.25, speed: 2 } },
         { type: 'spot', position: [1.4, 2.5, 0.5], target: [1.2, 0, 0.8], color: '#cfe0ff', intensity: 0.8, distance: 8 },
+        // Follows the flame: it sits just above it, goes out when the flame is hidden, and dims as the can puts it out.
+        { type: 'point', follow: 'flame', offset: [0, 0.4, 0], color: '#ff7a2a', intensity: 1, distance: 4, flicker: { amount: 0.35, speed: 2.5 } },
       ],
       particles: [
         { kind: 'dust', area: { min: [-1.9, 0.2, -1.9], max: [1.9, 2.4, 1.9] }, count: 120 },
