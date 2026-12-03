@@ -185,6 +185,16 @@ test('buildActor loads the image from the app, and the actor fades without losin
   assert.notDeepEqual(actor.figure.position.toArray(), [9, 9, 9], 'a removed actor ignores poses');
 }));
 
+test('a pose can tilt the figure about its own front-to-back axis, after the yaw', () => withFakePage(async () => {
+  const actor = await buildActor(look({ billboard: false }));
+  actor.setPose({ position: [0, 0, 0], yaw: 0.5, opacity: 1, tilt: 0.1 });
+  assert.deepEqual(actor.figure.rotation.toArray().slice(0, 3), [0, 0.5, 0.1]);
+  const up = new THREE.Vector3(0, 1, 0).applyQuaternion(actor.figure.quaternion);
+  near(Math.hypot(up.x, up.z), Math.sin(0.1), 'its head leans by the tilt');
+  actor.setPose({ position: [0, 0, 0], yaw: 0.5, opacity: 1 });
+  assert.equal(actor.figure.rotation.z, 0, 'no tilt by default');
+}));
+
 test('buildActor says what is wrong with a look before it loads anything, and names a file that is missing', () => withFakePage(async (requested) => {
   await assert.rejects(buildActor({ image: 'assets/ghost.jpg', height: 1 }), (error) => error instanceof TypeError && /must be a \.png or \.webp/.test(error.message));
   await assert.rejects(buildActor({ image: 'assets/ghost.png' }), /height is needed for an image/);

@@ -32,6 +32,7 @@ addons: {
 | `glow` | `{ color, size }`: a soft halo around her, `size` its width in metres (default 1, up to 5). Only with `parts`. See [The look](#the-look). |
 | `bob` | `{ height, speed }`: a slow float. `height` is the total travel in metres (up to 0.5), `speed` is cycles a second (up to 1, default 0.2). |
 | `flickerWhenSeen` | Default `false`. Her opacity flickers while the player looks straight at her. See [The look](#the-look). |
+| `jerkyMotion` | Default `false`. When she walks in view, she moves in sudden small snaps, one every 0.3 to 0.8 s, with a slow head tilt, instead of gliding. See [Walking and jerky motion](#walking-and-jerky-motion). |
 | `moveWhenUnseen` | Default `false`. She moves only while she is more than 50° off the player's look direction. In view she freezes, facing the player, and what she was doing waits. See [Moving when unseen](#moving-when-unseen). |
 | `figure` | `{ image, height }`: a cut-out photo instead of shapes. `image` is a `.png` or `.webp` in the app's `assets/` folder, `height` is how tall she is in metres (up to 3). See [A photo figure](#a-photo-figure). |
 
@@ -56,6 +57,15 @@ With `moveWhenUnseen: true`, she moves only while she is out of the player's vie
 
 - **The view.** The addon needs where the player looks. Pass `orientation` to `start(sdk, settings)`, or call `watcher.setOrientation(orientation)` (see [The look](#the-look)). `orientation.getRotation()` is a quaternion with −Z forward and +Y up. With no view, she counts as out of view, so she moves.
 - `core/view.js` has the pure helpers: `forwardOf(rotation)`, `groundForward(rotation)`, `viewAngle(rotation, eye, point)` and `isInView(angle)`. `watcherFrame` takes `rotation` (or a precomputed `gaze` angle) and returns `inView`.
+
+## Walking and jerky motion
+
+`watcherGoTo(state, position)` (in `core.js`) sends her walking to a place on the floor. Stages use it (below), and an app can too.
+
+- **Glide.** She walks at 0.8 m a second, in view or not.
+- **`jerkyMotion: true`.** When she walks in view, she doesn't glide. She waits, then jumps 0.25 to 0.4 m in one frame, then waits again: one snap every 0.3 to 0.8 seconds, from a seeded sequence, so a walk replays exactly. While she moves like that, her head tilts, a slow swing of up to 10° about her front-to-back axis (the pose's `tilt`, which the space turns into a lean of the whole figure). Out of view she just glides, since nobody sees it.
+- **`moveWhenUnseen`** and **reduce motion** both keep her from walking in view. With reduce motion she waits until she is unseen, and there are no snaps and no tilt.
+- `core/motion.js` has the pure parts: `snapInterval`, `snapStep`, `tiltAt` and `stepWalk`.
 
 ## A photo figure
 

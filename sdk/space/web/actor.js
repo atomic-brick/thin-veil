@@ -76,6 +76,7 @@ export function buildPhotoFigure(look, texture) {
  * @property {[number, number, number]} position  Where the figure's feet are, in metres from the calibration spot.
  * @property {number} yaw  Radians about +y. 0 faces +z, like a glTF model.
  * @property {number} opacity  0 to 1. The figure is hidden at 0.
+ * @property {number} [tilt]  A lean to the side, in radians about the figure's own front-to-back axis, such as a head tilt. Default 0.
  */
 
 /**
@@ -166,10 +167,11 @@ export async function buildActor(look) {
   let removed = false;
   return {
     figure,
-    setPose({ position, yaw, opacity }) {
+    setPose({ position, yaw, opacity, tilt = 0 }) {
       if (removed) return;
       figure.position.set(position[0], position[1], position[2]);
-      figure.rotation.set(0, yaw, 0);
+      // The tilt is a lean about the figure's own front-to-back axis, after it has turned by the yaw.
+      figure.rotation.set(0, yaw, tilt);
       figure.visible = opacity > 0.001;
       for (const material of materials) {
         material.opacity = opacity;

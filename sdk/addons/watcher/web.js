@@ -88,7 +88,7 @@ export async function start(sdk, settings) {
   const tell = ({ approached }) => {
     if (approached) events.emit('watcher:approached', approached);
   };
-  const show = (pose) => actor.setPose({ position: pose.position, yaw: pose.yaw, opacity: pose.opacity });
+  const show = (pose) => actor.setPose({ position: pose.position, yaw: pose.yaw, opacity: pose.opacity, tilt: pose.tilt ?? 0 });
 
   let view = sdk.orientation ?? null;
   /** Where the player looks, as a quaternion, or null when there's no view. It drives the flicker and moveWhenUnseen. */

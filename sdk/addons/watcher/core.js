@@ -3,6 +3,11 @@
 // in milliseconds.
 
 import { viewAngle, isInView, EYE_HEIGHT, CHEST_HEIGHT } from './core/view.js';
+import { createWalk, stepWalk, tiltAt } from './core/motion.js';
+
+export {
+  WALK_SPEED, SNAP_MIN_SECONDS, SNAP_MAX_SECONDS, SNAP_MIN_STEP, SNAP_MAX_STEP, TILT_MAX, snapInterval, snapStep, tiltAt,
+} from './core/motion.js';
 
 /** The fastest the watcher turns: 30° per second, in radians. */
 export const MAX_TURN_RATE = Math.PI / 6;
@@ -15,7 +20,7 @@ export const MAX_FRAME_MS = 100;
 const RECOVER_RATE = 1;
 
 const SHAPES = ['box', 'cylinder', 'sphere', 'plane'];
-const FIELDS = ['position', 'parts', 'model', 'turnToPlayer', 'approach', 'opacity', 'glow', 'bob', 'flickerWhenSeen', 'figure', 'moveWhenUnseen'];
+const FIELDS = ['position', 'parts', 'model', 'turnToPlayer', 'approach', 'opacity', 'glow', 'bob', 'flickerWhenSeen', 'figure', 'moveWhenUnseen', 'jerkyMotion'];
 const FIGURE_FIELDS = ['image', 'height'];
 
 /** The tallest a photo figure may be, in metres. */
@@ -75,6 +80,7 @@ export { VIEW_ANGLE, forwardOf, groundForward, viewAngle, isInView } from './cor
  * @property {{ height?: number, speed?: number }} [bob]  A slow float up and down: `height` in metres in total (up to 0.5), `speed` in cycles a second (up to 1, default 0.2). Still with reduce motion.
  * @property {boolean} [flickerWhenSeen]  Her opacity flickers while the player looks straight at her. Needs the player's view (see start in web.js). Steady with reduce motion and calm mode.
  * @property {boolean} [moveWhenUnseen]  She moves only while she is out of the player's view (more than 50° off the look direction). In view she freezes, facing the player. Needs the player's view (see start in web.js). Default false.
+ * @property {boolean} [jerkyMotion]  When she walks from one place to another in view, she moves in sudden small snaps, one every 0.3 to 0.8 s, with a slow head tilt, instead of gliding. With reduce motion she doesn't move in view at all. Default false.
  * @property {{ image: string, height: number }} [figure]  A cut-out photo instead of shapes: `image` is a .png or .webp in the app's assets/ folder, such as 'assets/ghost.png', and `height` is how tall she is in metres, up to 3. It turns to face the player, around the vertical axis, all the time. `parts` can go with it, as what to show when the space can't show a photo.
  */
 
@@ -91,6 +97,7 @@ export { VIEW_ANGLE, forwardOf, groundForward, viewAngle, isInView } from './cor
  * @property {boolean} flickerWhenSeen
  * @property {{ image: string, height: number } | null} figure
  * @property {boolean} moveWhenUnseen
+ * @property {boolean} jerkyMotion
  */
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -254,8 +261,8 @@ export function watcherProblems(settings) {
   if (settings.flickerWhenSeen !== undefined && typeof settings.flickerWhenSeen !== 'boolean') {
     report('flickerWhenSeen', `must be true or false. Got ${shown(settings.flickerWhenSeen)}.`);
   }
-  if (settings.moveWhenUnseen !== undefined && typeof settings.moveWhenUnseen !== 'boolean') {
-    report('moveWhenUnseen', `must be true or false. Got ${shown(settings.moveWhenUnseen)}.`);
+  for (const name of ['moveWhenUnseen', 'jerkyMotion']) {
+    if (settings[name] !== undefined && typeof settings[name] !== 'boolean') report(name, `must be true or false. Got ${shown(settings[name])}.`);
   }
   return problems;
 }
@@ -352,6 +359,7 @@ export function checkWatcherSettings(settings) {
     flickerWhenSeen: s.flickerWhenSeen === true,
     figure: s.figure ? { image: s.figure.image, height: s.figure.height } : null,
     moveWhenUnseen: s.moveWhenUnseen === true,
+    jerkyMotion: s.jerkyMotion === true,
   };
 }
 
@@ -483,10 +491,25 @@ export function createWatcher(settings, { calm = false, reduceMotion = false } =
     opacity: 1,
     clock: 0,
     seen: 0,
+    walk: createWalk(),
     phase: 'watching',
     approach: null,
     last: null,
   };
+}
+
+/**
+ * Sends her walking to a place on the floor. She glides there, or, with jerkyMotion and in view, moves in snaps. With
+ * moveWhenUnseen she doesn't walk while she is in view, and with reduce motion she doesn't walk in view either.
+ * Nothing happens during or after the approach.
+ * @param {WatcherState} state  Changed in place.
+ * @param {Vec3} position  [x, y, z] in metres.
+ * @returns {boolean}  Whether she is going.
+ */
+export function watcherGoTo(state, position) {
+  if (state.phase !== 'watching' || !isVec3(position)) return false;
+  state.walk.goal = [position[0], position[1], position[2]];
+  return true;
 }
 
 /**
@@ -528,8 +551,9 @@ export function watcherEvent(state, name, detail) {
  * @param {WatcherState} state  Changed in place.
  * @param {{ now: number, player?: Ground | null, gaze?: number | null, rotation?: import('./core/view.js').Quaternion | null }} input
  *   The frame time, the player's position (or null for the calibration spot), and where the player looks: the angle between the view and her (see gazeAngle), or the view's quaternion. With neither, it can't be told, and she counts as out of view.
- * @returns {{ position: Vec3, yaw: number, opacity: number, approached: { arrived: boolean } | null, inView: boolean }}
+ * @returns {{ position: Vec3, yaw: number, opacity: number, approached: { arrived: boolean } | null, inView: boolean, tilt: number, snapped: boolean }}
  *   `position` includes the bob, and `opacity` the setting and the flicker. `inView` is whether she is within 50° of the look direction.
+ *   `tilt` is her head tilt in radians, and `snapped` is whether she moved in a snap this frame.
  */
 export function watcherFrame(state, { now, player = null, gaze = null, rotation = null }) {
   const dt = state.last === null ? 0 : Math.min(Math.max(now - state.last, 0), MAX_FRAME_MS);
@@ -546,6 +570,15 @@ export function watcherFrame(state, { now, player = null, gaze = null, rotation 
   const inView = isInView(lookAngle);
   // With moveWhenUnseen she doesn't move while she can be seen: whatever she was doing waits.
   const frozen = state.settings.moveWhenUnseen && inView;
+
+  // A walk to a place. With reduce motion she never moves while she can be seen, like moveWhenUnseen.
+  const step = stepWalk(state.walk, state.position, {
+    seconds,
+    inView,
+    frozen: inView && (state.settings.moveWhenUnseen || state.reduceMotion),
+    jerky: state.settings.jerkyMotion && !state.reduceMotion,
+  });
+  if (state.phase === 'watching') state.position = step.position;
 
   if (state.phase === 'approaching' && state.approach) {
     const approach = state.approach;
@@ -585,5 +618,7 @@ export function watcherFrame(state, { now, player = null, gaze = null, rotation 
   const flicker = flickers ? 1 - state.seen * (1 - flickerLevel(state.clock)) : 1;
   const bobbing = bob && !state.reduceMotion ? (bob.height / 2) * Math.sin(2 * Math.PI * bob.speed * state.clock) : 0;
   const position = [state.position[0], state.position[1] + bobbing, state.position[2]];
-  return { position, yaw: state.yaw, opacity: state.opacity * base * flicker, approached, inView };
+  return {
+    position, yaw: state.yaw, opacity: state.opacity * base * flicker, approached, inView, tilt: tiltAt(state.clock, state.walk.tilt), snapped: step.snapped,
+  };
 }

@@ -218,7 +218,7 @@ An actor is a figure in the space that isn't an object of the scene: it can't be
 
 ```js
 const actor = await space.addActor({ parts }); // or { model: 'assets/ghost.glb' }
-actor.setPose({ position: [x, y, z], yaw, opacity }); // yaw in radians about +y, 0 faces +z; opacity 0 to 1
+actor.setPose({ position: [x, y, z], yaw, opacity, tilt }); // yaw in radians about +y, 0 faces +z; opacity 0 to 1; tilt (optional) a lean in radians about the figure's own front-to-back axis
 actor.remove();
 ```
 
