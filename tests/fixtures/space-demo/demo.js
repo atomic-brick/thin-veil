@@ -60,7 +60,7 @@ const hand = {
   getState: () => ({ visible: handState.visible, pinch: handState.pinch, point: { ...handState.point }, wristTurn: handState.wristTurn }),
 };
 
-const space = createSpace({ scene, events, settings, container: view, orientation, movement, hand });
+const space = createSpace({ scene, events, settings, container: view, orientation, movement, hand, showMessage: (text) => ($('#hint').textContent = text) });
 const gesture = (name) => events.emit(`hand:${name}`, {});
 
 // The demo's rules, as an app's main.js would write them.
@@ -270,6 +270,9 @@ const AIM = {
   lever: [-1.2, 1.5, -1.96],
   poster: [1.99, 1.5, -0.6],
   table: [-1.2, 0.5, 0.3],
+  candle: [0, 0.86, -1.4],
+  can: [1.2, 0.15, 0.8],
+  flame: [-1.2, 0.2, 0.9],
 };
 async function targetAt(point) {
   aimAt(point);
@@ -507,6 +510,45 @@ async function checkShapes() {
   check('show() works on a shape', (await targetAt(AIM.lever)) === 'lever', space.getTarget());
 }
 
+/** The candlelit scene: atmosphere, materials, lights, glow and particles, with the page's own overlay. */
+async function checkAtmosphere() {
+  await space.loadScene('candlelit');
+  check('a scene with an atmosphere, lights, materials, glow and particles loads', space.getSceneId() === 'candlelit', space.getSceneId());
+  const layer = [...view.querySelectorAll('div')].find((div) => div.style.zIndex === '1');
+  const [vignette, grain] = layer ? [...layer.children] : [];
+  // The grain tile is made with canvas.toBlob(), which can take a moment on a busy page.
+  for (let waited = 0; waited < 5000 && grain?.style.display !== 'block'; waited += 100) await wait(100);
+  check('the vignette and grain overlay sits above the canvas and ignores the pointer', layer?.style.display === 'block' && layer.style.pointerEvents === 'none' && layer.getAttribute('aria-hidden') === 'true', layer?.style.cssText);
+  check('the vignette is a radial gradient', /radial-gradient/.test(vignette?.style.background ?? ''), vignette?.style.background);
+  check('the grain is a blob: image', grain?.style.display === 'block' && grain.style.backgroundImage.startsWith('url("blob:'), grain?.style.backgroundImage);
+  events.emit('ui:setting-changed', { name: 'reduceMotion', value: true });
+  check('reduce motion turns the grain off', grain?.style.display === 'none', grain?.style.display);
+  await frames(5);
+  events.emit('ui:setting-changed', { name: 'reduceMotion', value: false });
+  await wait(100);
+  check('turning reduce motion off brings the grain back', grain?.style.display === 'block', grain?.style.display);
+
+  check('a glowing object is still targeted by its own box', (await targetAt(AIM.candle)) === 'candle', space.getTarget());
+  let start = mark();
+  await gestureAt('candle', 'tapped');
+  check('a tap on the candle shows its clue', same(details(start, 'hint:shown'), [{ id: 'candle', text: 'The candle is nearly burnt down.', kind: 'clue' }]), details(start));
+
+  start = mark();
+  await gestureAt('can', 'held');
+  check('a shape with a material can be picked up', space.getHeld() === 'can', space.getHeld());
+  aimAt(AIM.flame);
+  handState.point = { x: 0.5, y: 0.5 };
+  handState.pinch = 0.95;
+  handState.visible = true;
+  await wait(1200);
+  check('using the can on the flame, with the spray emitting, sends object:used', since(start, 'object:used').length > 0, since(start, 'object:used').length);
+  handState.visible = false;
+  handState.pinch = 0;
+  gesture('released');
+  await frames(5);
+  await wait(300);
+}
+
 async function runAuto() {
   await space.start();
   check('start() shows the first scene', space.getSceneId() === 'study', space.getSceneId());
@@ -529,6 +571,7 @@ async function runAuto() {
   await checkActions();
   await checkSound();
   await checkShapes();
+  await checkAtmosphere();
   await space.loadScene(finalScene);
   if (finalScene === 'study') {
     await gestureAt('lever', 'tapped');
@@ -537,6 +580,8 @@ async function runAuto() {
   if (finalScene === 'scan') {
     look.yaw = -0.5;
     look.pitch = -0.1;
+  } else if (finalScene === 'candlelit') {
+    aimAt([0, 0.7, -1.4]);
   } else {
     aimAt(finalScene === 'study' ? [-1.2, 0.4, 0.9] : AIM.dial);
   }
