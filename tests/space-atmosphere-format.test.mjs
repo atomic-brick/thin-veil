@@ -138,7 +138,7 @@ test('a texture is a preset or a .jpg or .webp in assets/', () => {
   assert.match(messageAt(material('woood'), 'material, texture'), /isn't a texture preset\. Did you mean "wood"\?/);
   assert.match(messageAt(material('assets/stone.png'), 'material, texture'), /must be \.jpg, \.jpeg or \.webp/);
   assert.match(messageAt(material('stone.jpg'), 'material, texture'), /assets\//);
-  assert.match(messageAt(material(5), 'material, texture'), /preset name, or a path/);
+  assert.match(messageAt(material(5), 'material, texture'), /preset name, a path in the app's assets\/ folder .* or a text texture/);
   assert.match(messageAt(material('assets/stone.jpg', { fileExists: () => false }), 'material, texture'), /doesn't exist/);
   assert.deepEqual(material('assets/stone.jpg', { fileExists: () => true }), []);
 });

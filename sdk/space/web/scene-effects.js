@@ -5,6 +5,7 @@
 import { createPlacedLights, enableShadows, refreshMaterials } from './lights.js';
 import { createGlows } from './glow.js';
 import { createParticleSystem, USED_WINDOW } from './particles.js';
+import { createFlames } from './flames.js';
 
 /**
  * What the space turns down on a slow device.
@@ -28,6 +29,7 @@ export function createSceneEffects(entry, root, objects, quality) {
   if (lights.hasShadows) enableShadows(root);
   const glows = createGlows(entry, root, objects);
   const particles = createParticleSystem(entry, root, objects, quality);
+  const flames = createFlames(entry, root, objects, quality);
   /** When each object was last used, in milliseconds. */
   const usedAt = new Map();
   /** The last use progress of each object, from 0 to 1, for the lights that follow it. */
@@ -59,16 +61,19 @@ export function createSceneEffects(entry, root, objects, quality) {
       lights.update(now / 1000, reduceMotion, (id) => progress.get(id) ?? 0);
       glows.update();
       particles.update({ dt, reduceMotion, isUsed: (id) => now - (usedAt.get(id) ?? -Infinity) <= USED_WINDOW * 1000 });
+      flames.update(now / 1000, reduceMotion, (id) => progress.get(id) ?? 0);
     },
     /** @param {Quality} next */
     setQuality(next) {
       lights.setShadows(next.shadows);
       particles.setHalved(next.halved);
+      flames.setHalved(next.halved);
       if (lights.hasShadows) refreshMaterials(root);
     },
     dispose() {
       glows.dispose();
       particles.dispose();
+      flames.dispose();
       lights.dispose();
     },
   };

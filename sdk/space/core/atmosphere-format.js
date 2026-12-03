@@ -4,7 +4,8 @@
 
 import { MAX_FLICKER, MAX_FLICKER_SPEED } from './flicker.js';
 import { MAX_PARTICLES, PARTICLE_KINDS } from './particles.js';
-import { MAX_REPEAT, TEXTURE_PRESETS, isPreset } from './materials.js';
+import { MAX_REPEAT, MAX_TEXT_ASPECT, MAX_TEXT_LENGTH, MIN_TEXT_ASPECT, TEXT_TEXTURE_FIELDS, TEXTURE_PRESETS, isPreset, isTextTexture } from './materials.js';
+import { DEFAULT_FLAME_SIZE, DEFAULT_FLAME_TONGUES, MAX_FLAME_SIZE, MAX_FLAME_TONGUES } from './flame.js';
 
 /**
  * Fog, ambient light, and two screen effects.
@@ -32,13 +33,19 @@ import { MAX_REPEAT, TEXTURE_PRESETS, isPreset } from './materials.js';
 
 /**
  * @typedef {object} ParticleEmitter
- * @property {'dust' | 'embers' | 'smoke' | 'spray'} kind
+ * @property {'dust' | 'embers' | 'smoke' | 'spray' | 'flame'} kind  A `flame` isn't made of points: it is a few camera-facing flame tongues. It needs `at`.
  * @property {{ min: import('./scene-format.js').Vec3, max: import('./scene-format.js').Vec3 }} [area]  Where particles are born, as two opposite corners. Use this or `at`.
  * @property {string} [at]  The id of an object. Particles are born at it. Use this or `area`.
- * @property {number} [count]  Up to 300. Default 60.
- * @property {string} [color]  '#rrggbb'. Each kind has its own default.
- * @property {number} [rate]  New particles a second. Default count / 4.
- * @property {boolean} [whileUsed]  With `at`: emit only while the object is being used, which is while `object:used` events for it keep coming.
+ * @property {number} [count]  Up to 300 (up to 24 for a flame). Default 60 (6 for a flame).
+ * @property {string} [color]  '#rrggbb'. Each kind has its own default. For a flame it tints the flame, which is yellow, orange and red without it.
+ * @property {number} [rate]  New particles a second. Default count / 4. Not for a flame.
+ * @property {boolean} [whileUsed]  With `at`: emit only while the object is being used, which is while `object:used` events for it keep coming. Not for a flame.
+ * @property {number} [size]  Only for a flame: how tall its tallest tongue is, in metres, up to 3. Default 0.5.
+ * @property {import('./scene-format.js').Vec3} [offset]  Only for a flame: metres from the object's position, such as [0.1, 0, 0] to keep a flame at a wall off it.
+ *
+ * A `flame` stands on the object `at`: its tongues rise, sway, stretch and fade, each on its own random cycle.
+ * It shrinks and dies as that object's use progress (`object:used`) goes from 0 to 1, like a light that follows
+ * the object, and it is out while the object is hidden. With reduce motion it is a gentle steady glow.
  */
 
 /**
@@ -54,7 +61,7 @@ export const ATMOSPHERE_FIELDS = Object.freeze({
   ambient: ['color', 'intensity'],
   light: ['type', 'position', 'color', 'intensity', 'distance', 'castShadow', 'flicker', 'target', 'follow', 'offset'],
   flicker: ['amount', 'speed'],
-  particle: ['kind', 'area', 'at', 'count', 'color', 'rate', 'whileUsed'],
+  particle: ['kind', 'area', 'at', 'count', 'color', 'rate', 'whileUsed', 'size', 'offset'],
   area: ['min', 'max'],
   material: ['texture', 'color', 'roughness', 'metalness', 'emissive', 'emissiveIntensity', 'opacity', 'repeat'],
   materials: ['walls', 'floor', 'ceiling'],
@@ -85,6 +92,29 @@ const inRange = (value, low, high) => isNumber(value) && value >= low && value <
  */
 
 /**
+ * Checks a text texture: `{ text, background, color, aspect }`, such as a sign.
+ * @param {CheckContext} ctx
+ * @param {Record<string, any>} texture
+ * @param {string} where  Such as 'scene "hall", object "sign", material, texture'.
+ */
+function checkTextTexture(ctx, texture, where) {
+  const { report, shown, at } = ctx;
+  ctx.unknownFields(texture, [...TEXT_TEXTURE_FIELDS], where);
+  const { text } = texture;
+  if (typeof text !== 'string' || text.trim() === '') {
+    report(at(where, 'text'), `is needed: the words on the sign, such as 'WATER', up to ${MAX_TEXT_LENGTH} characters. Got ${shown(text)}.`);
+  } else if (text.length > MAX_TEXT_LENGTH) {
+    report(at(where, 'text'), `is ${text.length} characters, and the most is ${MAX_TEXT_LENGTH}. Shorten it, such as to 'WET CHEMICAL'.`);
+  }
+  if (texture.background !== undefined) ctx.checkColor(texture.background, at(where, 'background'));
+  if (texture.color !== undefined) ctx.checkColor(texture.color, at(where, 'color'));
+  const { aspect } = texture;
+  if (aspect !== undefined && !inRange(aspect, MIN_TEXT_ASPECT, MAX_TEXT_ASPECT)) {
+    report(at(where, 'aspect'), `must be the picture's width divided by its height, from ${MIN_TEXT_ASPECT} to ${MAX_TEXT_ASPECT}, such as 2 for a sign twice as wide as it is tall. Got ${shown(aspect)}.`);
+  }
+}
+
+/**
  * Checks a material.
  * @param {CheckContext} ctx
  * @param {unknown} spec
@@ -99,9 +129,11 @@ export function checkMaterial(ctx, spec, where) {
   }
   ctx.unknownFields(spec, ATMOSPHERE_FIELDS.material, where);
   const { texture } = spec;
-  if (texture !== undefined) {
+  if (isTextTexture(texture)) {
+    checkTextTexture(ctx, texture, at(where, 'texture'));
+  } else if (texture !== undefined) {
     if (typeof texture !== 'string' || texture === '') {
-      report(at(where, 'texture'), `must be a preset name, or a path in the app's assets/ folder such as 'assets/stone.jpg'. Presets are ${TEXTURE_PRESETS.join(', ')}. Got ${shown(texture)}.`);
+      report(at(where, 'texture'), `must be a preset name, a path in the app's assets/ folder such as 'assets/stone.jpg', or a text texture such as { text: 'WATER', background: '#1565c0', color: '#ffffff' }. Presets are ${TEXTURE_PRESETS.join(', ')}. Got ${shown(texture)}.`);
     } else if (!isPreset(texture)) {
       if (texture.includes('/') || texture.includes('.')) {
         ctx.checkAsset(texture, at(where, 'texture'), 'image');
@@ -300,11 +332,29 @@ function checkParticles(ctx, particles, base, byId) {
       return;
     }
     ctx.unknownFields(emitter, ATMOSPHERE_FIELDS.particle, emitterWhere);
-    if (!PARTICLE_KINDS.includes(emitter.kind)) {
-      report(at(emitterWhere, 'kind'), `must be ${PARTICLE_KINDS.map((kind) => `'${kind}'`).join(', ')}. Got ${shown(emitter.kind)}.${typeof emitter.kind === 'string' ? suggest(emitter.kind, [...PARTICLE_KINDS]) : ''}`);
+    const kinds = [...PARTICLE_KINDS, 'flame'];
+    if (!kinds.includes(emitter.kind)) {
+      report(at(emitterWhere, 'kind'), `must be ${kinds.map((kind) => `'${kind}'`).join(', ')}. Got ${shown(emitter.kind)}.${typeof emitter.kind === 'string' ? suggest(emitter.kind, kinds) : ''}`);
     }
+    const isFlame = emitter.kind === 'flame';
     const hasArea = emitter.area !== undefined;
     const hasAt = emitter.at !== undefined;
+    if (isFlame && hasArea) {
+      report(at(emitterWhere, 'area'), "is not for a flame, which stands on an object. Use at: an object id, such as 'candle'.");
+    }
+    if (!isFlame) {
+      for (const field of ['size', 'offset']) {
+        if (emitter[field] !== undefined) report(at(emitterWhere, field), `is only for kind 'flame'. Remove it, or make this emitter a flame.`);
+      }
+    } else {
+      for (const field of ['rate', 'whileUsed']) {
+        if (emitter[field] !== undefined) report(at(emitterWhere, field), `is not for a flame. A flame lives with its object: it dies as the object's use progress grows, and is out while the object is hidden.`);
+      }
+      if (emitter.size !== undefined && !(isNumber(emitter.size) && emitter.size >= 0.05 && emitter.size <= MAX_FLAME_SIZE)) {
+        report(at(emitterWhere, 'size'), `must be how tall the flame is in metres, from 0.05 to ${MAX_FLAME_SIZE}, such as ${DEFAULT_FLAME_SIZE}. Got ${shown(emitter.size)}.`);
+      }
+      if (emitter.offset !== undefined) ctx.checkVec3(emitter.offset, at(emitterWhere, 'offset'), { example: '[0.1, 0, 0]' });
+    }
     if (hasArea === hasAt) {
       report(emitterWhere, `needs either area, such as { min: [-2, 0, -2], max: [2, 2.5, 2] }, or at, an object id such as 'candle'. ${hasArea ? 'It has both.' : 'It has neither.'}`);
     }
@@ -326,8 +376,11 @@ function checkParticles(ctx, particles, base, byId) {
       const ids = [...byId.keys()];
       report(at(emitterWhere, 'at'), `must be the id of an object in this scene. Got ${shown(emitter.at)}.${typeof emitter.at === 'string' ? suggest(emitter.at, ids) : ''} ${ids.length === 0 ? 'This scene has no objects with valid ids.' : `Objects here: ${ids.slice(0, 12).join(', ')}.`}`);
     }
-    if (emitter.count !== undefined && !(Number.isInteger(emitter.count) && emitter.count >= 1 && emitter.count <= MAX_PARTICLES)) {
-      report(at(emitterWhere, 'count'), `must be a whole number from 1 to ${MAX_PARTICLES}, such as 80. Phones draw this many points every frame. Got ${shown(emitter.count)}.`);
+    const limit = isFlame ? MAX_FLAME_TONGUES : MAX_PARTICLES;
+    if (emitter.count !== undefined && !(Number.isInteger(emitter.count) && emitter.count >= 1 && emitter.count <= limit)) {
+      report(at(emitterWhere, 'count'), isFlame
+        ? `must be a whole number of flame tongues from 1 to ${MAX_FLAME_TONGUES}, such as ${DEFAULT_FLAME_TONGUES}. Each is a sprite phones draw every frame. Got ${shown(emitter.count)}.`
+        : `must be a whole number from 1 to ${MAX_PARTICLES}, such as 80. Phones draw this many points every frame. Got ${shown(emitter.count)}.`);
     }
     if (emitter.color !== undefined) ctx.checkColor(emitter.color, at(emitterWhere, 'color'));
     if (emitter.rate !== undefined && !(isNumber(emitter.rate) && emitter.rate > 0 && emitter.rate <= MAX_PARTICLES)) {
