@@ -1,7 +1,7 @@
 # The Silent Study restyle: tasks
 
 - [x] 1. Write the spec. (all)
-- [ ] 2. Light and air: atmosphere, the candle and moonlight, dust, and the room's materials. (1.1, 1.2, 1.3, 1.4, 2.1)
+- [x] 2. Light and air: atmosphere, the candle and moonlight, dust, and the room's materials. (1.1, 1.2, 1.3, 1.4, 2.1)
 - [ ] 3. Furniture and objects: books, window, armchair, frames, cobwebs, textures, and a faint glow on each puzzle object; check the labels. (2.2, 2.3, 2.4, 4.1, 4.2, 4.3, 4.4)
 - [ ] 4. The ghost: her figure in `scene.js`, and `ghost.js` for the translucency, drift, flicker and glow. (3.1, 3.2, 3.3, 3.4, 3.5, 3.6)
 - [ ] 5. Sound: `make-sounds.mjs`, the `.wav` files, `audio.js`, and playing them from `main.js` with captions. (5.1 to 5.8)

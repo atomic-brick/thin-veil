@@ -15,6 +15,7 @@ const dress = '#6d6d72';
 const sleeve = '#77777c';
 const skin = '#ece8e1';
 const hair = '#1f1c1a';
+const fogColor = '#141a24';
 
 /** @type {import('../../sdk/space/core/scene-format.js').SceneFile} */
 export const scene = {
@@ -55,10 +56,17 @@ export const scene = {
     {
       id: 'study',
       title: 'The study',
+      background: fogColor,
       room: {
         size: [4, 2.8, 4],
+        // The colors are a fallback: the materials below are what shows.
         wallColor: wall,
         floorColor: floor,
+        materials: {
+          walls: { texture: 'wallpaper', color: '#4f6e58', roughness: 0.9 },
+          floor: { texture: 'floorboards', color: '#6a4c38', roughness: 0.8 },
+          ceiling: { texture: 'plaster', color: '#6f6b63' },
+        },
         furniture: [
           // Ahead (−Z): the dark doorway behind the door, and the grandfather clock beside it.
           { shape: 'plane', size: [0.9, 2, 0], position: [0, 1, -1.995], color: '#0d0b0a' },
@@ -69,8 +77,12 @@ export const scene = {
 
           // Left (−X): the desk, the candle on it, and the portrait above it.
           { shape: 'box', size: [0.7, 0.76, 1.3], position: [-1.6, 0.38, 0], color: wood },
-          { shape: 'cylinder', size: [0.05, 0.16, 0.05], position: [-1.6, 0.84, 0.4], color: '#efe6d2' },
-          { shape: 'sphere', size: [0.03, 0.05, 0.03], position: [-1.6, 0.945, 0.4], color: '#ffcc66' },
+          { shape: 'cylinder', size: [0.05, 0.16, 0.05], position: [-1.6, 0.84, 0.4], material: { color: '#efe6d2', roughness: 0.6 } },
+          {
+            shape: 'sphere', size: [0.03, 0.05, 0.03], position: [-1.6, 0.945, 0.4],
+            material: { color: '#ffcc66', emissive: '#ffb347', emissiveIntensity: 2 },
+            glow: { color: '#ffb347', size: 0.7 },
+          },
           { shape: 'box', size: [0.04, 0.7, 0.56], position: [-1.98, 1.65, 0], color: '#6b5420' },
           { shape: 'plane', size: [0, 0.6, 0.46], position: [-1.955, 1.65, 0], color: '#2a2f2a' },
           { shape: 'sphere', size: [0.01, 0.2, 0.15], position: [-1.948, 1.72, 0], color: '#d9d2c5' },
@@ -90,10 +102,32 @@ export const scene = {
           { shape: 'plane', size: [1.6, 0, 1.2], position: [0, 0.005, 0], color: '#4a1e1b' },
         ],
       },
+      // A dim, steady warm fill near the candle. atmosphere.ambient replaces this ambient.
       lighting: {
         ambient: 0.35,
-        lights: [{ type: 'point', position: [-1.45, 1.25, 0.35], color: '#ffb36b', intensity: 1 }],
+        lights: [{ type: 'point', position: [-1.45, 1.25, 0.35], color: '#ffb36b', intensity: 0.2 }],
       },
+      atmosphere: {
+        fog: { color: fogColor, density: 0.16 },
+        ambient: { color: '#2c3850', intensity: 0.22 },
+        vignette: 0.6,
+        grain: true,
+      },
+      lights: [
+        // The candle on the desk: the main light, and the scene's one shadow.
+        {
+          type: 'point', position: [-1.6, 1.02, 0.4], color: '#ffb066', intensity: 1.3, distance: 6,
+          castShadow: true, flicker: { amount: 0.25, speed: 2 },
+        },
+        // Moonlight through the window on the back wall, falling across the ghost's corner.
+        { type: 'spot', position: [-0.45, 2.3, 1.85], target: [1.1, 0.5, 1.2], color: '#9db4e6', intensity: 0.55, distance: 7 },
+      ],
+      particles: [
+        // Dust drifting slowly through the candlelight.
+        { kind: 'dust', area: { min: [-1.9, 0.8, -0.5], max: [-0.7, 2.1, 1.2] }, count: 70, color: '#ffd9a0' },
+        // A little pale dust in the moonbeam.
+        { kind: 'dust', area: { min: [-0.8, 0.3, 0.6], max: [1.2, 2.2, 1.9] }, count: 35, color: '#b9c8e6' },
+      ],
       objects: [
         // Below the portrait. Its clue points at the music box.
         {
