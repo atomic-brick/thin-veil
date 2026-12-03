@@ -26,6 +26,8 @@ import { MAX_REPEAT, TEXTURE_PRESETS, isPreset } from './materials.js';
  * @property {boolean} [castShadow]  Casts shadows. At most one light in a scene may.
  * @property {{ amount: number, speed?: number }} [flicker]  `amount` 0 to 0.4 is how much the light dims at most. `speed` up to 3 is how many new levels a second. Steady with reduce motion.
  * @property {import('./scene-format.js').Vec3} [target]  A spot light's aim. Default straight down.
+ * @property {string} [follow]  The id of an object in the same scene. The light sits at that object's position (plus `offset`), is off while the object is hidden, and dims to nothing as the object's use progress reaches 1: its intensity is multiplied by `1 - progress`. The flicker still applies. A light with `follow` needs no `position`, and `position` is ignored if given.
+ * @property {import('./scene-format.js').Vec3} [offset]  With `follow`: metres from the object's position, such as [0, 0.3, 0] for a light above a fire.
  */
 
 /**
@@ -50,7 +52,7 @@ export const ATMOSPHERE_FIELDS = Object.freeze({
   atmosphere: ['fog', 'ambient', 'vignette', 'grain'],
   fog: ['color', 'density'],
   ambient: ['color', 'intensity'],
-  light: ['type', 'position', 'color', 'intensity', 'distance', 'castShadow', 'flicker', 'target'],
+  light: ['type', 'position', 'color', 'intensity', 'distance', 'castShadow', 'flicker', 'target', 'follow', 'offset'],
   flicker: ['amount', 'speed'],
   particle: ['kind', 'area', 'at', 'count', 'color', 'rate', 'whileUsed'],
   area: ['min', 'max'],
@@ -216,8 +218,8 @@ function checkAtmosphere(ctx, atmosphere, base) {
   if (atmosphere.grain !== undefined) ctx.checkBoolean(atmosphere.grain, at(where, 'grain'));
 }
 
-function checkLights(ctx, lights, base) {
-  const { report, shown, at } = ctx;
+function checkLights(ctx, lights, base, byId) {
+  const { report, shown, at, suggest } = ctx;
   const where = at(base, 'lights');
   const example = "[{ type: 'point', position: [0, 1, -1], color: '#ffb347', flicker: { amount: 0.2 } }]";
   if (!Array.isArray(lights)) {
@@ -233,8 +235,21 @@ function checkLights(ctx, lights, base) {
     }
     ctx.unknownFields(light, ATMOSPHERE_FIELDS.light, lightWhere);
     if (!LIGHT_TYPES.includes(light.type)) report(at(lightWhere, 'type'), `must be 'point' or 'spot'. Got ${shown(light.type)}.`);
-    if (light.position === undefined) report(at(lightWhere, 'position'), 'is needed: [x, y, z] in metres, such as [0, 2.2, 0].');
-    else ctx.checkVec3(light.position, at(lightWhere, 'position'), { example: '[0, 2.2, 0]' });
+    if (light.position === undefined) {
+      if (light.follow === undefined) report(at(lightWhere, 'position'), 'is needed: [x, y, z] in metres, such as [0, 2.2, 0]. A light that follows an object needs follow instead.');
+    } else {
+      ctx.checkVec3(light.position, at(lightWhere, 'position'), { example: '[0, 2.2, 0]' });
+    }
+    if (light.follow !== undefined) {
+      const ids = [...byId.keys()];
+      if (typeof light.follow !== 'string' || !byId.has(light.follow)) {
+        report(at(lightWhere, 'follow'), `must be the id of an object in this scene, such as 'candle'. Got ${shown(light.follow)}.${typeof light.follow === 'string' ? suggest(light.follow, ids) : ''} ${ids.length === 0 ? 'This scene has no objects with valid ids.' : `Objects here: ${ids.slice(0, 12).join(', ')}${ids.length > 12 ? ', ...' : ''}.`}`);
+      }
+    }
+    if (light.offset !== undefined) {
+      if (light.follow === undefined) report(at(lightWhere, 'offset'), 'is only for a light that follows an object. Add follow: an object id, or remove offset and use position.');
+      else ctx.checkVec3(light.offset, at(lightWhere, 'offset'), { example: '[0, 0.3, 0]' });
+    }
     if (light.color !== undefined) ctx.checkColor(light.color, at(lightWhere, 'color'));
     if (light.intensity !== undefined && !(isNumber(light.intensity) && light.intensity >= 0)) {
       report(at(lightWhere, 'intensity'), `must be 0 or more: 1 is normal, 0.5 dim, 2 bright. Got ${shown(light.intensity)}.`);
@@ -334,6 +349,6 @@ function checkParticles(ctx, particles, base, byId) {
  */
 export function checkAtmosphereFields(ctx, entry, base, byId) {
   if (entry.atmosphere !== undefined) checkAtmosphere(ctx, entry.atmosphere, base);
-  if (entry.lights !== undefined) checkLights(ctx, entry.lights, base);
+  if (entry.lights !== undefined) checkLights(ctx, entry.lights, base, byId);
   if (entry.particles !== undefined) checkParticles(ctx, entry.particles, base, byId);
 }

@@ -525,7 +525,9 @@ export function createSpace(options) {
       if (detail.name === 'reduceMotion') atmosphere?.setReduceMotion(reduceMotion());
     });
     // Emitters with whileUsed keep going while their object keeps being used.
-    subscribe('object:used', (detail) => current?.built.effects.noteUsed(detail?.id, performance.now()));
+    subscribe('object:used', (detail) => current?.built.effects.noteUsed(detail?.id, performance.now(), detail?.progress));
+    // Lights that follow an object dim with its use progress, so a finished object is fully dark.
+    subscribe('object:completed', (detail) => current?.built.effects.noteCompleted(detail?.id));
     const lifted = () => onGesture('lifted');
     window.addEventListener('pointerup', lifted, { passive: true });
     window.addEventListener('pointercancel', lifted, { passive: true });

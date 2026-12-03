@@ -135,7 +135,7 @@ import { checkAtmosphereFields, checkLookExtras, checkRoomMaterials } from './at
  * A sound. Every sound has a caption, shown whenever it plays, so apps work with the sound off.
  * @typedef {object} SceneSound
  * @property {string} id  kebab-case and unique in the scene, such as 'lock-click'.
- * @property {string} file  Such as 'assets/lock-click.mp3'.
+ * @property {string} file  Such as 'assets/lock-click.mp3'. `.mp3`, `.wav` and `.ogg` are accepted. Safari can't play `.ogg`.
  * @property {string} caption  Such as 'A lock clicks'.
  * @property {string} [at]  The id of the object the sound comes from.
  * @property {boolean} [loop]
@@ -205,7 +205,7 @@ const FIELDS = {
 const ASSET_TYPES = {
   model: { extensions: ['.glb'], fix: 'Export the model as binary glTF (.glb).' },
   image: { extensions: ['.jpg', '.jpeg', '.webp'], fix: 'Use JPEG, or WebP only when the image needs transparency.' },
-  sound: { extensions: ['.mp3'], fix: 'Convert the sound to MP3.' },
+  sound: { extensions: ['.mp3', '.wav', '.ogg'], fix: 'Convert the sound to MP3, WAV or OGG. Safari can\'t play OGG, so prefer MP3 or WAV.' },
 };
 
 const AXES = ['x', 'y', 'z'];

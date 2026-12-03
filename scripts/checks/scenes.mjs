@@ -11,7 +11,7 @@ import { validateScene } from '../../sdk/space/core/scene-format.js';
 import { describeLookup } from './project.mjs';
 
 export const ASSET_LIMIT_BYTES = 10 * 1024 * 1024;
-const ASSET_EXTENSIONS = new Set(['.glb', '.gltf', '.jpg', '.jpeg', '.png', '.webp', '.mp3']);
+const ASSET_EXTENSIONS = new Set(['.glb', '.gltf', '.jpg', '.jpeg', '.png', '.webp', '.mp3', '.wav', '.ogg']);
 
 const megabytes = (bytes) => (bytes / (1024 * 1024)).toFixed(1);
 
