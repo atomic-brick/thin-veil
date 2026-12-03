@@ -7,6 +7,7 @@ import {
   Box3, Box3Helper, CircleGeometry, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial,
   PerspectiveCamera, RingGeometry, Scene, Vector3,
 } from 'three';
+import { HELD_CORNER, heldOffset } from '../core/held.js';
 
 const RETICLE_DISTANCE = 0.5;
 const WHITE = 0xffffff;
@@ -52,18 +53,26 @@ export function createOverlay(world) {
   outline.visible = false;
   world.add(outline);
 
-  // The held object, at the lower right of the view.
+  // The held object, at the lower right of the view, or at the hand point.
   const heldAnchor = new Group();
   heldAnchor.rotation.set(0.35, -0.6, 0);
   scene.add(heldAnchor);
   let heldSize = HELD_SIZE;
+  let heldAt = HELD_CORNER;
   /** @type {{ holder: import('three').Object3D, parent: import('three').Object3D, position: Vector3, quaternion: import('three').Quaternion, scale: Vector3 } | null} */
   let held = null;
 
-  function placeHeld() {
+  /** Puts the anchor at the held point, and returns half the view's size at the held distance. */
+  function placeAnchor() {
     const halfHeight = HELD_DISTANCE * Math.tan((camera.fov * Math.PI) / 360);
     const halfWidth = halfHeight * camera.aspect;
-    heldAnchor.position.set(halfWidth * 0.5, -halfHeight * 0.5, -HELD_DISTANCE);
+    const offset = heldOffset(heldAt, halfWidth, halfHeight);
+    heldAnchor.position.set(offset.x, offset.y, -HELD_DISTANCE);
+    return { halfWidth, halfHeight };
+  }
+
+  function placeHeld() {
+    const { halfWidth, halfHeight } = placeAnchor();
     heldSize = Math.min(HELD_SIZE, Math.min(halfWidth, halfHeight) * 0.7);
     if (held) fit(held.holder);
   }
@@ -115,6 +124,15 @@ export function createOverlay(world) {
         outlineBox.min.fromArray(box.min);
         outlineBox.max.fromArray(box.max);
       }
+    },
+
+    /**
+     * Moves the held object on the screen.
+     * @param {{ x: number, y: number }} point  0..1 across and down. The lower right is the default.
+     */
+    setHeldPoint(point) {
+      heldAt = point;
+      placeAnchor();
     },
 
     /** Shows an object in the player's hand, remembering where it was. */

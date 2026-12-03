@@ -3,11 +3,13 @@
 // orientation and movement, and targets objects with the screen center or
 // the hand point. Browser code: the logic lives in ../core/.
 
-import { Box3, Object3D, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
+import { Box3, Object3D, PerspectiveCamera, Quaternion, Scene, Vector3, WebGLRenderer } from 'three';
 import { validateScene, formatProblems, DEFAULTS } from '../core/scene-format.js';
 import {
   createAbilityState, targetableIds, handleGesture, updateUse, applyAction, endGame as endGameState, markEnded,
 } from '../core/abilities.js';
+import { beginDrag, updateDrag, endDrag, dragKind } from '../core/manipulation.js';
+import { HELD_CORNER, followPoint } from '../core/held.js';
 import { screenRay, pickTarget, growBox } from '../core/targeting.js';
 import { clampToArea, eyeHeight } from '../core/room.js';
 import { pulseScale, progressAt, openPose, turnAngle, OPEN_MS, TURN_MS, AXES } from '../core/motion.js';
@@ -18,6 +20,8 @@ import { createSound } from './sound.js';
 
 const FOV = 70;
 const CENTER = Object.freeze({ x: 0.5, y: 0.5 });
+/** How long a pull takes to spring back when the player lets go early, in ms. */
+const PULL_BACK_MS = 250;
 
 /**
  * @typedef {object} SpaceOptions
@@ -27,7 +31,8 @@ const CENTER = Object.freeze({ x: 0.5, y: 0.5 });
  * @property {HTMLElement} [container]  Where the canvas goes. Default document.body, where it fills the window.
  * @property {{ getRotation: () => { x: number, y: number, z: number, w: number } }} [orientation]  The camera's rotation: −Z forward and +Y up after calibration.
  * @property {{ getPosition: () => { x: number, z: number } }} [movement]  The player's position in metres.
- * @property {{ getState: () => { visible: boolean, pinch: number, point: { x: number, y: number }, wristTurn: number } }} [hand]  The hand, for targeting with the hand point and for sweeping.
+ * @property {{ getState: () => { visible: boolean, pinch: number, point: { x: number, y: number }, wristTurn: number, size?: number | null, drag?: { dx: number, dy: number } | null } }} [hand]
+ *   The hand, for targeting with the hand point, for sweeping, for twisting (`wristTurn`) and pulling (`size`, `point`, or the touch `drag`), and for drawing the held object at the hand point.
  */
 
 /**
@@ -45,6 +50,7 @@ const CENTER = Object.freeze({ x: 0.5, y: 0.5 });
  * @property {(result: 'win' | 'lose') => void} endGame  Emits game:ended { result }, once per scene. Gestures do nothing after it until the next scene loads.
  * @property {() => string | null} getTarget  The id of the object the player is pointing at.
  * @property {() => string | null} getHeld  The id of the object the player holds.
+ * @property {(point: { x: number, y: number }) => 'twist' | 'pull' | null} getDragKindAt  What a press at this point on the view, from 0 to 1 across and down, would do: twist or pull the object under it, or nothing. The pointer hand and drag to look use it, so a drag on such an object doesn't look around.
  * @property {() => import('../core/room.js').Area | null} getBounds  The current walking area, which steps takes as `bounds.area`.
  * @property {(look: import('./actor.js').ActorLook) => Promise<import('./actor.js').Actor>} addActor
  *   Puts a figure in the space that isn't an object: it can't be targeted, held or used. It stays when another scene loads, and stop() removes it. Works before start(), so addons can add their figures first.
@@ -106,6 +112,9 @@ export function createSpace(options) {
   let sound = null;
   /** Where each object's sounds come from, by object id. They stay in the scene while the object is held. */
   let anchors = new Map();
+  /** Where the held object is drawn, smoothed, in 0..1 screen space, or null while nothing is held. */
+  let heldPoint = null;
+  let lastFrameAt = null;
 
   const entryById = (id) => file.scenes.find((entry) => entry.id === id);
   const sceneIds = () => file.scenes.map((entry) => `"${entry.id}"`).join(', ');
@@ -127,11 +136,11 @@ export function createSpace(options) {
     return state && typeof state === 'object' ? state : null;
   };
 
-  /** The nearest targetable object along the ray through the hand point, or the screen center. */
-  function findTarget(handState) {
+  /** The nearest targetable object along the ray through `point`, the hand point, or the screen center. */
+  function findTarget(handState, point) {
     targetBoxes = new Map();
     if (!current || loading || current.state.ended) return null;
-    const ray = screenRay({ position: camera.position.toArray(), rotation: camera.quaternion, fov: camera.fov, aspect: camera.aspect }, handPointOf(handState) ?? CENTER);
+    const ray = screenRay({ position: camera.position.toArray(), rotation: camera.quaternion, fov: camera.fov, aspect: camera.aspect }, point ?? handPointOf(handState) ?? CENTER);
     const boxes = [];
     for (const id of targetableIds(current.state)) {
       const object = current.built.objects.get(id);
@@ -149,6 +158,30 @@ export function createSpace(options) {
     target = findTarget(handState);
     overlay.setReticle({ visible: handPointOf(handState) === null, active: target !== null });
     overlay.setOutline(target === null ? null : targetBoxes.get(target) ?? null);
+  }
+
+  /** Where the held object is drawn: at the hand point while the camera sees the hand, smoothed. */
+  function updateHeld(now, handState) {
+    const dt = lastFrameAt === null ? 0 : Math.min(100, now - lastFrameAt);
+    lastFrameAt = now;
+    if (current.state.held === null) {
+      heldPoint = null;
+      return;
+    }
+    const goal = handPointOf(handState) ?? HELD_CORNER;
+    heldPoint = heldPoint === null ? { ...goal } : followPoint(heldPoint, goal, dt);
+    overlay.setHeldPoint(heldPoint);
+  }
+
+  /** The hand's values for twisting and pulling. */
+  function dragInput(handState) {
+    return {
+      wrist: handState?.wristTurn,
+      size: handState?.size,
+      y: handState?.point?.y,
+      dx: handState?.drag?.dx,
+      dy: handState?.drag?.dy,
+    };
   }
 
   function updateMarkers(now) {
@@ -196,6 +229,38 @@ export function createSpace(options) {
     }
   }
 
+  /** A slide is in metres along the object's own axes, whatever its scale. */
+  const scaleOf = (def) => (typeof def.scale === 'number' ? [def.scale, def.scale, def.scale] : def.scale ?? [1, 1, 1]);
+
+  /** Poses an object's opener, 0 closed to 1 open. */
+  function poseOpener({ def, opener }, t) {
+    const pose = openPose(def.abilities.open, t);
+    const scale = scaleOf(def);
+    opener.position.set(pose.offset[0] / scale[0], pose.offset[1] / scale[1], pose.offset[2] / scale[2]);
+    opener.quaternion.setFromAxisAngle(axis.fromArray(pose.axis), pose.angle);
+  }
+
+  const pullWorld = new Vector3();
+  const pullRotation = new Quaternion();
+
+  /** Shows an object pulled, 0 where it was to 1 all the way: an object that opens opens, any other comes toward the player. */
+  function setPull(object, progress) {
+    const { def, holder, opener } = object;
+    if (def.abilities.open) {
+      poseOpener(object, progress);
+      return;
+    }
+    const metres = (def.abilities.pull.distance ?? DEFAULTS.pullDistance) * progress;
+    holder.getWorldPosition(pullWorld);
+    pullWorld.set(camera.position.x - pullWorld.x, 0, camera.position.z - pullWorld.z);
+    if (pullWorld.lengthSq() < 1e-6) pullWorld.set(0, 0, 1);
+    pullWorld.normalize().multiplyScalar(metres);
+    holder.getWorldQuaternion(pullRotation).invert();
+    pullWorld.applyQuaternion(pullRotation);
+    const scale = scaleOf(def);
+    opener.position.set(pullWorld.x / scale[0], pullWorld.y / scale[1], pullWorld.z / scale[2]);
+  }
+
   /** Shows what a state change looks like. */
   function play(effect) {
     const object = current.built.objects.get(effect.id);
@@ -219,16 +284,30 @@ export function createSpace(options) {
         holder.visible = false;
         break;
       case 'open': {
-        const ability = def.abilities.open;
-        // A slide is in metres along the object's own axes, whatever its scale.
-        const scale = typeof def.scale === 'number' ? [def.scale, def.scale, def.scale] : def.scale ?? [1, 1, 1];
-        animate(`${def.id}:open`, OPEN_MS, (t) => {
-          const pose = openPose(ability, t);
-          opener.position.set(pose.offset[0] / scale[0], pose.offset[1] / scale[1], pose.offset[2] / scale[2]);
-          opener.quaternion.setFromAxisAngle(axis.fromArray(pose.axis), pose.angle);
-        });
+        // After a pull it is already part way open.
+        const from = effect.from ?? 0;
+        animations.delete(`${def.id}:pull`);
+        animate(`${def.id}:open`, OPEN_MS, (t) => poseOpener(object, from + (1 - from) * t));
         break;
       }
+      case 'twist': {
+        // Follows the wrist, one to one, so it replaces any turn still settling.
+        const { steps, axis: name = DEFAULTS.turnAxis } = def.abilities.turn;
+        animations.delete(`${def.id}:turn`);
+        turner.quaternion.setFromAxisAngle(axis.fromArray(AXES[name]), (-2 * Math.PI * effect.turns) / steps);
+        break;
+      }
+      case 'pulling':
+        animations.delete(`${def.id}:pull`);
+        setPull(object, effect.progress);
+        break;
+      case 'pull':
+        animations.delete(`${def.id}:pull`);
+        setPull(object, 1);
+        break;
+      case 'unpull':
+        animate(`${def.id}:pull`, PULL_BACK_MS, (t) => setPull(object, effect.from * (1 - t)));
+        break;
       case 'turn': {
         const { steps, axis: name = DEFAULTS.turnAxis } = def.abilities.turn;
         const turnAxis = new Vector3().fromArray(AXES[name]);
@@ -246,14 +325,25 @@ export function createSpace(options) {
     for (const { name, detail } of list) events.emit(name, detail);
   }
 
-  function onGesture(gesture) {
+  /**
+   * @param {string} gesture  tapped, held, used, released or lost, from hand:*, or lifted.
+   * @param {{ drag?: boolean, point?: { x: number, y: number } }} [detail]  A hold from a press that began on an object to twist or pull has `drag: true` and the press point: the object is the one under the point.
+   */
+  function onGesture(gesture, detail = {}) {
     if (!current || loading) return;
+    const { state } = current;
+    // A twist follows the wrist itself, so the wrist-turn "use" gesture does nothing to it.
+    if (gesture === 'used' && state.drag) return;
+    const touchDrag = gesture === 'held' && detail.drag === true && Number.isFinite(detail.point?.x) && Number.isFinite(detail.point?.y);
     let targetId = null;
     if (gesture !== 'lost' && gesture !== 'lifted') {
       placeCamera();
-      targetId = findTarget(readHand());
+      targetId = findTarget(readHand(), touchDrag ? detail.point : undefined);
     }
-    apply(handleGesture(current.state, gesture, targetId));
+    // Holding a dial or something to pull starts a twist or a pull, which the frame loop carries on.
+    if (gesture === 'held' && beginDrag(state, targetId, detail.drag === true ? 'touch' : 'hand')) return;
+    if (gesture === 'released' || gesture === 'lost' || gesture === 'lifted') apply(endDrag(state));
+    apply(handleGesture(state, gesture, targetId));
   }
 
   function frame(now) {
@@ -261,8 +351,13 @@ export function createSpace(options) {
     placeCamera();
     const handState = readHand();
     updateTargeting(handState);
-    if (!loading) apply(updateUse(current.state, { now, targetId: target, hand: handState }));
+    if (!loading) {
+      apply(updateUse(current.state, { now, targetId: target, hand: handState }));
+      // The pinch relaxing ends the hold, and with it a twist or a pull.
+      if (current?.state.drag) apply(current.state.hold ? updateDrag(current.state, dragInput(handState)) : endDrag(current.state));
+    }
     if (!current || !renderer) return;
+    updateHeld(now, handState);
     runAnimations(now);
     updateMarkers(now);
     placeAnchors();
@@ -369,7 +464,7 @@ export function createSpace(options) {
   }
 
   function listen() {
-    for (const gesture of ['tapped', 'held', 'used', 'released', 'lost']) subscribe(`hand:${gesture}`, () => onGesture(gesture));
+    for (const gesture of ['tapped', 'held', 'used', 'released', 'lost']) subscribe(`hand:${gesture}`, (detail) => onGesture(gesture, detail));
     subscribe('game:ended', () => {
       if (current) markEnded(current.state);
     });
@@ -488,6 +583,11 @@ export function createSpace(options) {
     getSceneId: () => current?.entry.id ?? null,
     getTarget: () => target,
     getHeld: () => current?.state.held ?? null,
+    getDragKindAt(point) {
+      if (!current || loading || !Number.isFinite(point?.x) || !Number.isFinite(point?.y)) return null;
+      placeCamera();
+      return dragKind(current.state, findTarget(readHand(), point));
+    },
     getBounds: () => (current ? { ...current.built.area } : null),
     addActor,
   };

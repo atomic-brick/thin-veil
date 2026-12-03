@@ -222,7 +222,17 @@ export async function startApp(options) {
 
   const report = createSessionReport({ events });
   const host = createHost(container);
-  const orientation = createOrientation({ events, settings, element: host });
+  const orientation = createOrientation({
+    events,
+    settings,
+    element: host,
+    // A press on a dial or something to pull drags that object, so it doesn't also look around.
+    shouldLook: (event) => {
+      const rect = host.getBoundingClientRect();
+      const point = { x: (event.clientX - rect.left) / (rect.width || 1), y: (event.clientY - rect.top) / (rect.height || 1) };
+      return space.getDragKindAt(point) === null;
+    },
+  });
   const calibration = createCalibration({ orientation, events });
   const movement = scene.walking === true
     ? createMovement({
@@ -247,6 +257,7 @@ export async function startApp(options) {
     emit: (name, detail) => events.emit(name, detail),
     getTarget: () => space.getTarget(),
     getHeld: () => space.getHeld(),
+    getDragKind: (point) => space.getDragKindAt(point),
   });
   const cameraHand = createHand({
     // The low-light tip is about the room's light, not the task, so it's a message, not a hint the report counts.
@@ -263,7 +274,9 @@ export async function startApp(options) {
   const hand = {
     getState() {
       const camera = cameraHand.getState();
-      return camera.visible && camera.point && Number.isFinite(camera.pinch) ? camera : pointerHand.getState();
+      const pointer = pointerHand.getState();
+      // A finger can still drag an object while the camera sees the hand.
+      return camera.visible && camera.point && Number.isFinite(camera.pinch) ? { ...camera, drag: pointer.drag } : pointer;
     },
     camera: cameraHand,
     pointer: pointerHand,

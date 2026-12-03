@@ -33,6 +33,7 @@ import {
  * @property {{ seated?: boolean }} [settings]  The player's settings. `seated` turns on seated play.
  * @property {HTMLElement} [element]  Where dragging looks around: the space's canvas. Without it, dragging works on the whole page, but touch-action isn't set, so phones may scroll instead.
  * @property {number} [smoothing=40]  The smoothing time constant in milliseconds. 0 turns smoothing off.
+ * @property {(event: PointerEvent) => boolean} [shouldLook]  Asked when a press starts. Return false when the press does something else, such as dragging an object, and the view stays still. Default: always look.
  */
 
 /**
@@ -56,7 +57,7 @@ import {
  * @returns {Orientation}
  */
 export function createOrientation(options = {}) {
-  const { events = null, settings = {}, element = null, smoothing = SMOOTHING_MS } = options;
+  const { events = null, settings = {}, element = null, smoothing = SMOOTHING_MS, shouldLook = null } = options;
 
   let seated = Boolean(settings.seated);
   let sensors = createSensors();
@@ -155,6 +156,8 @@ export function createOrientation(options = {}) {
   function onPointerDown(event) {
     if (pointerId !== null || !event.isPrimary) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
+    // A press on an object to twist or pull drags the object, not the view.
+    if (shouldLook && !shouldLook(event)) return;
     look = startDrag(look, event.clientX, event.clientY, mode());
     if (look.drag) pointerId = event.pointerId;
   }
