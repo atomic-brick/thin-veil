@@ -79,13 +79,18 @@ She is placed when the place and the one she leaves are out of view, so the way 
 
 **Caught.** When time runs out, the candle goes out, the view is black for 1 second, her face fills it for 1.5 seconds with a whisper, and then the ending shows. The face is drawn with CSS gradients, or is `assets/ghost.png` when that file is there. With calm mode or reduce motion, there is only a slow fade to black, with no face. `haunt.js` decides what and when, in plain functions that the tests run, and `main.js` does it.
 
+**The YOU DIED screen.** After her face, the end screen is a full-screen black screen with a faint dark-red glow and a little grain (gradients, no image). "YOU DIED" is in Creepster, blood red (a gradient from `#c1121f` at the top of the letters to `#8b0000` at the bottom), with four thin red drips with round drops that grow under the letters once, over about 2 seconds, in CSS only. Under it, smaller: "The candle burned out. She found you.", then the usual buttons (the two report downloads and Play again), with the session report below. It is the scene's own `endings.timeout` text, and `style.css` dresses it when `main.js` has put `study-caught` on the body, so the win ending is unchanged. No gore: text and drips only.
+- **Calm mode:** no "YOU DIED". The screen keeps the normal look and font, and `main.js` changes its words to "The candle burned out." The player can't lose in calm mode, since there is no countdown, so this is a safety net.
+- **Reduce motion** (the app's setting or the device's): the same red text and drips, already grown, with no animation.
+- **The font:** `assets/fonts/Creepster-Regular.ttf` (66 KB), loaded with `@font-face` from our own site, so the page's policy (`default-src 'self'`) already allows it. `main.js` asks for it when the page starts, so it is ready when the screen opens. If it can't load, the title is in Georgia. Its license is in `assets/fonts/OFL.txt`, next to it. The red on black is large text, so it meets the 3:1 contrast for large text (the brighter top of the letters is 3.4:1), not the 4.5:1 of body text.
+
 ## Files
 
 - `scene.js`: the whole study as plain data: the title, notice, calm mode, endings, the timer (300 seconds), the ghost, the room with its materials, furniture, lights, atmosphere and dust, the five objects and the sounds. A few small functions build the bookshelves and cobwebs. The result is still plain data.
 - `main.js`: the four puzzle rules, when each sound plays, the ghost's view, the haunting, the caught ending, the start screen's line of story and the candle timer.
 - `haunt.js`: what the haunting does, as plain functions of numbers (how dim the candle is at a distance, which heartbeat, when something odd happens, the plan for the caught ending).
 - `index.html` and `style.css`: the page and the theme.
-- `assets/`: the textures, the models, the sounds, and the script that makes the sounds. About 10 MB in all.
+- `assets/`: the textures, the models, the sounds, the ghost photo, the font in `fonts/`, and the script that makes the sounds. `npm run check` prints the size of the models, textures and sounds, which it keeps under 10 MB.
 
 ## Credits
 
@@ -105,5 +110,7 @@ All the textures and models are CC0 from [Poly Haven](https://polyhaven.com), do
 `GothicCabinet_01` was downloaded too, and left out: at real size (1.72 × 2.36 × 1.13 m) it doesn't fit a 4 × 4 m room with the door, the window, the bookshelves and the ghost's corner.
 
 Ghost figure: Pixabay, Pixabay Content License (`ghost.png`, resized and tinted for this app).
+
+Font: Creepster by Font Diner (Google Fonts), SIL Open Font License 1.1, in `assets/fonts/` with its `OFL.txt`. It is used only for "YOU DIED".
 
 The sounds are made by `assets/make-sounds.mjs` and need no credit.

@@ -164,7 +164,14 @@ function rules({ on, open, show, hide, endGame, playSound, stopSound, setLight, 
    * goes out and the view fades slowly to black, with nothing sudden.
    */
   function caught() {
-    const plan = caughtPlan({ calm: settings.calm === true, reduceMotion: reducedMotion(settings) });
+    const calm = settings.calm === true;
+    const still = reducedMotion(settings);
+    const plan = caughtPlan({ calm, reduceMotion: still });
+    // The end screen comes after the face. style.css dresses it from these classes: black, "YOU DIED" in blood red
+    // with drips, or, in calm mode, the plain screen with only a gentle line. With reduce motion the drips don't grow.
+    document.body.classList.add(calm ? 'study-caught-calm' : 'study-caught');
+    if (still) document.body.classList.add('study-caught-still');
+    if (calm) softenEnding();
     const dark = overlay('study-dark');
     let face = null;
     const actions = {
@@ -199,6 +206,22 @@ function rules({ on, open, show, hide, endGame, playSound, stopSound, setLight, 
   }
 }
 
+/**
+ * Calm mode's ending has no "YOU DIED". The scene's ending is that for everyone, so when the end screen opens, its
+ * title becomes "The candle burned out." and the second line goes. The screen keeps the normal font and look.
+ */
+function softenEnding() {
+  const watch = new MutationObserver(() => {
+    const screen = document.querySelector('.tv-ui-end');
+    if (!screen) return;
+    watch.disconnect();
+    const title = screen.querySelector('h2');
+    if (title) title.textContent = 'The candle burned out.';
+    screen.querySelector('h2 ~ p')?.remove();
+  });
+  watch.observe(document.body, { childList: true, subtree: true });
+}
+
 /** True when the app has a file at `path` that is an image. */
 async function hasImage(path) {
   try {
@@ -213,6 +236,10 @@ async function hasImage(path) {
 // scene.js is plain data and can't look for a file, so this is checked here, before the SDK starts.
 if (await hasImage(GHOST_PHOTO)) scene.addons.watcher.figure = { image: GHOST_PHOTO, height: GHOST_HEIGHT };
 state.photo = scene.addons.watcher.figure !== undefined;
+
+// The caught ending's font (Creepster, in style.css) is small, from this site, and loads now, so it is ready when the
+// end screen opens and doesn't show in another font first. If it can't load, the screen uses Georgia.
+document.fonts?.load('48px Creepster').catch(() => {});
 
 const app = await startApp({ scene, rules });
 

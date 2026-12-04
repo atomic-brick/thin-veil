@@ -84,7 +84,9 @@ export const layout = {
   calmMode: true,
   endings: {
     win: { title: 'You escaped', text: 'The key turns, the door gives, and you step out into the night. Behind you, very faintly, the music box begins to play again.' },
-    timeout: { title: "Time's up", text: 'The candle gutters out. In the dark, something cold settles beside you, and at last the song stops.' },
+    // Being caught: main.js and style.css show this on a black screen, in the Creepster font with blood-red drips
+    // (calm mode: just the second line, in the normal font, with no title).
+    timeout: { title: 'YOU DIED', text: 'The candle burned out. She found you.' },
     delaySeconds: 2.5,
   },
   addons: {

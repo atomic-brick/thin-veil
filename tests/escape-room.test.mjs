@@ -383,13 +383,11 @@ test('the aiming labels read naturally, and the locked door says what it needs',
 
 test('the endings tell a short story for escaping and for being caught, and wait 2.5 seconds', () => {
   assert.equal(scene.endings.win.title, 'You escaped');
-  assert.equal(scene.endings.timeout.title, "Time's up");
-  for (const result of ['win', 'timeout']) {
-    const { text } = scene.endings[result];
-    assert.ok(text.length > 60 && text.length < 200, `the ${result} line is a sentence or two, not ${text.length} characters`);
-  }
-  assert.match(scene.endings.win.text, /door/);
-  assert.match(scene.endings.timeout.text, /candle/);
+  assert.equal(scene.endings.timeout.title, 'YOU DIED', 'being caught shows YOU DIED (main.js and style.css dress it, and calm mode softens it)');
+  const win = scene.endings.win.text;
+  assert.ok(win.length > 60 && win.length < 200, `the win line is a sentence or two, not ${win.length} characters`);
+  assert.equal(scene.endings.timeout.text, 'The candle burned out. She found you.');
+  assert.match(win, /door/);
   assert.equal(scene.endings.delaySeconds, 2.5);
   assert.deepEqual(Object.keys(scene.endings).sort(), ['delaySeconds', 'timeout', 'win']);
 });
@@ -415,7 +413,10 @@ test('style.css sets the SDK\'s variables with readable colors, serif headings a
     assert.ok(contrast(variable(text), variable(background)) >= 4.5, `${text} on ${background}: ${contrast(variable(text), variable(background)).toFixed(1)}:1`);
   }
   assert.match(css, /\.tv-ui-screen h2,[^{]*\{[^}]*font-family: Georgia/);
-  assert.doesNotMatch(css, /@font-face|url\(|@import/, 'no web fonts, images or imports');
+  assert.doesNotMatch(css, /@import/, 'no imports');
+  assert.equal((css.match(/@font-face/g) ?? []).length, 1, 'one web font: Creepster, for the caught ending only');
+  assert.equal((css.match(/url\(/g) ?? []).length, 1, 'and that is the only file the stylesheet names');
+  assert.match(css, /\.tv-ui-screen h2,[^{]*\{[^}]*font-family: Georgia/, 'the screens\' headings stay in Georgia');
   assert.match(css, /text-shadow/);
   assert.match(css, /--study-candle/);
   assert.match(css, /prefers-reduced-motion: reduce\) \{\s*html \.tv-timer::after \{\s*animation: none/);
