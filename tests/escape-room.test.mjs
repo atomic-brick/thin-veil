@@ -130,14 +130,14 @@ test('the candle, the music box and the drawer rest on the table\'s top, inside 
     assert.ok(Math.abs(item.position[1] - item.size[1] / 2 - top) < 0.005, `${id} sits on the table top`);
     assert.ok(inside(item.position, item.size), `${id} is inside the table's edges`);
   }
-  const flame = study.room.furniture.find((piece) => piece.glow && piece.position[0] === -1.6 && piece.position[1] < 1);
-  assert.ok(flame && flame.position[1] > top, 'the flame is above the table');
+  const flame = object('candle-flame');
+  assert.ok(flame.position[1] > top, 'the flame is above the table');
   assert.ok(Math.abs(study.lights.find((light) => light.type === 'point').position[1] - flame.position[1] - 0.08) < 0.01, 'and the candle light is just above it');
 });
 
 test('the mirror hangs where the candle shows in it, seen from the middle of the room', () => {
   const mirror = model('ornate_mirror_01');
-  const flame = study.room.furniture.find((piece) => piece.glow && piece.position[0] === -1.6 && piece.position[1] < 1);
+  const flame = object('candle-flame');
   const wallX = -study.room.size[0] / 2;
   // The candle's image is as far behind the wall as the candle is in front. The line from the eyes to it crosses the wall at t.
   const eye = [0, 1.5, 0];
@@ -187,8 +187,8 @@ test('the app is played standing still, with every object in reach', () => {
   }
 });
 
-test('the five objects are coloured built-in shapes', () => {
-  assert.deepEqual(study.objects.map((item) => item.id), ['ghost-halo', 'portrait-plaque', 'music-box', 'desk-drawer', 'brass-key', 'study-door']);
+test('the objects are coloured built-in shapes: the five to play with, and three that belong to the haunting', () => {
+  assert.deepEqual(study.objects.map((item) => item.id), ['ghost-halo', 'candle-flame', 'fallen-book', 'portrait-plaque', 'music-box', 'desk-drawer', 'brass-key', 'study-door']);
   for (const item of study.objects) {
     assert.ok(item.shape, `${item.id} should be a built-in shape`);
     assert.match(item.color, /^#[0-9a-f]{6}$/i, `${item.id} should have a color`);
@@ -234,7 +234,7 @@ test('the study door is locked, accepts the brass key, and slides open', () => {
 
 test('the title, notice and calm mode are set', () => {
   assert.equal(scene.title, 'The Silent Study');
-  assert.equal(scene.notice, 'Contains a ghost, darkness and a countdown. No gore and no jump scares.');
+  assert.equal(scene.notice, 'Contains a ghost, darkness and a countdown. One sudden scare if you are caught. Calm mode turns it off.');
   assert.equal(scene.calmMode, true);
 });
 
@@ -248,7 +248,7 @@ test('the watcher addon is on, with a ghost in the far corner opposite the door'
   assert.deepEqual(problems, [], problems.map(({ where, message }) => `${where}: ${message}`).join('\n'));
   const checked = checkWatcherSettings(settings);
   assert.equal(checked.turnToPlayer, true, 'she turns slowly to face the player');
-  assert.deepEqual(checked.approach, { seconds: 2 }, 'she glides to the player over 2 seconds');
+  assert.equal(checked.approach, null, 'no glide to the player: main.js catches them with the candle and her face');
   const [x, y, z] = checked.position;
   assert.ok(z > 1 && Math.abs(x) > 1 && y === 0, 'she stands in a back corner, behind the player, who faces the door at -z');
   assert.ok(Math.hypot(x, z) < 3, 'the corner is inside the 4 × 4 m room');
@@ -285,7 +285,7 @@ test('the ghost is half see-through, floats and flickers when seen, with long ha
   assert.equal(ghost.figure, null, 'the photo is added by main.js, only when assets/ghost.png exists');
 });
 
-test('the ghost-halo is one soft cold blue sprite in her corner, that can\'t be targeted, and main.js hides it when she leaves', () => {
+test('the ghost-halo is one soft cold blue sprite in her corner, that can\'t be targeted, shows while she stands there, and is gone when she moves on', () => {
   const halo = object('ghost-halo');
   const ghost = scene.addons.watcher;
   assert.ok(Math.hypot(halo.position[0] - ghost.position[0], halo.position[2] - ghost.position[2]) < 0.1, 'in her corner');
@@ -294,8 +294,9 @@ test('the ghost-halo is one soft cold blue sprite in her corner, that can\'t be 
   const [red, green, blue] = [1, 3, 5].map((k) => parseInt(halo.glow.color.slice(k, k + 2), 16));
   assert.ok(blue > green && green > red, 'cold blue');
   assert.ok(halo.glow.size <= 1.2 && Math.max(...halo.size) <= 0.05, 'a soft sprite, not a visible object');
+  assert.equal(halo.hidden, true, 'hidden until she stands in her corner');
   const main = readFileSync(new URL('main.js', root), 'utf8');
-  assert.match(main, /result === 'timeout' && !settings\.calm\) hide\('ghost-halo'\)/);
+  assert.match(main, /on\('watcher:stage'.*\n\s*if \(mode === 'room' && stage === 1\) show\('ghost-halo'\);\n\s*else hide\('ghost-halo'\);/);
 });
 
 test('main.js uses the photo ghost only when assets/ghost.png is a real image', () => {
@@ -315,17 +316,22 @@ test('main.js gives the ghost the player\'s view, for her flicker', () => {
 
 test('every sound has a caption, a .wav file in assets/, and a place to come from or a reason to play', () => {
   const ids = study.sounds.map((sound) => sound.id);
-  assert.deepEqual(ids, ['room-tone', 'candle-crackle', 'music-box', 'drawer-creak', 'key-clink', 'door-unlock', 'whisper', 'heartbeat']);
+  assert.deepEqual(ids, [
+    'room-tone', 'candle-crackle', 'music-box', 'drawer-creak', 'key-clink', 'door-unlock', 'whisper', 'breath', 'heartbeat', 'heartbeat-fast',
+    'music-box-notes', 'book-thud', 'caught-whisper',
+  ]);
   let bytes = 0;
   for (const sound of study.sounds) {
     assert.match(sound.caption, /^[A-Z].{8,}$/, `${sound.id} needs a real caption`);
     assert.match(sound.file, /^assets\/[a-z-]+\.wav$/);
     assert.ok(existsSync(new URL(sound.file, root)), `${sound.file} exists: run node apps/escape-room/assets/make-sounds.mjs`);
     bytes += statSync(new URL(sound.file, root)).size;
-    if (sound.at) assert.ok(object(sound.at), `${sound.id} comes from "${sound.at}", which should be an object`);
+    if (sound.at) assert.ok(sound.at === 'watcher' || object(sound.at), `${sound.id} comes from "${sound.at}", which should be an object, or the watcher`);
   }
   assert.ok(bytes < 2 * 1024 * 1024, `${(bytes / 1024 / 1024).toFixed(2)} MB of sound, under 2 MB`);
-  assert.deepEqual(study.sounds.filter((sound) => sound.loop).map((sound) => sound.id), ['room-tone', 'candle-crackle', 'heartbeat']);
+  assert.deepEqual(study.sounds.filter((sound) => sound.loop).map((sound) => sound.id), ['room-tone', 'candle-crackle', 'breath', 'heartbeat', 'heartbeat-fast']);
+  // Her whisper and her breath come from her, in 3D.
+  assert.deepEqual(study.sounds.filter((sound) => sound.at === 'watcher').map((sound) => sound.id), ['whisper', 'breath']);
   assert.deepEqual(study.sounds.filter((sound) => sound.autoplay).map((sound) => sound.id), ['room-tone', 'candle-crackle']);
 });
 
@@ -344,12 +350,13 @@ test('main.js plays every sound that doesn\'t start with the scene, and the hear
   for (const sound of study.sounds.filter((item) => !item.autoplay)) {
     assert.match(main, new RegExp(`playSound\\('${sound.id}'\\)`), `main.js should play ${sound.id}`);
   }
-  assert.match(main, /stopSound\('heartbeat'\)/);
+  assert.match(main, /stopSound\(was === 'fast' \? 'heartbeat-fast' : 'heartbeat'\)/, 'the heartbeat loops are stopped when they change, and with the game');
+  assert.match(main, /on\('game:ended'[^]*setBeat\('off'\)/);
 });
 
 test('the music box, drawer, key and door have a faint glow, so they can be found in the dark; the brass plaque has none', () => {
   assert.equal(object('portrait-plaque').glow, undefined, 'the plaque is a brass plate, and shows in the candlelight');
-  for (const item of study.objects.filter((entry) => !['portrait-plaque', 'ghost-halo'].includes(entry.id))) {
+  for (const item of study.objects.filter((entry) => ['music-box', 'desk-drawer', 'brass-key', 'study-door'].includes(entry.id))) {
     assert.ok(item.glow, `${item.id} has a glow`);
     assert.ok(item.glow.size <= 0.5, `${item.id}'s glow is small`);
     const [red, green, blue] = [1, 3, 5].map((k) => parseInt(item.glow.color.slice(k, k + 2), 16));
@@ -424,5 +431,5 @@ test('the start screen gets one line of story and the content notice', () => {
   const story = main.match(/const STORY = '([^']+)'/)?.[1];
   assert.ok(story && story.split(/[.!?]\s/).length === 1, 'one sentence of story');
   assert.match(main, /story\.className = 'study-story'/);
-  assert.equal(scene.notice, 'Contains a ghost, darkness and a countdown. No gore and no jump scares.');
+  assert.equal(scene.notice, 'Contains a ghost, darkness and a countdown. One sudden scare if you are caught. Calm mode turns it off.');
 });

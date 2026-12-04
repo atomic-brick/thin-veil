@@ -256,27 +256,31 @@ function doorUnlock() {
   return finish(out, 0.7);
 }
 
-/** Breath and a few soft syllables, too quiet to make out. */
-function whisper() {
-  const rand = random(67);
-  const seconds = 2.6;
+/** Breath and a few soft syllables, too quiet to make out. `syllables` are [centre, width, gain] in seconds. */
+function whisperOf(seed, seconds, syllables, peak) {
+  const rand = random(seed);
   const voiced = bandPass(noise(seconds, rand), (t) => 1700 + 1300 * Math.sin(TAU * 0.8 * t + 1), 3);
   const breath = highPass(lowPass(noise(seconds, rand), 6000), 3000);
   const out = silence(seconds);
-  const syllables = [[0.5, 0.2, 1], [1.1, 0.14, 0.7], [1.75, 0.3, 0.9]];
   for (let i = 0; i < out.length; i++) {
     const t = i / RATE;
     let envelope = 0.04;
     for (const [centre, width, gain] of syllables) envelope += gain * Math.exp(-(((t - centre) / width) ** 2));
     out[i] = (voiced[i] * 1.4 + breath[i] * 0.5) * envelope;
   }
-  return finish(out, 0.45);
+  return finish(out, peak);
 }
 
-/** A slow heartbeat, lub-dub. Loops: one beat takes 0.8 seconds. */
-function heartbeat() {
-  const out = silence(0.8);
-  for (const [seconds, low, high, gain] of [[0, 45, 80, 1], [0.27, 52, 95, 0.7]]) {
+/** A whisper from the dark, behind you. Comes from her, in 3D. */
+const whisper = () => whisperOf(67, 2.6, [[0.5, 0.2, 1], [1.1, 0.14, 0.7], [1.75, 0.3, 0.9]], 0.45);
+
+/** A closer, longer whisper, for the moment she has you. */
+const caughtWhisper = () => whisperOf(71, 1.6, [[0.25, 0.14, 1], [0.7, 0.12, 0.8], [1.1, 0.2, 1]], 0.7);
+
+/** A heartbeat, lub-dub, that loops: one beat takes `period` seconds, and the second thump comes `gap` seconds after the first. */
+function beat(period, gap) {
+  const out = silence(period);
+  for (const [seconds, low, high, gain] of [[0, 45, 80, 1], [gap, 52, 95, 0.7]]) {
     const thump = silence(0.3);
     for (let i = 0; i < thump.length; i++) {
       const t = i / RATE;
@@ -285,6 +289,51 @@ function heartbeat() {
     mixIn(out, thump, seconds, gain);
   }
   return finish(out, 0.85, { edges: false });
+}
+
+/** A slow heartbeat. Loops: one beat takes 0.8 seconds. */
+const heartbeat = () => beat(0.8, 0.27);
+
+/** A fast heartbeat, for when she is near. Loops: one beat takes 0.5 seconds. */
+const heartbeatFast = () => beat(0.5, 0.17);
+
+/** Slow breathing, in and out, close by. Loops: the breath dies away to nothing at both ends. */
+function breath() {
+  const rand = random(83);
+  const seconds = 3.2;
+  const air = bandPass(noise(seconds, rand), (t) => 900 + 500 * Math.sin(TAU * 0.31 * t), 1.8);
+  const out = silence(seconds);
+  for (let i = 0; i < out.length; i++) {
+    const t = i / RATE;
+    // In from 0.1 to 1.3 seconds, out from 1.7 to 3.1.
+    const inhale = t > 0.1 && t < 1.3 ? Math.sin((Math.PI * (t - 0.1)) / 1.2) ** 2 : 0;
+    const exhale = t > 1.7 && t < 3.1 ? 0.8 * Math.sin((Math.PI * (t - 1.7)) / 1.4) ** 2 : 0;
+    out[i] = air[i] * (inhale + exhale);
+  }
+  return finish(out, 0.5, { edges: false });
+}
+
+/** Three notes of the music box, by themselves, a little wrong. */
+function musicBoxNotes() {
+  const rand = random(97);
+  const out = silence(4);
+  // B, C and F sharp above: a half step, then a tritone.
+  [[2, 0], [3, 0.6], [8, 1.3]].forEach(([semitones, seconds]) => mixIn(out, bell(440 * 2 ** (semitones / 12), 2.4, rand), seconds, 0.8));
+  return finish(out, 0.55);
+}
+
+/** A book hitting a wooden floor: a low knock and a short slap. */
+function bookThud() {
+  const rand = random(101);
+  const out = silence(0.8);
+  for (let i = 0; i < out.length; i++) {
+    const t = i / RATE;
+    out[i] = Math.sin(TAU * (38 + 50 * Math.exp(-t * 22)) * t) * Math.exp(-t * 9) * Math.min(1, t / 0.004);
+  }
+  const slap = lowPass(noise(0.08, rand), 700);
+  for (let i = 0; i < slap.length; i++) slap[i] *= Math.exp((-i / RATE) * 60);
+  mixIn(out, slap, 0, 0.6);
+  return finish(out, 0.8);
 }
 
 const sounds = {
@@ -296,6 +345,11 @@ const sounds = {
   'door-unlock': doorUnlock,
   whisper,
   heartbeat,
+  'heartbeat-fast': heartbeatFast,
+  breath,
+  'music-box-notes': musicBoxNotes,
+  'book-thud': bookThud,
+  'caught-whisper': caughtWhisper,
 };
 
 let total = 0;

@@ -151,6 +151,38 @@ test('the mirror stands her reflection where `stands` says', () => {
   assert.ok(pose.reflection.opacity > 0, 'and the line from the eyes to it crosses the glass');
 });
 
+test('start tells the app watcher:stage { stage, mode } when she is placed, once for each change', async () => {
+  const saved = { requestAnimationFrame: globalThis.requestAnimationFrame, cancelAnimationFrame: globalThis.cancelAnimationFrame };
+  const callbacks = [];
+  globalThis.requestAnimationFrame = (callback) => callbacks.push(callback);
+  globalThis.cancelAnimationFrame = () => {};
+  try {
+    const handlers = {};
+    const emitted = [];
+    const sdk = {
+      events: { on: (name, fn) => { handlers[name] = fn; return () => {}; }, emit: (name, detail) => emitted.push({ name, detail }) },
+      space: { addActor: async () => ({ setPose() {}, remove() {} }) },
+      settings: { reduceMotion: false, calm: false },
+      scene: { addons: { timer: { seconds: 300 } } },
+      orientation: { getRotation: () => ahead },
+    };
+    const watcher = await start(sdk, { position: home, parts, mirror: mirrorSettings, moveWhenUnseen: true, stages: [{ at: 240, position: 'mirror' }, { at: 180, position: 'corner' }] });
+    handlers['calibration:completed']();
+    // Her count started at the calibration, which was just now, so the frames count on from here.
+    const base = performance.now();
+    callbacks.shift()(base + 1000);
+    callbacks.shift()(base + 61_000);
+    callbacks.shift()(base + 62_000);
+    callbacks.shift()(base + 121_000);
+    callbacks.shift()(base + 122_000);
+    const stages = emitted.filter(({ name }) => name === 'watcher:stage').map(({ detail }) => detail);
+    assert.deepEqual(stages, [{ stage: 0, mode: 'mirror' }, { stage: 1, mode: 'room' }], 'one event for each change');
+    watcher.stop();
+  } finally {
+    Object.assign(globalThis, saved);
+  }
+});
+
 /** The page's frame loop, so web.js runs in Node. */
 function withFrames(run) {
   const saved = { requestAnimationFrame: globalThis.requestAnimationFrame, cancelAnimationFrame: globalThis.cancelAnimationFrame };

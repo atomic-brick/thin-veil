@@ -105,6 +105,10 @@ watcher: {
 
 Her figure has the id `'watcher'`, so a sound in `scene.js` with `at: 'watcher'` comes from her, wherever she is, and follows her (see "Actors" in `sdk/space/README.md`): a whisper that you hear on the side where she stands, louder as she nears. The caption shows when it plays, as for every sound. The addon plays no sound itself.
 
+## Stage events
+
+`watcher:stage { stage, mode }` goes out when she is placed at a new stage, or comes into the room or leaves it: `stage` is the index of the stage she is at (−1 before the first), and `mode` is `'room'`, `'mirror'` or `'hidden'`. An app uses it to switch other things with her, such as a glow in her corner.
+
 ## Distance
 
 While she is in the room (not hidden, and not only in the mirror), the addon emits `watcher:distance { metres }` four times a second (every 250 ms): how far she is from the player along the floor, to the centimetre, from where she stands, not counting her bob. An app can use it to dim a light with `setLight`, speed up a heartbeat, and so on.

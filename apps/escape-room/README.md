@@ -1,8 +1,8 @@
 # Escape room
 
-The Silent Study, the first app built on ThinVeil. The player calibrates in the middle of their real room and stands in a virtual Victorian study at night, lit by one candle and a little moonlight. They solve a short puzzle chain and escape through the door before the candle burns out, in 5 minutes. A ghost watches from a corner, and if time runs out, she glides to the player over 2 seconds, with no jump scare. It's played standing still.
+The Silent Study, the first app built on ThinVeil. The player calibrates in the middle of their real room and stands in a virtual Victorian study at night, lit by one candle and a little moonlight. They solve a short puzzle chain and escape through the door before the candle burns out, in 5 minutes. A ghost comes closer as time runs out, and if it does, she catches the player in a short, sudden scene. It's played standing still.
 
-The start screen shows one line of story, the content notice ("Contains a ghost, darkness and a countdown. No gore and no jump scares.") and offers calm mode. In calm mode there's no countdown, so the player can't lose, the ghost stays in her corner, and she doesn't flicker.
+The start screen shows one line of story, the content notice ("Contains a ghost, darkness and a countdown. One sudden scare if you are caught. Calm mode turns it off.") and offers calm mode. In calm mode there's no countdown, so the player can't lose and nothing sudden can happen: the ghost stops at her corner and doesn't flicker, and there is no breath, no whisper from her, and no odd happenings. There is still no gore.
 
 ## How to play
 
@@ -32,7 +32,7 @@ The walls are a worn wallpaper, the floor is old wooden boards and the ceiling i
 
 The room uses photographed textures and models from Poly Haven (CC0), and the SDK's built-in shapes for the rest. The files are in `assets/`, and `tools/polyhaven.mjs` downloaded them (see `tools/README.md`).
 - **Light:** the candle on the desk is the main light (a point light that flickers by 0.25 and casts the scene's one shadow, with a glow on the flame). A faint cold blue spot comes from the window. The fog is dark blue-grey, the vignette is 0.6, and film grain is on. Dust drifts through the candlelight. Reduce motion makes the light steady and turns the grain off.
-- **The ghost:** a pale woman with long dark hair and a long dress, made of shapes. She is half see-through (opacity 0.5), floats slowly up and down, and flickers while you look straight at her. These are the watcher addon's `opacity`, `bob` and `flickerWhenSeen` settings in `scene.js`. Reduce motion turns the float and the flicker off, and calm mode turns the flicker off. `main.js` hands her the player's view with `app.addons.watcher.setOrientation(app.orientation)`. Her soft cold blue glow is one halo sprite, the `ghost-halo` object in her corner (the SDK's own `glow`), which `main.js` hides when she leaves the corner to glide to the player.
+- **The ghost:** a pale woman with long dark hair and a long dress, made of shapes. She is half see-through (opacity 0.5), floats slowly up and down, and flickers while you look straight at her. These are the watcher addon's `opacity`, `bob` and `flickerWhenSeen` settings in `scene.js`. Reduce motion turns the float and the flicker off, and calm mode turns the flicker off. `main.js` hands her the player's view with `app.addons.watcher.setOrientation(app.orientation)`, which she needs to know when she is looked at. Her soft cold blue glow is one halo sprite, the `ghost-halo` object in her corner (the SDK's own `glow`), which `main.js` shows while she stands in the corner and hides when she moves on. See [The haunting](#the-haunting) for where she is, and when.
 - **A photo ghost, when there is one:** put a cut-out photo of a ghost at `assets/ghost.png` (a PNG with a see-through background). When `main.js` finds that file, it adds `figure: { image: 'assets/ghost.png', height: 1.65 }` to the watcher's settings, and she becomes the photo: a plane that always faces you, unlit but fogged, with a slight cold tint. The shapes stay in `scene.js` to fall back on. The space draws it as a textured plane with alpha (see "Actors" in `sdk/space/README.md`). If the image can't be loaded, the shapes show and the console has a warning.
 - **The screens:** `style.css` sets the SDK's CSS variables for near-black surfaces, warm parchment text and a candle-gold accent, with Georgia headings and a soft text shadow. No web fonts. The timer is a candle that burns down with the time left: `main.js` sets `--study-candle` on it, and `style.css` draws the wax and the flame. The flame sways slowly, and stays still with reduce motion.
 - **Story lines:** one on the start screen, set by `main.js`, and one for each ending, in `scene.js`.
@@ -49,15 +49,41 @@ Every sound has a caption in `scene.js`, so the app works with sound off.
 | `drawer-creak.wav` | When the drawer opens | The drawer creaks open |
 | `key-clink.wav` | When the key is picked up | A key clinks |
 | `door-unlock.wav` | When the door takes the key | A lock turns, and the door unlocks |
-| `whisper.wav` | Once, when the ghost comes within 1.5 m | A whisper, close behind you |
+| `whisper.wav` | Once, when the ghost comes within 1.5 m. It comes from her, in 3D | A whisper, close behind you |
+| `breath.wav` | Loops while she is within 3.5 m (until she is over 4.2 m). It comes from her, in 3D | Slow breathing, very close |
 | `heartbeat.wav` | Loops in the last 60 seconds | A heartbeat, slow and loud |
+| `heartbeat-fast.wav` | Replaces the slow heartbeat while she is within 3 m (until she is over 3.4 m) | Your heartbeat, fast |
+| `music-box-notes.wav` | Now and then, by itself | The music box plays three notes by itself |
+| `book-thud.wav` | When the book lands | A book thuds to the floor |
+| `caught-whisper.wav` | When her face fills the view | A whisper in your ear |
 
-`assets/make-sounds.mjs` makes them: mono, 22,050 Hz, 16-bit `.wav` files from sine waves and seeded noise, about 1.3 MB in all. They're our own work, so there's nothing to credit. To make them again, run `node apps/escape-room/assets/make-sounds.mjs` from the repo folder. It makes the same files every time.
+`assets/make-sounds.mjs` makes them: mono, 22,050 Hz, 16-bit `.wav` files from sine waves and seeded noise, about 1.7 MB in all. They're our own work, so there's nothing to credit. To make them again, run `node apps/escape-room/assets/make-sounds.mjs` from the repo folder. It makes the same files every time.
+
+## The haunting
+
+She is the watcher addon, with `moveWhenUnseen`, `jerkyMotion`, `stages` and a `mirror` set in `scene.js`. She only moves while you aren't looking at her (more than 50° off where you look), and freezes, facing you, when you do. With the timer at 5:00:
+
+| Time left | Where she is |
+|---|---|
+| 5:00 to 4:01 | Nowhere |
+| 4:00 | Only in the mirror: her reflection is in the glass, and she isn't in the room |
+| 3:00 | In her far corner (and the mirror shows her too) |
+| 1:30 | Inside the room, 1.5 m from you |
+| The last 30 s | 1.2 m behind you |
+
+She is placed when the place and the one she leaves are out of view, so the way to see her is the mirror, and the way to meet her is to turn around too late. The reflection is not a real reflection: a second copy of her is drawn at the mirror image of her, over the scene, when you could see her in the glass from where you stand.
+
+**As she nears** (all of it off in calm mode): from 4 m the candle dims, down to 40 percent, and flickers harder (the `candle` light, set with `setLight`). Under 3.5 m you hear her breath, from her. Under 3 m the heartbeat is the fast one, and on a phone that can vibrate, it pulses on each beat (not with Vibration off or reduce motion on). Within 1.5 m she whispers once.
+
+**By themselves**, every 18 to 40 seconds once she is in the room: the music box plays three notes, or a book slides off the shelf and thuds to the floor (once).
+
+**Caught.** When time runs out, the candle goes out, the view is black for 1 second, her face fills it for 1.5 seconds with a whisper, and then the ending shows. The face is drawn with CSS gradients, or is `assets/ghost.png` when that file is there. With calm mode or reduce motion, there is only a slow fade to black, with no face. `haunt.js` decides what and when, in plain functions that the tests run, and `main.js` does it.
 
 ## Files
 
 - `scene.js`: the whole study as plain data: the title, notice, calm mode, endings, the timer (300 seconds), the ghost, the room with its materials, furniture, lights, atmosphere and dust, the five objects and the sounds. A few small functions build the bookshelves and cobwebs. The result is still plain data.
-- `main.js`: the four puzzle rules, when each sound plays, the ghost's view, the start screen's line of story and the candle timer.
+- `main.js`: the four puzzle rules, when each sound plays, the ghost's view, the haunting, the caught ending, the start screen's line of story and the candle timer.
+- `haunt.js`: what the haunting does, as plain functions of numbers (how dim the candle is at a distance, which heartbeat, when something odd happens, the plan for the caught ending).
 - `index.html` and `style.css`: the page and the theme.
 - `assets/`: the textures, the models, the sounds, and the script that makes the sounds. About 10 MB in all.
 

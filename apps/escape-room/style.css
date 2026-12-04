@@ -190,3 +190,61 @@ html .tv-timer-low::before {
 html:has(.tv-ui-reduce-motion) .tv-timer::after {
   animation: none;
 }
+
+/* The ending when she catches you (main.js). A black layer over the room, under the screens. With calm mode or
+   reduce motion it fades in slowly, and the face never shows. Otherwise it's black at once for a second, and then
+   her face fills the view for a second and a half, which grows a little. It happens once: nothing flashes. */
+.study-dark,
+.study-face {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.study-dark {
+  background: #000;
+  opacity: 0;
+}
+
+.study-dark-slow {
+  transition: opacity 1.5s ease;
+}
+
+.study-dark-on {
+  opacity: 1;
+}
+
+/* Her face, drawn with gradients: dark hair around a pale oval, hollow eyes and an open mouth. */
+.study-face {
+  z-index: 6;
+  opacity: 0;
+  background:
+    radial-gradient(ellipse 4.5% 6.5% at 41% 43%, #000 0 55%, transparent 100%),
+    radial-gradient(ellipse 4.5% 6.5% at 59% 43%, #000 0 55%, transparent 100%),
+    radial-gradient(ellipse 3.5% 9% at 50% 68%, #000 0 50%, transparent 100%),
+    radial-gradient(ellipse 30% 47% at 50% 50%, #e9e6ee 0 50%, #b4b0c0 78%, transparent 100%),
+    radial-gradient(ellipse 52% 72% at 50% 46%, transparent 0 38%, #0b0b10 78%),
+    #000;
+  animation: study-face-grow 1.5s linear forwards;
+  animation-play-state: paused;
+}
+
+.study-face-photo {
+  background: var(--study-face-photo) center / contain no-repeat, #000;
+}
+
+.study-face-on {
+  opacity: 1;
+  animation-play-state: running;
+}
+
+@keyframes study-face-grow {
+  from {
+    transform: scale(1);
+  }
+
+  to {
+    transform: scale(1.15);
+  }
+}

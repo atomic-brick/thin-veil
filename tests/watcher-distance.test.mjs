@@ -74,6 +74,7 @@ test('start tells the app watcher:distance { metres }', async () => {
     const distances = emitted.filter(({ name }) => name === 'watcher:distance');
     assert.ok(distances.length >= 3 && distances.length <= 5, `${distances.length} in about a second`);
     assert.deepEqual(distances[0].detail, { metres: 1 });
+    assert.equal(emitted.filter(({ name }) => name === 'watcher:stage').length, 0, 'without stages she is in the room from the start, so there is no change to tell');
     watcher.stop();
   } finally {
     Object.assign(globalThis, saved);

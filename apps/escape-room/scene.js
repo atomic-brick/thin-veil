@@ -75,7 +75,7 @@ function cobweb(position, yaw) {
 /** @type {import('../../sdk/space/core/scene-format.js').SceneFile} */
 export const scene = {
   title: 'The Silent Study',
-  notice: 'Contains a ghost, darkness and a countdown. No gore and no jump scares.',
+  notice: 'Contains a ghost, darkness and a countdown. One sudden scare if you are caught. Calm mode turns it off.',
   calmMode: true,
   endings: {
     win: { title: 'You escaped', text: 'The key turns, the door gives, and you step out into the night. Behind you, very faintly, the music box begins to play again.' },
@@ -84,22 +84,36 @@ export const scene = {
   },
   addons: {
     timer: { seconds: 300 },
-    // The ghost: a pale woman with long dark hair and a long dress, in the far corner
-    // opposite the door. She is half see-through, floats slowly up and down, and flickers
-    // while the player looks straight at her (main.js gives her the player's view). Her cold
-    // blue glow is the 'ghost-halo' object below. She turns slowly to face the player. When
-    // time runs out, she glides to the player over 2 seconds. In calm mode she stays in her
-    // corner and doesn't flicker. Reduce motion stops the float and the flicker. Her front
-    // is +z. When assets/ghost.png is there, main.js adds `figure` to these settings, and
-    // she becomes that cut-out photo, with these shapes as what to show if the space can't
-    // show a photo.
+    // The ghost: a pale woman with long dark hair and a long dress. She is half see-through,
+    // floats slowly up and down, and flickers while the player looks straight at her (main.js
+    // gives her the player's view). She only moves while the player isn't looking at her, and
+    // freezes, facing them, when they do. She is hidden until 4:00 is left. Then she is placed
+    // at each stage as time runs down, when the player isn't looking: at 4:00 only in the mirror
+    // (her reflection is in the glass, and she isn't in the room), at 3:00 in her far corner, at
+    // 1:30 inside the room, and in the last 30 s 1.2 m behind the player. Calm mode stops at the
+    // corner (the stages with calm: false are skipped). There is no glide to the player at the end:
+    // main.js has the candle go out, and her face fill the view. Her glow is the 'ghost-halo' object
+    // below, and her whisper and breath are sounds `at: 'watcher'`, which come from her. Reduce motion
+    // stops the float and the flicker. Her front is +z. When assets/ghost.png is there, main.js adds
+    // `figure` to these settings, and she becomes that cut-out photo, with these shapes as what to
+    // show if the photo can't be drawn.
     watcher: {
       position: [1.4, 0, 1.5],
       turnToPlayer: true,
-      approach: { seconds: 2 },
+      approach: false,
+      moveWhenUnseen: true,
+      jerkyMotion: true,
       opacity: 0.5,
       bob: { height: 0.1, speed: 0.2 },
       flickerWhenSeen: true,
+      // The glass of the mirror on the left wall (the model's frame is wider), facing +x. Her reflection stands at her corner.
+      mirror: { position: [-1.98, 1, 0.55], facing: [1, 0], size: [0.36, 0.6] },
+      stages: [
+        { at: 240, position: 'mirror' },
+        { at: 180, position: 'corner' },
+        { at: 90, position: [1.1, 0, 1], calm: false },
+        { at: 30, position: 'behind', calm: false },
+      ],
       parts: [
         // The dress: a wide hem, a narrower skirt, and a bodice.
         { shape: 'cylinder', size: [0.64, 0.5, 0.56], position: [0, 0.25, 0], color: dress },
@@ -163,11 +177,7 @@ export const scene = {
           { shape: 'box', size: [0.18, 0.04, 0.24], position: [-1.72, 0.62, 0.39], rotation: [0, -6, 0], color: '#2e3b2a' },
           { shape: 'plane', size: [0.21, 0, 0.29], position: [-1.45, 0.552, 0.4], rotation: [0, 20, 0], color: '#cbbd9a' },
           { shape: 'cylinder', size: [0.05, 0.16, 0.05], position: [-1.6, 0.644, 0.66], material: { color: '#efe6d2', roughness: 0.6 } },
-          {
-            shape: 'sphere', size: [0.03, 0.05, 0.03], position: [-1.6, 0.75, 0.66],
-            material: { color: '#ffcc66', emissive: '#ffb347', emissiveIntensity: 2 },
-            glow: { color: '#ffb347', size: 0.7 },
-          },
+          // (The flame is the 'candle-flame' object below, so it can go out.)
           // An ornate mirror on the wall where the candle shows in it: seen from the middle of the room,
           // the candle's image in the wall's plane is at x = −2.4, and the line from the eyes to it crosses the
           // wall at about z = 0.55, y = 0.88. The mirror, 0.49 × 0.74 m, is centered there, clear of the portrait.
@@ -219,7 +229,7 @@ export const scene = {
       lights: [
         // The candle on the desk: the main light, and the scene's one shadow.
         {
-          type: 'point', position: [-1.6, 0.83, 0.66], color: '#ffb066', intensity: 1.3, distance: 6,
+          id: 'candle', type: 'point', position: [-1.6, 0.83, 0.66], color: '#ffb066', intensity: 1.3, distance: 6,
           castShadow: true, flicker: { amount: 0.25, speed: 2 },
         },
         // Moonlight through the window on the back wall, falling across the ghost's corner.
@@ -230,6 +240,8 @@ export const scene = {
         { kind: 'dust', area: { min: [-1.9, 0.8, -0.5], max: [-0.7, 2.1, 1.2] }, count: 70, color: '#ffd9a0' },
         // A little pale dust in the moonbeam.
         { kind: 'dust', area: { min: [-0.8, 0.3, 0.6], max: [1.2, 2.2, 1.9] }, count: 35, color: '#b9c8e6' },
+        // The candle's flame.
+        { kind: 'flame', at: 'candle-flame', size: 0.14, count: 5, offset: [0, 0.03, 0] },
       ],
       // Made by assets/make-sounds.mjs. Every sound has a caption. The room tone and the
       // candle start with the scene, and main.js plays the rest at the right moments.
@@ -240,12 +252,21 @@ export const scene = {
         { id: 'drawer-creak', file: 'assets/drawer-creak.wav', caption: 'The drawer creaks open', at: 'desk-drawer' },
         { id: 'key-clink', file: 'assets/key-clink.wav', caption: 'A key clinks', at: 'brass-key' },
         { id: 'door-unlock', file: 'assets/door-unlock.wav', caption: 'A lock turns, and the door unlocks', at: 'study-door' },
-        { id: 'whisper', file: 'assets/whisper.wav', caption: 'A whisper, close behind you', volume: 0.7 },
+        // From her: they follow her, panned in 3D.
+        { id: 'whisper', file: 'assets/whisper.wav', caption: 'A whisper, close behind you', at: 'watcher', volume: 0.8 },
+        { id: 'breath', file: 'assets/breath.wav', caption: 'Slow breathing, very close', at: 'watcher', loop: true, volume: 0.6 },
         { id: 'heartbeat', file: 'assets/heartbeat.wav', caption: 'A heartbeat, slow and loud', loop: true, volume: 0.85 },
+        { id: 'heartbeat-fast', file: 'assets/heartbeat-fast.wav', caption: 'Your heartbeat, fast', loop: true, volume: 0.9 },
+        // Now and then, by themselves.
+        { id: 'music-box-notes', file: 'assets/music-box-notes.wav', caption: 'The music box plays three notes by itself', at: 'music-box', volume: 0.8 },
+        { id: 'book-thud', file: 'assets/book-thud.wav', caption: 'A book thuds to the floor', at: 'fallen-book' },
+        // When time runs out.
+        { id: 'caught-whisper', file: 'assets/caught-whisper.wav', caption: 'A whisper in your ear', volume: 0.9 },
       ],
       objects: [
         // The ghost's cold glow: one soft additive halo, at her chest in her corner. It's a tiny object with no
-        // abilities, so it can't be targeted, and main.js hides it when she leaves the corner to glide to the player.
+        // abilities, so it can't be targeted. It starts hidden, and main.js shows it while she stands in her corner
+        // (the stage at 3:00), and hides it when she moves on, since the halo can't follow her.
         {
           id: 'ghost-halo',
           shape: 'plane',
@@ -253,6 +274,28 @@ export const scene = {
           position: [1.4, 1.1, 1.5],
           color: fogColor,
           glow: { color: '#4d6fb0', size: 1.1 },
+          hidden: true,
+        },
+        // The candle's flame, on the candle: a tiny object with a glow and a flame (particles). It can't be targeted,
+        // and main.js hides it, and the candle's light, when the candle goes out.
+        {
+          id: 'candle-flame',
+          shape: 'sphere',
+          size: [0.03, 0.05, 0.03],
+          position: [-1.6, 0.75, 0.66],
+          color: '#ffcc66',
+          glow: { color: '#ffb347', size: 0.7 },
+        },
+        // A book on a shelf of the right bookcase, that falls by itself now and then. It starts hidden. main.js shows it
+        // and opens it, which slides it 1.2 m down to the floor, and a thud plays when it gets there.
+        {
+          id: 'fallen-book',
+          shape: 'box',
+          size: [0.16, 0.04, 0.12],
+          position: [1.5, 1.22, 0.2],
+          color: '#5a1f1a',
+          hidden: true,
+          abilities: { open: { slide: [0, -1.2, 0] } },
         },
         // Below the portrait. Its clue points at the music box.
         {

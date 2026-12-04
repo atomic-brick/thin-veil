@@ -115,6 +115,8 @@ export async function start(sdk, settings) {
   /** Where the player looks, as a quaternion, or null when there's no view. It drives the flicker and moveWhenUnseen. */
   const rotation = () => (typeof view?.getRotation === 'function' ? view.getRotation() : null);
 
+  /** The stage and place she was last at, so a change is told once. Without stages she is in the room from the start. */
+  let shownStage = { stage: -1, mode: config.stages ? 'hidden' : 'room' };
   let frameId = 0;
   let running = true;
   const frame = (now) => {
@@ -123,6 +125,11 @@ export async function start(sdk, settings) {
     show(pose);
     tell(pose);
     if (pose.distance !== null) events.emit('watcher:distance', { metres: pose.distance });
+    // Where she is changed: a new stage, or she came into the room or left it.
+    if (pose.stage !== shownStage.stage || pose.mode !== shownStage.mode) {
+      shownStage = { stage: pose.stage, mode: pose.mode };
+      events.emit('watcher:stage', { ...shownStage });
+    }
     frameId = requestAnimationFrame(frame);
   };
 

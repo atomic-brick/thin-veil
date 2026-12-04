@@ -20,5 +20,5 @@
 - [x] 18. Watcher: the `mirror` reflection, and `overlay` actors. (11.4)
 - [x] 19. Light ids, the `setLight` action, and `watcher:distance`. (11.5)
 - [x] 20. 3D sounds: actor ids, `at: 'watcher'`, HRTF. (11.6)
-- [ ] 21. The haunted study: scene, main, sounds, caught ending, notice, README and KIRO_USAGE.md. (12.1 to 12.4)
+- [x] 21. The haunted study: scene, main, sounds, caught ending, notice, README and KIRO_USAGE.md. (12.1 to 12.4)
 - [ ] 22. Run all tests and checks, push, and update the pull request. (all)
