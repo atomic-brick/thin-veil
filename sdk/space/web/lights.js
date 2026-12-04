@@ -5,6 +5,7 @@
 import { Color, Group, PointLight, SpotLight } from 'three';
 import { flickerFactor } from '../core/flicker.js';
 import { followPosition, followScale } from '../core/follow.js';
+import { lightOverride, lightFlicker, lightScale } from '../core/light-control.js';
 
 /** Three.js intensity for scene.js intensity 1, the same as build.js uses for point lights. */
 const LIGHT_INTENSITY = 12;
@@ -41,7 +42,7 @@ export function createPlacedLights(defs, { shadows }, objects = new Map()) {
       light.castShadow = shadows;
     }
     group.add(light);
-    return { def, light, base, seed: k + 1, followed };
+    return { def, light, base, seed: k + 1, followed, override: null, dirty: false };
   });
   const casting = items.some((item) => item.def.castShadow === true);
 
@@ -58,13 +59,33 @@ export function createPlacedLights(defs, { shadows }, objects = new Map()) {
      * @param {(id: string) => number} [progressOf]  The use progress of an object, 0 to 1.
      */
     update(seconds, reduceMotion, progressOf = () => 0) {
-      for (const { def, light, base, seed, followed } of items) {
-        if (!def.flicker && !followed) continue;
-        const flicker = def.flicker ? flickerFactor(seconds, { ...def.flicker, seed }, reduceMotion) : 1;
+      for (const item of items) {
+        const { def, light, base, seed, followed, override } = item;
+        const spec = lightFlicker(def, override);
+        // A light with nothing to change keeps the intensity it was built with. One just put back gets it once more.
+        if (!spec && !followed && !override && !item.dirty) continue;
+        const flicker = spec ? flickerFactor(seconds, { ...spec, seed }, reduceMotion) : 1;
         const follow = followed ? (followed.holder.visible ? followScale(progressOf(def.follow)) : 0) : 1;
-        light.intensity = base * flicker * follow;
+        light.intensity = base * lightScale(override) * flicker * follow;
+        if (!override) item.dirty = false;
       }
     },
+    /**
+     * Sets the brightness and flicker of the light with this id, for setLight(). An empty object puts the light back as
+     * scene.js has it. The next update shows it.
+     * @param {string} id
+     * @param {import('../core/light-control.js').LightControl} options  Valid options.
+     * @returns {boolean}  False when no light in the scene has that id.
+     */
+    setOverride(id, options) {
+      const item = typeof id === 'string' ? items.find(({ def }) => def.id === id) : undefined;
+      if (!item) return false;
+      item.override = lightOverride(options);
+      item.dirty = true;
+      return true;
+    },
+    /** The ids of the lights that have one. */
+    ids: () => items.map(({ def }) => def.id).filter((id) => id !== undefined),
     /** Turns shadows on or off, for a slow device. */
     setShadows(on) {
       for (const { def, light } of items) if (def.castShadow === true) light.castShadow = on;

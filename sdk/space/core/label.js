@@ -62,6 +62,11 @@ export function gesturePhrase(state, id, mode = 'hand') {
   }
   if (pull && !object.pulled && !object.locked) return words.pull;
   if (pickUp) return words.pickUp;
+  // A locked door that takes a key says so, instead of offering to open it.
+  if (open && !object.open && object.locked && accept) {
+    const needed = accept.accepts.filter((item) => !object.accepted.includes(item));
+    if (needed.length > 0) return `locked, needs the ${needed.map(lower).join(' or the ')}`;
+  }
   if (open && !object.open) return words.open;
   if (turn) return words.twist;
   if (clue) return words.clue;

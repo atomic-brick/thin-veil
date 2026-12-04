@@ -21,6 +21,7 @@ import { gestureLabel } from '../core/label.js';
 import { createSound } from './sound.js';
 import { createAtmosphere } from './atmosphere.js';
 import { FULL_QUALITY } from './scene-effects.js';
+import { lightControlProblem } from '../core/light-control.js';
 import { createFrameMonitor } from '../core/quality.js';
 
 /** What the player is told when the space turns effects down. */
@@ -56,6 +57,7 @@ const PULL_BACK_MS = 250;
  * @property {(id: string, text: string) => void} setText  Changes a clue's text.
  * @property {(id: string) => void} playSound  Plays a sound of the current scene and emits sound:played { id, caption, loop }, even with sound off.
  * @property {(id: string) => void} stopSound  Stops a sound. Stopping a loop emits sound:stopped { id }.
+ * @property {(id: string, options: import('../core/light-control.js').LightControl) => void} setLight  Sets the brightness and flicker of a light of the current scene by its `id` in scene.js: `{ intensity: 0.4, flicker: { amount: 0.35, speed: 3 } }`. `{}` puts it back.
  * @property {(result: 'win' | 'lose') => void} endGame  Emits game:ended { result }, once per scene. Gestures do nothing after it until the next scene loads.
  * @property {() => string | null} getTarget  The id of the object the player is pointing at.
  * @property {() => string | null} getHeld  The id of the object the player holds.
@@ -110,6 +112,8 @@ export function createSpace(options) {
   let startPromise = null;
   /** The figures added with addActor(), which live in the world, so a scene swap leaves them alone. */
   const actors = new Set();
+  /** The point each named actor's sounds come from, by the actor's id. */
+  const actorVoices = new Map();
   /** @type {{ id: string, promise: Promise<void> } | null} */
   let loading = null;
   let generation = 0;
@@ -427,14 +431,15 @@ export function createSpace(options) {
     renderer.domElement.setAttribute('aria-label', [file.title, built.entry.title].filter(Boolean).join(': '));
     anchors = new Map();
     for (const def of built.entry.sounds ?? []) {
-      if (!def.at || anchors.has(def.at)) continue;
+      // A sound `at` an actor, such as the watcher, has no anchor here: it comes from the actor's voice, below.
+      if (!def.at || anchors.has(def.at) || !built.objects.has(def.at)) continue;
       const anchor = new Object3D();
       anchor.userData.home = built.objects.get(def.at).holder.position.clone();
       anchor.position.copy(anchor.userData.home);
       built.root.add(anchor);
       anchors.set(def.at, anchor);
     }
-    sound.activate(sounds, anchors);
+    sound.activate(sounds, new Map([...anchors, ...actorVoices]));
   }
 
   function createRenderer() {
@@ -553,6 +558,20 @@ export function createSpace(options) {
     else sound.stop(id);
   }
 
+  /** @type {Space['setLight']} */
+  function setLight(id, options) {
+    if (!current) throw new Error(`setLight(${describe(id)}): the space hasn't started. Call start() first, and wait for it.`);
+    if (typeof id !== 'string' || id === '') {
+      throw new TypeError(`setLight(id, options): id must be the id of a light in scene.js, such as 'candle'. Got ${describe(id)}.`);
+    }
+    const problem = lightControlProblem(options);
+    if (problem) throw new TypeError(`setLight(${describe(id)}, options): ${problem}`);
+    if (!current.built.effects.setLight(id, options)) {
+      const ids = current.built.effects.lightIds();
+      throw new Error(`setLight(${describe(id)}): there's no light with that id in scene "${current.entry.id}". ${ids.length > 0 ? `Lights with an id: ${ids.join(', ')}.` : 'No light in it has an id. Add id: \'candle\' to a light in scene.js.'}`);
+    }
+  }
+
   /** @type {Space['endGame']} */
   function endGame(result) {
     if (!current) throw new Error(`endGame(${describe(result)}): the space hasn't started. Call start() first, and wait for it.`);
@@ -576,11 +595,14 @@ export function createSpace(options) {
     const actor = await buildActor(look);
     world.add(actor.figure);
     actors.add(actor);
+    // A sound in scene.js with `at: <this id>` comes from the figure's voice, and follows it.
+    if (typeof look.id === 'string') actorVoices.set(look.id, actor.voice);
     return {
       setPose: actor.setPose,
       remove() {
         actor.remove();
         actors.delete(actor);
+        if (typeof look.id === 'string' && actorVoices.get(look.id) === actor.voice) actorVoices.delete(look.id);
       },
     };
   }
@@ -638,6 +660,7 @@ export function createSpace(options) {
     setText: (id, text) => act('setText', id, text),
     playSound: (id) => soundAction('playSound', id),
     stopSound: (id) => soundAction('stopSound', id),
+    setLight,
     endGame,
     getSceneId: () => current?.entry.id ?? null,
     getTarget: () => target,

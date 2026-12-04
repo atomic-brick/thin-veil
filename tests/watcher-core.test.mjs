@@ -234,5 +234,5 @@ test('scene:loaded puts the watcher back in its place, fully visible', () => {
   assert.equal(state.phase, 'watching');
   watcherEvent(state, 'game:ended', { result: 'timeout' });
   assert.equal(state.phase, 'approaching', 'and it can approach again');
-  assert.throws(() => watcherEvent(state, 'game:started'), /Use game:ended, scene:loaded, calm or reduceMotion/);
+  assert.throws(() => watcherEvent(state, 'game:started'), /Use game:ended, scene:loaded, calibrated, calm or reduceMotion/);
 });

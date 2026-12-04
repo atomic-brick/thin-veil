@@ -19,6 +19,7 @@ import { DEFAULT_FLAME_SIZE, DEFAULT_FLAME_TONGUES, MAX_FLAME_SIZE, MAX_FLAME_TO
 /**
  * A light that can flicker. A scene's `lights` replace the default light, unless it has `lighting`.
  * @typedef {object} PlacedLight
+ * @property {string} [id]  kebab-case and unique in the scene, such as 'candle'. The setLight(id, { intensity, flicker }) action finds the light by it.
  * @property {'point' | 'spot'} type  A spot light shines in a cone toward `target`.
  * @property {import('./scene-format.js').Vec3} position
  * @property {string} [color]  '#rrggbb'. Default white.
@@ -59,7 +60,7 @@ export const ATMOSPHERE_FIELDS = Object.freeze({
   atmosphere: ['fog', 'ambient', 'vignette', 'grain'],
   fog: ['color', 'density'],
   ambient: ['color', 'intensity'],
-  light: ['type', 'position', 'color', 'intensity', 'distance', 'castShadow', 'flicker', 'target', 'follow', 'offset'],
+  light: ['id', 'type', 'position', 'color', 'intensity', 'distance', 'castShadow', 'flicker', 'target', 'follow', 'offset'],
   flicker: ['amount', 'speed'],
   particle: ['kind', 'area', 'at', 'count', 'color', 'rate', 'whileUsed', 'size', 'offset'],
   area: ['min', 'max'],
@@ -259,6 +260,7 @@ function checkLights(ctx, lights, base, byId) {
     return;
   }
   let shadows = 0;
+  const lightIds = new Set();
   lights.forEach((light, k) => {
     const lightWhere = at(base, `lights[${k}]`);
     if (!isObject(light)) {
@@ -266,6 +268,15 @@ function checkLights(ctx, lights, base, byId) {
       return;
     }
     ctx.unknownFields(light, ATMOSPHERE_FIELDS.light, lightWhere);
+    if (light.id !== undefined) {
+      if (typeof light.id !== 'string' || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(light.id)) {
+        report(at(lightWhere, 'id'), `must be a kebab-case id: lowercase letters and digits joined by hyphens, such as 'candle', which setLight() uses. Got ${shown(light.id)}.`);
+      } else if (lightIds.has(light.id)) {
+        report(at(lightWhere, 'id'), `Two lights have the id "${light.id}". Each light needs its own id.`);
+      } else {
+        lightIds.add(light.id);
+      }
+    }
     if (!LIGHT_TYPES.includes(light.type)) report(at(lightWhere, 'type'), `must be 'point' or 'spot'. Got ${shown(light.type)}.`);
     if (light.position === undefined) {
       if (light.follow === undefined) report(at(lightWhere, 'position'), 'is needed: [x, y, z] in metres, such as [0, 2.2, 0]. A light that follows an object needs follow instead.');

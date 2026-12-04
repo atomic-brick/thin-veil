@@ -137,7 +137,7 @@ import { checkAtmosphereFields, checkLookExtras, checkRoomMaterials } from './at
  * @property {string} id  kebab-case and unique in the scene, such as 'lock-click'.
  * @property {string} file  Such as 'assets/lock-click.mp3'. `.mp3`, `.wav` and `.ogg` are accepted. Safari can't play `.ogg`.
  * @property {string} caption  Such as 'A lock clicks'.
- * @property {string} [at]  The id of the object the sound comes from.
+ * @property {string} [at]  The id of the object the sound comes from, or 'watcher' when the scene has the watcher addon: the sound then follows her, panned in 3D (HRTF).
  * @property {boolean} [loop]
  * @property {boolean} [autoplay]  Plays when the scene loads.
  * @property {number} [volume]  0 to 1. Default 1.
@@ -750,8 +750,10 @@ export function validateScene(scene, { fileExists, addonNames } = {}) {
       if (!isText(sound.caption)) {
         report(at(soundBase, 'caption'), `is needed: a short text shown whenever the sound plays, such as 'A lock clicks', so the app works with the sound off. Got ${shown(sound.caption)}.`);
       }
-      if (sound.at !== undefined && !byId.has(sound.at)) {
-        report(at(soundBase, 'at'), `must be the id of an object in this scene, which the sound comes from. Got ${shown(sound.at)}.${typeof sound.at === 'string' ? suggest(sound.at, [...byId.keys()]) : ''} ${objectList()}`);
+      // A sound can also come from a figure an addon adds: the watcher's is 'watcher'. It follows her.
+      const actorIds = isObject(scene.addons) && isObject(scene.addons.watcher) ? ['watcher'] : [];
+      if (sound.at !== undefined && !byId.has(sound.at) && !actorIds.includes(sound.at)) {
+        report(at(soundBase, 'at'), `must be the id of an object in this scene, which the sound comes from${actorIds.length > 0 ? `, or ${actorIds.map((id) => `'${id}'`).join(' or ')}, the figure that addon adds` : ''}. Got ${shown(sound.at)}.${typeof sound.at === 'string' ? suggest(sound.at, [...byId.keys(), ...actorIds]) : ''} ${objectList()}`);
       }
       if (sound.loop !== undefined) checkBoolean(sound.loop, at(soundBase, 'loop'));
       if (sound.autoplay !== undefined) checkBoolean(sound.autoplay, at(soundBase, 'autoplay'));

@@ -1,8 +1,250 @@
+/* The Silent Study: near-black, with warm parchment text and a candle-gold
+   accent. It sets the SDK's CSS variables (--tv-*, --tv-timer-*, --tv-coach-*)
+   and adds a few rules on top. The SDK's stylesheets load after this one, so
+   each selector starts with "html" to win on specificity. Fonts are the
+   system's Georgia or serif: no web fonts. Text is at least 16px, text contrast
+   at least 4.5:1, and nothing flashes. */
+
 html,
 body {
   margin: 0;
   height: 100%;
-  background: #0d0b0a;
-  color: #f4f1ea;
+  background: #0b0908;
+  color: #ecdfc0;
+  color-scheme: dark;
   font: 16px/1.5 system-ui, sans-serif;
+}
+
+/* The screens: start, calibrate, permissions, settings and the end. */
+html .tv-ui {
+  --tv-text: #ecdfc0;
+  --tv-muted: #cdbd9c;
+  --tv-bg: #0e0b09;
+  --tv-surface: #261e16;
+  --tv-accent: #e0a83c;
+  --tv-accent-text: #150f08;
+  --tv-focus: #ffe08a;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 70%);
+}
+
+html .tv-ui-screen {
+  border: 2px solid #5b4630;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #14100d, #0b0908);
+  box-shadow: 0 0 48px rgb(224 168 60 / 14%), inset 0 0 36px rgb(0 0 0 / 60%);
+}
+
+html .tv-ui-screen::backdrop {
+  background: radial-gradient(circle at 50% 55%, rgb(40 26 12 / 55%), rgb(0 0 0 / 92%));
+}
+
+html .tv-ui-screen h2,
+html .tv-ui-screen h3 {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-shadow: 0 1px 8px rgb(0 0 0 / 90%), 0 0 18px rgb(224 168 60 / 22%);
+}
+
+html .tv-ui-screen h2 {
+  font-size: max(16px, 1.9rem);
+}
+
+html .tv-ui-notice {
+  border-left: 4px solid var(--tv-accent);
+  border-radius: 0 4px 4px 0;
+  background: var(--tv-surface);
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+html .tv-ui-button {
+  border-color: #8a7550;
+  border-radius: 4px;
+  font-family: Georgia, "Times New Roman", serif;
+  letter-spacing: 0.03em;
+}
+
+html .tv-ui-button:hover {
+  background: rgb(224 168 60 / 14%);
+}
+
+html .tv-ui-button-primary {
+  border-color: var(--tv-accent);
+  background: linear-gradient(180deg, #edba52, #d39a2e);
+}
+
+html .tv-ui-button-primary:hover {
+  background: linear-gradient(180deg, #f6c968, #e0a83c);
+}
+
+html .tv-ui-table th {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 400;
+}
+
+/* The line of story the start screen gets from main.js. */
+html .study-story {
+  margin: 0 0 1rem;
+  color: var(--tv-text);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: max(17px, 1.1rem);
+  font-style: italic;
+  line-height: 1.55;
+  text-shadow: 0 1px 8px rgb(0 0 0 / 90%), 0 0 14px rgb(224 168 60 / 18%);
+}
+
+/* Captions and hints: parchment slips. */
+html .tv-ui-message {
+  border: 1px solid #5b4630;
+  border-radius: 4px;
+  background: rgb(14 11 9 / 92%);
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+}
+
+html .tv-ui-hint {
+  border: 2px solid var(--tv-accent);
+  font-style: normal;
+}
+
+/* The gesture practice card. */
+html .tv-coach {
+  --tv-coach-text: #ecdfc0;
+  --tv-coach-bg: #0e0b09;
+  --tv-coach-accent: #e0a83c;
+  --tv-coach-muted: #cdbd9c;
+  border-radius: 6px;
+  box-shadow: 0 0 28px rgb(224 168 60 / 14%);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 70%);
+}
+
+html .tv-coach-title {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 400;
+  letter-spacing: 0.03em;
+}
+
+/* The timer is a candle that burns down. main.js sets --study-candle on it, from 1 (new) to 0
+   (out), as the time left. ::before is the wax, with a brass dish under it, and ::after the flame. */
+html .tv-timer {
+  --tv-timer-text: #ecdfc0;
+  --tv-timer-bg: #0e0b09;
+  --tv-timer-low: #ff9c8a;
+  --study-candle: 1;
+  --study-wax: 1.5rem;
+  top: calc(30px + env(safe-area-inset-top, 0px));
+  padding-left: 2.4rem;
+  border-color: #5b4630;
+  border-radius: 4px;
+  font-family: Georgia, "Times New Roman", serif;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 70%);
+}
+
+html .tv-timer::before {
+  content: "";
+  position: absolute;
+  left: 0.8rem;
+  bottom: 0.55rem;
+  width: 0.7rem;
+  height: calc(0.25rem + var(--study-wax) * var(--study-candle));
+  border-radius: 2px 2px 1px 1px;
+  background: linear-gradient(90deg, #cbbf9f, #f2e8cc 45%, #b3a681);
+  box-shadow: 0 0.2rem 0 0.28rem #6b5420;
+}
+
+html .tv-timer::after {
+  content: "";
+  position: absolute;
+  left: calc(0.8rem + 0.35rem - 0.25rem);
+  bottom: calc(0.55rem + 0.25rem + var(--study-wax) * var(--study-candle) + 0.04rem);
+  width: 0.5rem;
+  height: 0.95rem;
+  border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
+  background: radial-gradient(ellipse at 50% 70%, #fff6cf 0%, #ffc15a 45%, rgb(255 140 40 / 0%) 100%);
+  box-shadow: 0 0 0.8rem 0.25rem rgb(255 170 70 / 35%);
+  transform-origin: 50% 100%;
+  animation: study-flame 2.6s ease-in-out infinite alternate;
+}
+
+/* A slow sway, never a flash. */
+@keyframes study-flame {
+  from {
+    transform: rotate(-3deg) scaleY(0.94);
+  }
+
+  to {
+    transform: rotate(3deg) scaleY(1.06);
+  }
+}
+
+html .tv-timer-low::before {
+  background: linear-gradient(90deg, #d6aa9f, #f5d9d1 45%, #b88b80);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html .tv-timer::after {
+    animation: none;
+  }
+}
+
+html:has(.tv-ui-reduce-motion) .tv-timer::after {
+  animation: none;
+}
+
+/* The ending when she catches you (main.js). A black layer over the room, under the screens. With calm mode or
+   reduce motion it fades in slowly, and the face never shows. Otherwise it's black at once for a second, and then
+   her face fills the view for a second and a half, which grows a little. It happens once: nothing flashes. */
+.study-dark,
+.study-face {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.study-dark {
+  background: #000;
+  opacity: 0;
+}
+
+.study-dark-slow {
+  transition: opacity 1.5s ease;
+}
+
+.study-dark-on {
+  opacity: 1;
+}
+
+/* Her face, drawn with gradients: dark hair around a pale oval, hollow eyes and an open mouth. */
+.study-face {
+  z-index: 6;
+  opacity: 0;
+  background:
+    radial-gradient(ellipse 4.5% 6.5% at 41% 43%, #000 0 55%, transparent 100%),
+    radial-gradient(ellipse 4.5% 6.5% at 59% 43%, #000 0 55%, transparent 100%),
+    radial-gradient(ellipse 3.5% 9% at 50% 68%, #000 0 50%, transparent 100%),
+    radial-gradient(ellipse 30% 47% at 50% 50%, #e9e6ee 0 50%, #b4b0c0 78%, transparent 100%),
+    radial-gradient(ellipse 52% 72% at 50% 46%, transparent 0 38%, #0b0b10 78%),
+    #000;
+  animation: study-face-grow 1.5s linear forwards;
+  animation-play-state: paused;
+}
+
+.study-face-photo {
+  background: var(--study-face-photo) center / contain no-repeat, #000;
+}
+
+.study-face-on {
+  opacity: 1;
+  animation-play-state: running;
+}
+
+@keyframes study-face-grow {
+  from {
+    transform: scale(1);
+  }
+
+  to {
+    transform: scale(1.15);
+  }
 }
