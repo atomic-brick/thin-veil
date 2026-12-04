@@ -46,6 +46,10 @@ export function createSceneEffects(entry, root, objects, quality) {
       usedAt.set(id, now);
       if (typeof used === 'number' && Number.isFinite(used)) progress.set(id, Math.min(1, Math.max(0, used)));
     },
+    /** Sets a light's brightness and flicker by its id. Returns false when no light has that id. */
+    setLight: (id, options) => lights.setOverride(id, options),
+    /** The ids of the scene's lights that have one. */
+    lightIds: () => lights.ids(),
     /** Records an object:completed event: the object has been used all the way. */
     noteCompleted(id) {
       progress.set(id, 1);

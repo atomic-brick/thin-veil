@@ -101,6 +101,10 @@ watcher: {
 - **The approach** when time runs out only starts if she is in the room.
 - `core/stages.js` has the pure parts: `stagesProblems`, `sortStages`, `stageAt`, `resolveStage` and the countdown.
 
+## Distance
+
+While she is in the room (not hidden, and not only in the mirror), the addon emits `watcher:distance { metres }` four times a second (every 250 ms): how far she is from the player along the floor, to the centimetre, from where she stands, not counting her bob. An app can use it to dim a light with `setLight`, speed up a heartbeat, and so on.
+
 ## Walking and jerky motion
 
 `watcherGoTo(state, position)` (in `core.js`) sends her walking to a place on the floor. Stages use it (below), and an app can too.

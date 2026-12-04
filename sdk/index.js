@@ -42,6 +42,7 @@ const ADDONS = {
  * @property {(result: 'win' | 'lose') => void} endGame
  * @property {(id: string) => void} playSound
  * @property {(id: string) => void} stopSound
+ * @property {(id: string, options: import('./space/core/light-control.js').LightControl) => void} setLight
  */
 
 /**
@@ -124,6 +125,12 @@ export const endGame = action('endGame');
 export const playSound = action('playSound');
 /** Stops a sound. @type {(id: string) => void} */
 export const stopSound = action('stopSound');
+/**
+ * Sets the brightness and flicker of one of the scene's lights, by the `id` it has in scene.js, such as
+ * setLight('candle', { intensity: 0.4, flicker: { amount: 0.35, speed: 3 } }). `{}` puts the light back.
+ * @type {(id: string, options: import('./space/core/light-control.js').LightControl) => void}
+ */
+export const setLight = action('setLight');
 
 /** Makes the element the space draws into: it fills the container, or the window. */
 function createHost(container) {
@@ -308,6 +315,7 @@ export async function startApp(options) {
     endGame: rules.endGame,
     playSound: space.playSound,
     stopSound: space.stopSound,
+    setLight: space.setLight,
   };
 
   /** The watcher's approach when time runs out, { seconds }, or null when the app has no watcher or its approach is off. */

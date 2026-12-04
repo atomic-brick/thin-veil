@@ -63,6 +63,8 @@ const SEEN_RATE = 3;
 /** The flicker dims her to this share of her opacity at most, and takes this many new levels a second: under 3, so nothing flashes. */
 export const FLICKER_LOW = 0.4;
 export const FLICKER_SPEED = 2.5;
+/** How often the distance to the player is reported, in milliseconds: four times a second. */
+export const DISTANCE_EVERY_MS = 250;
 /** The height of a figure made of a model, which glow can't measure, in metres. */
 const MODEL_HEIGHT = 1.7;
 export { VIEW_ANGLE, forwardOf, groundForward, viewAngle, isInView } from './core/view.js';
@@ -523,6 +525,7 @@ export function createWatcher(settings, { calm = false, reduceMotion = false, to
     clock: 0,
     seen: 0,
     walk: createWalk(),
+    sinceDistance: 0,
     phase: 'watching',
     approach: null,
     last: null,
@@ -730,7 +733,15 @@ export function watcherFrame(state, { now, player = null, gaze = null, rotation 
   const position = [state.position[0], state.position[1] + bobbing, state.position[2]];
   // Hidden, or only in the mirror, she isn't in the room at all.
   const appears = state.stage.mode === 'room' ? 1 : 0;
+  // How far she is from the player, a few times a second, while she is in the room.
+  state.sinceDistance += dt;
+  let distance = null;
+  if (state.sinceDistance >= DISTANCE_EVERY_MS) {
+    state.sinceDistance = 0;
+    if (appears) distance = Math.round(Math.hypot(state.position[0] - target.x, state.position[2] - target.z) * 100) / 100;
+  }
   return {
+    distance,
     reflection: reflectionOf(state, target, position, state.opacity * base * flicker),
     position,
     yaw: state.yaw,

@@ -121,6 +121,7 @@ export async function start(sdk, settings) {
     const pose = watcherFrame(state, { now, player: player(), rotation: rotation() });
     show(pose);
     tell(pose);
+    if (pose.distance !== null) events.emit('watcher:distance', { metres: pose.distance });
     frameId = requestAnimationFrame(frame);
   };
 
