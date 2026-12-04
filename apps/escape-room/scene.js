@@ -158,7 +158,7 @@ export const layout = {
         floorColor: floor,
         materials: {
           walls: { texture: 'assets/decrepit_wallpaper.jpg', repeat: [1.6, 1.12], color: '#a9bba9', roughness: 0.9 },
-          floor: { texture: 'assets/old_wooden_floor_01.jpg', repeat: [2, 2], color: '#b5a08a', roughness: 0.75 },
+          floor: { texture: 'assets/old_wooden_floor_01.jpg', repeat: [2, 2], color: '#9a8878', roughness: 0.75 },
           ceiling: { texture: 'assets/worn_cracked_plaster.jpg', repeat: [2.22, 2.22], color: '#9a968e' },
         },
         furniture: [
@@ -230,14 +230,14 @@ export const layout = {
       },
       atmosphere: {
         fog: { color: fogColor, density: 0.16 },
-        ambient: { color: '#34425f', intensity: 0.34 },
+        ambient: { color: '#3b4152', intensity: 0.3 },
         vignette: 0.6,
         grain: true,
       },
       lights: [
         // The candle on the desk: the main light, and the scene's one shadow.
         {
-          id: 'candle', type: 'point', position: [-1.6, 0.83, 0.66], color: '#ffb066', intensity: 1.3, distance: 6,
+          id: 'candle', type: 'point', position: [-1.6, 0.83, 0.66], color: '#ffb066', intensity: 1.8, distance: 6,
           castShadow: true, flicker: { amount: 0.25, speed: 2 },
         },
         // Moonlight through the window on the back wall, falling across the ghost's corner.
@@ -246,8 +246,8 @@ export const layout = {
         // the performance fallback turns shadows off and halves the particles.
         // The sconce beside the door: warm and dim, on the door, its frame and the floor in front.
         { id: 'sconce', type: 'point', position: [0.85, 1.7, -1.75], color: '#ffb066', intensity: 0.28, distance: 3.5 },
-        // A faint cold moonlight spill from the window, high up, so the floor is never black.
-        { id: 'moon-spill', type: 'point', position: [-0.3, 2.45, 0.8], color: '#8099cc', intensity: 0.2, distance: 7 },
+        // A very faint, nearly neutral moonlight spill from the window, so the floor is never black. It stays weak so it doesn't tint the floorboards blue.
+        { id: 'moon-spill', type: 'point', position: [-0.3, 2.45, 0.8], color: '#a3a8bd', intensity: 0.05, distance: 7 },
       ],
       particles: [
         // Dust drifting slowly through the candlelight.
