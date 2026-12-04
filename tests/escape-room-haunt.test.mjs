@@ -115,10 +115,10 @@ test('the study\'s ghost: hidden until 4:00, only in the mirror at 4:00, in her 
   assert.ok(pose.reflection.opacity > 0, 'but in the glass, seen from the middle of the room, standing in her corner');
   pose = second(state, 121);
   assert.equal(pose.mode, 'room');
-  assert.deepEqual(state.position, [1.4, 0, 1.5], 'at 3:00 in the far corner');
+  assert.deepEqual(state.position, [1.4, 0.1, 1.5], 'at 3:00 in the far corner, her hem 0.1 m above the floor');
   assert.equal(pose.distance === null || pose.distance === 2.05, true);
   pose = second(state, 211);
-  assert.deepEqual(state.position, [1.1, 0, 1], 'at 1:30 inside the room');
+  assert.deepEqual(state.position, [1.1, 0.1, 1], 'at 1:30 inside the room');
   pose = second(state, 271);
   near(Math.hypot(state.position[0], state.position[2]), BEHIND_DISTANCE, 'in the last 30 s 1.2 m from the player');
   assert.ok(state.position[2] > 0, 'behind someone who looks at the door, at -z');
@@ -131,7 +131,7 @@ test('she waits for the player to look away, and freezes, facing them, while the
   const stare = second(state, 211, atCorner);
   assert.equal(stare.inView, true);
   assert.equal(state.stage.index, 1, 'at 1:30 she is still in her corner while the player stares at it');
-  assert.deepEqual(state.position, [1.4, 0, 1.5]);
+  assert.deepEqual(state.position, [1.4, 0.1, 1.5]);
   assert.ok(Math.abs(stare.yaw - Math.atan2(-1.4, -1.5)) < 1e-6, 'facing the player');
   second(state, 215, ahead);
   assert.equal(state.stage.index, 2, 'and she is inside the room as soon as they look away');
@@ -141,7 +141,7 @@ test('in calm mode she goes no further than her corner', () => {
   const state = started({ calm: true });
   for (const seconds of [61, 121, 211, 271]) second(state, seconds);
   assert.deepEqual([state.stage.mode, state.stage.index], ['room', 1]);
-  assert.deepEqual(state.position, [1.4, 0, 1.5]);
+  assert.deepEqual(state.position, [1.4, 0.1, 1.5]);
 });
 
 test('with reduce motion she is placed, never walking in view, and has no snaps or tilt', () => {
@@ -150,7 +150,7 @@ test('with reduce motion she is placed, never walking in view, and has no snaps 
     const pose = second(state, seconds);
     assert.equal(pose.snapped, false);
     assert.equal(pose.tilt, 0);
-    assert.equal(pose.position[1], 0, 'and no float');
+    assert.equal(pose.position[1], state.position[1], 'and no float: she stays at her stage\'s height');
   }
   assert.equal(state.stage.index, 3);
 });

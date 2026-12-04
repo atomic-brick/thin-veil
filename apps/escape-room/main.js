@@ -16,7 +16,7 @@ import {
 const STORY = 'The candle was lit before you came, and she has been waiting a long time for it to burn down.';
 /** The cut-out photo of the ghost, if the app has one, and how tall she is in it, in metres. */
 const GHOST_PHOTO = 'assets/ghost.png';
-const GHOST_HEIGHT = 1.65;
+const GHOST_HEIGHT = 1.7;
 /** The music box tune is about 10 seconds long. A new step doesn't restart it before it ends. */
 const TUNE_MS = 10_000;
 /** How often the time left is checked. */

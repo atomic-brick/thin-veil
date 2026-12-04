@@ -231,7 +231,8 @@ html:has(.tv-ui-reduce-motion) .tv-timer::after {
 }
 
 .study-face-photo {
-  background: var(--study-face-photo) center / contain no-repeat, #000;
+  /* Her hood and shoulders fill the view: the photo is zoomed to its top, where her head is. */
+  background: var(--study-face-photo) 56% 0 / auto 170% no-repeat, #000;
 }
 
 .study-face-on {

@@ -193,7 +193,7 @@ test('the objects are coloured built-in shapes: the five to play with, and three
   assert.deepEqual(study.objects.map((item) => item.id), ['ghost-halo', 'candle-flame', 'fallen-book', 'portrait-plaque', 'music-box', 'desk-drawer', 'brass-key', 'study-door']);
   for (const item of study.objects) {
     assert.ok(item.shape, `${item.id} should be a built-in shape`);
-    assert.match(item.color, /^#[0-9a-f]{6}$/i, `${item.id} should have a color`);
+    assert.match(item.color ?? item.material?.color, /^#[0-9a-f]{6}$/i, `${item.id} should have a color`);
     assert.equal(item.model, undefined);
   }
 });
@@ -252,7 +252,7 @@ test('the watcher addon is on, with a ghost in the far corner opposite the door'
   assert.equal(checked.turnToPlayer, true, 'she turns slowly to face the player');
   assert.equal(checked.approach, null, 'no glide to the player: main.js catches them with the candle and her face');
   const [x, y, z] = checked.position;
-  assert.ok(z > 1 && Math.abs(x) > 1 && y === 0, 'she stands in a back corner, behind the player, who faces the door at -z');
+  assert.ok(z > 1 && Math.abs(x) > 1 && y > 0 && y <= 0.2, 'she stands in a back corner, behind the player, who faces the door at -z, with her hem just above the floor');
   assert.ok(Math.hypot(x, z) < 3, 'the corner is inside the 4 × 4 m room');
   assert.ok(Math.abs(x) < 2 && z < 2);
   assert.ok(checked.parts.length > 0 && checked.model === null, 'she is made of built-in shapes');
@@ -272,9 +272,9 @@ test('the ghost does not stand inside the furniture', () => {
   }
 });
 
-test('the ghost is half see-through, floats and flickers when seen, with long hair and hands, and no nested glow shells', () => {
+test('the ghost is mostly solid so she reads in the dark, floats and flickers when seen, with long hair and hands, and no nested glow shells', () => {
   const ghost = checkWatcherSettings(scene.addons.watcher);
-  assert.equal(ghost.opacity, 0.5);
+  assert.equal(ghost.opacity, 0.75);
   assert.equal(ghost.glow, null, 'her glow is one halo sprite, the ghost-halo object, not shells around her');
   assert.ok(ghost.bob.height <= 0.15 && ghost.bob.speed <= 0.3, 'a slow float');
   assert.equal(ghost.flickerWhenSeen, true);

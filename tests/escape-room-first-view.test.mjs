@@ -82,7 +82,7 @@ test('the mirror line test holds: the table, the mirror and her reflection line 
   assert.ok(pose.reflection.opacity > 0, 'her reflection shows from the middle of the room');
   watcherFrame(state, { now: 121000 - 16, player: { x: 0, z: 0 }, rotation });
   watcherFrame(state, { now: 121000, player: { x: 0, z: 0 }, rotation });
-  assert.deepEqual(state.position, [-1.5, 0, 1.4], 'at 3:00 she is in her corner, behind and to the left');
+  assert.deepEqual(state.position, [-1.5, 0.1, 1.4], 'at 3:00 she is in her corner, behind and to the left');
 });
 
 test('readability: a warm sconce by the door, a cold spill on the floor, and only the candle casts a shadow', () => {

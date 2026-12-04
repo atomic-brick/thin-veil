@@ -103,12 +103,15 @@ export const layout = {
     // `figure` to these settings, and she becomes that cut-out photo, with these shapes as what to
     // show if the photo can't be drawn.
     watcher: {
-      position: [1.4, 0, 1.5],
+      // 0.1 m up, so the hem of her photo floats just above the floor, and the bob (±0.05 m) never sinks it into it.
+      position: [1.4, 0.1, 1.5],
       turnToPlayer: true,
       approach: false,
       moveWhenUnseen: true,
       jerkyMotion: true,
-      opacity: 0.5,
+      // Half see-through is too faint for a dark figure in a dark room, so she is mostly solid. The photo's thin pale
+      // rim (baked into assets/ghost.png) is what keeps her outline readable, in the room and in the mirror.
+      opacity: 0.75,
       bob: { height: 0.1, speed: 0.2 },
       flickerWhenSeen: true,
       // The glass of the mirror on the left wall (the model's frame is wider), facing +x. Her reflection stands at her corner.
@@ -116,7 +119,7 @@ export const layout = {
       stages: [
         { at: 240, position: 'mirror' },
         { at: 180, position: 'corner' },
-        { at: 90, position: [1.1, 0, 1], calm: false },
+        { at: 90, position: [1.1, 0.1, 1], calm: false },
         { at: 30, position: 'behind', calm: false },
       ],
       parts: [
@@ -190,10 +193,19 @@ export const layout = {
           // the candle's image in the wall's plane is at x = −2.4, and the line from the eyes to it crosses the
           // wall at about z = 0.55, y = 0.88. The mirror, 0.49 × 0.74 m, is centered there, clear of the portrait.
           { model: 'assets/ornate_mirror_01.glb', position: [-1.995, 1.04, 0.55], rotation: [0, 90, 0] },
-          { shape: 'box', size: [0.04, 0.7, 0.56], position: [-1.98, 1.65, 0], color: '#6b5420' },
-          { shape: 'plane', size: [0, 0.6, 0.46], position: [-1.955, 1.65, 0], color: '#2a2f2a' },
-          { shape: 'sphere', size: [0.01, 0.2, 0.15], position: [-1.948, 1.72, 0], color: '#d9d2c5' },
-          { shape: 'box', size: [0.01, 0.22, 0.26], position: [-1.948, 1.48, 0], color: '#4a4a52' },
+          // An old dark oil portrait: a worn gilt frame, a cracked, near-black canvas (the plaster texture, tinted
+          // dark brown), and a faint figure in muted browns, so it reads as a painting going dim, not as shapes.
+          { shape: 'box', size: [0.04, 0.7, 0.56], position: [-1.98, 1.65, 0], material: { color: '#33280f', metalness: 0.2, roughness: 0.85 } },
+          { shape: 'plane', size: [0, 0.6, 0.46], position: [-1.955, 1.65, 0], material: { texture: 'plaster', color: '#1c150f', roughness: 0.9, repeat: [1.5, 2] } },
+          // Dark hair and cap, behind the face.
+          { shape: 'sphere', size: [0.01, 0.23, 0.17], position: [-1.951, 1.73, 0], color: '#0b0806' },
+          // Her face, a dim, dusty brown, and two dark eye sockets. The candle is close and strong, so the colors are darker than they look.
+          { shape: 'sphere', size: [0.012, 0.17, 0.12], position: [-1.947, 1.72, 0], color: '#3d3226' },
+          { shape: 'sphere', size: [0.012, 0.018, 0.02], position: [-1.94, 1.74, -0.032], color: '#1c1510' },
+          { shape: 'sphere', size: [0.012, 0.018, 0.02], position: [-1.94, 1.74, 0.032], color: '#1c1510' },
+          // Her dark dress, and a dim collar.
+          { shape: 'box', size: [0.01, 0.24, 0.3], position: [-1.949, 1.46, 0], color: '#0f0c09' },
+          { shape: 'box', size: [0.012, 0.045, 0.14], position: [-1.944, 1.58, 0], color: '#312c24' },
 
           // Right (+X): two bookshelves, each with shelf boards and three rows of book spines.
           ...bookshelf(-0.6, 1),
@@ -287,7 +299,8 @@ export const layout = {
           size: [0.02, 0.02, 0],
           position: [1.4, 1.1, 1.5],
           color: fogColor,
-          glow: { color: '#4d6fb0', size: 1.1 },
+          // A faint cold haze behind her, not a lamp: dark enough that her photo, with its pale rim, is what you see.
+          glow: { color: '#232f4a', size: 0.9 },
           hidden: true,
         },
         // The candle's flame, on the candle: a tiny object with a glow and a flame (particles). It can't be targeted,
@@ -317,8 +330,8 @@ export const layout = {
           shape: 'box',
           size: [0.03, 0.08, 0.28],
           position: [-1.97, 1.22, 0],
-          color: brass,
-          // No glow: it's a brass plate, and it shows in the candlelight.
+          // No glow: it's a dull, old brass plate, matte, so the candle doesn't make it shine like a lamp.
+          material: { color: '#352b12', metalness: 0.1, roughness: 0.9 },
           abilities: { clue: { text: 'She played her song every night' } },
         },
         // On the table, by the candle. It turns, so a pinch and a wrist turn (or a
