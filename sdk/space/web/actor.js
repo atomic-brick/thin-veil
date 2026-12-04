@@ -3,7 +3,7 @@
 // scene in scene.js, so it stays when another scene loads. Browser code.
 
 import {
-  Color, DoubleSide, FrontSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, TextureLoader, Vector3,
+  Color, DoubleSide, FrontSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PlaneGeometry, SRGBColorSpace, TextureLoader, Vector3,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneModel } from 'three/addons/utils/SkeletonUtils.js';
@@ -13,6 +13,9 @@ import { actorLookProblem, photoSize, yawToFace, DEFAULT_ALPHA_TEST } from '../c
 import { assetUrl, disposeTree, UNIT_SHAPES } from './build.js';
 
 const radians = (degrees) => (degrees * Math.PI) / 180;
+
+/** How high a figure's voice is above its feet, in metres: about its mouth. */
+export const VOICE_HEIGHT = 1.4;
 
 /** The render order of an overlay figure: after everything else. */
 export const OVERLAY_ORDER = 999;
@@ -168,6 +171,12 @@ export async function buildActor(look) {
     }
   }
 
+  // Where the figure's sounds come from: a point at its head, which moves and turns with it.
+  const voice = new Object3D();
+  voice.name = 'voice';
+  voice.position.y = photo ? Math.min(VOICE_HEIGHT, look.height * 0.85) : VOICE_HEIGHT;
+  figure.add(voice);
+
   if (look.overlay === true) {
     // Drawn last, and without asking what is in front of it, so a wall doesn't hide it.
     figure.traverse((node) => {
@@ -179,6 +188,7 @@ export async function buildActor(look) {
   let removed = false;
   return {
     figure,
+    voice,
     setPose({ position, yaw, opacity, tilt = 0 }) {
       if (removed) return;
       figure.position.set(position[0], position[1], position[2]);

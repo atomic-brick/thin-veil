@@ -112,6 +112,8 @@ export function createSpace(options) {
   let startPromise = null;
   /** The figures added with addActor(), which live in the world, so a scene swap leaves them alone. */
   const actors = new Set();
+  /** The point each named actor's sounds come from, by the actor's id. */
+  const actorVoices = new Map();
   /** @type {{ id: string, promise: Promise<void> } | null} */
   let loading = null;
   let generation = 0;
@@ -429,14 +431,15 @@ export function createSpace(options) {
     renderer.domElement.setAttribute('aria-label', [file.title, built.entry.title].filter(Boolean).join(': '));
     anchors = new Map();
     for (const def of built.entry.sounds ?? []) {
-      if (!def.at || anchors.has(def.at)) continue;
+      // A sound `at` an actor, such as the watcher, has no anchor here: it comes from the actor's voice, below.
+      if (!def.at || anchors.has(def.at) || !built.objects.has(def.at)) continue;
       const anchor = new Object3D();
       anchor.userData.home = built.objects.get(def.at).holder.position.clone();
       anchor.position.copy(anchor.userData.home);
       built.root.add(anchor);
       anchors.set(def.at, anchor);
     }
-    sound.activate(sounds, anchors);
+    sound.activate(sounds, new Map([...anchors, ...actorVoices]));
   }
 
   function createRenderer() {
@@ -592,11 +595,14 @@ export function createSpace(options) {
     const actor = await buildActor(look);
     world.add(actor.figure);
     actors.add(actor);
+    // A sound in scene.js with `at: <this id>` comes from the figure's voice, and follows it.
+    if (typeof look.id === 'string') actorVoices.set(look.id, actor.voice);
     return {
       setPose: actor.setPose,
       remove() {
         actor.remove();
         actors.delete(actor);
+        if (typeof look.id === 'string' && actorVoices.get(look.id) === actor.voice) actorVoices.delete(look.id);
       },
     };
   }

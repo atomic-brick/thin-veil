@@ -226,7 +226,7 @@ test('buildActor says what is wrong with a look before it loads anything, and na
 test('shapes and models still work as before', () => withFakePage(async () => {
   const actor = await buildActor({ parts: [{ shape: 'sphere', size: [0.2, 0.25, 0.2], position: [0, 1.6, 0], color: '#ece8e1' }] });
   actor.setPose({ position: [1, 0, 1], yaw: 0, opacity: 0.5 });
-  assert.equal(actor.figure.children.length, 1);
+  assert.equal(actor.figure.children.length, 2, 'the shape, and the point its sounds come from');
   assert.equal(actor.figure.children[0].children[0].material.opacity, 0.5);
   assert.equal(actor.figure.children[0].children[0].material.alphaTest, 0, 'no cut for shapes');
 }));

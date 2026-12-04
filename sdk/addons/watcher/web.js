@@ -79,7 +79,8 @@ export async function start(sdk, settings) {
   const reduceMotion = sdk.settings?.reduceMotion ?? window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
   // The stages count down from the timer addon's seconds, in her own count, which the same events start and stop.
   const state = createWatcher(config, { calm: sdk.settings?.calm === true, reduceMotion, totalSeconds: sdk.scene?.addons?.timer?.seconds });
-  const actor = await makeActor(sdk.space.addActor, config);
+  // Her id is 'watcher', so a sound with `at: 'watcher'` comes from her, wherever she is.
+  const actor = await makeActor(sdk.space.addActor, config, { id: 'watcher' });
   if (typeof actor?.setPose !== 'function' || typeof actor.remove !== 'function') {
     throw new TypeError('Watcher addon: sdk.space.addActor(look) must return { setPose(pose), remove() }.');
   }

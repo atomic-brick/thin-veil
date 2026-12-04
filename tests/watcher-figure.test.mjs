@@ -134,7 +134,7 @@ test('start asks the space for the photo, with its height, tint, alpha test and 
   const watcher = await start(fakeSdk(recordingActor(looks)), photo({ parts }));
   assert.equal(looks.length, 1, 'one actor');
   assert.deepEqual(looks[0], {
-    image: 'assets/ghost.png', height: 1.65, tint: FIGURE_TINT, unlit: true, alphaTest: FIGURE_ALPHA_TEST, billboard: true,
+    image: 'assets/ghost.png', height: 1.65, tint: FIGURE_TINT, unlit: true, alphaTest: FIGURE_ALPHA_TEST, billboard: true, id: 'watcher',
   });
   watcher.stop();
 }));
@@ -164,7 +164,7 @@ test('without a figure, start asks for parts or a model, as before', () => withB
   const looks = [];
   (await start(fakeSdk(recordingActor(looks)), { position: [0, 0, -2], parts })).stop();
   (await start(fakeSdk(recordingActor(looks)), { position: [0, 0, -2], model: 'assets/ghost.glb' })).stop();
-  assert.deepEqual(looks, [{ parts }, { model: 'assets/ghost.glb' }]);
+  assert.deepEqual(looks, [{ parts, id: 'watcher' }, { model: 'assets/ghost.glb', id: 'watcher' }]);
 }));
 
 test('a photo is a plane, so it needs no Three.js in the addon', async () => {
