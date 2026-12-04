@@ -72,8 +72,13 @@ function cobweb(position, yaw) {
   return { shape: 'plane', size: [0.55, 0.38, 0], position, rotation: [0, yaw, 0], material: { color: '#d8d4cc', opacity: 0.22, roughness: 1 } };
 }
 
+// The room is written in its "layout" frame: the door on the far wall (−Z) and the table on the
+// left wall (−X). The player's first view would then be the dark door, with the candle behind
+// them. `turnLayout` (end of this file) turns the whole room a quarter turn, so the exported
+// `scene` has the table, candle, portrait and mirror ahead, the door on the right wall, the
+// bookshelves behind and the window on the left. All coordinates below are in the layout frame.
 /** @type {import('../../sdk/space/core/scene-format.js').SceneFile} */
-export const scene = {
+export const layout = {
   title: 'The Silent Study',
   notice: 'Contains a ghost, darkness and a countdown. One sudden scare if you are caught. Calm mode turns it off.',
   calmMode: true,
@@ -153,7 +158,7 @@ export const scene = {
         floorColor: floor,
         materials: {
           walls: { texture: 'assets/decrepit_wallpaper.jpg', repeat: [1.6, 1.12], color: '#a9bba9', roughness: 0.9 },
-          floor: { texture: 'assets/old_wooden_floor_01.jpg', repeat: [2, 2], color: '#9a8878', roughness: 0.75 },
+          floor: { texture: 'assets/old_wooden_floor_01.jpg', repeat: [2, 2], color: '#b5a08a', roughness: 0.75 },
           ceiling: { texture: 'assets/worn_cracked_plaster.jpg', repeat: [2.22, 2.22], color: '#9a968e' },
         },
         furniture: [
@@ -164,7 +169,10 @@ export const scene = {
           { shape: 'box', size: [0.08, 2.1, 0.04], position: [0.49, 1.05, -1.88], material: { texture: 'wood', color: '#5a3b26' } },
           { shape: 'box', size: [1.06, 0.08, 0.04], position: [0, 2.1, -1.88], material: { texture: 'wood', color: '#5a3b26' } },
           // The grandfather clock, 0.63 × 2.19 × 0.43 m, its back against the wall beside the door.
-          { model: 'assets/vintage_grandfather_clock_01.glb', position: [-1, 0, -1.79] },
+          // It stands on the left wall (in the turned room: ahead and to the right), so it shows in the first view.
+          { model: 'assets/vintage_grandfather_clock_01.glb', position: [-1.78, 0, -1.3], rotation: [0, 90, 0] },
+          // A small brass wall sconce beside the door, with a dim warm light, so the door, its frame and the floor read.
+          { shape: 'box', size: [0.08, 0.14, 0.06], position: [0.85, 1.7, -1.96], material: { color: brass, metalness: 0.7, roughness: 0.4 }, glow: { color: '#ff9c50', size: 0.5 } },
 
           // Ahead, right of the door: a framed painting, 0.6 × 0.46 m, on the wall.
           { model: 'assets/fancy_picture_frame_01.glb', position: [1.55, 1.6, -1.998] },
@@ -206,7 +214,7 @@ export const scene = {
 
           // Behind, on the left: a rocking chair, 0.71 × 1 × 0.83 m, turned toward the middle of the room.
           // The model's rockers are 0.102 m above its origin, so it sits that much lower, on the floor.
-          { model: 'assets/rockingchair_01.glb', position: [-0.85, -0.102, 1.25], rotation: [0, 140, 0] },
+          { model: 'assets/rockingchair_01.glb', position: [-1, -0.102, 1.4], rotation: [0, 140, 0] },
 
           // The rug the player stands on.
           { shape: 'plane', size: [1.6, 0, 1.2], position: [0, 0.005, 0], material: { texture: 'fabric', color: '#6a2421', repeat: [3, 2] } },
@@ -222,7 +230,7 @@ export const scene = {
       },
       atmosphere: {
         fog: { color: fogColor, density: 0.16 },
-        ambient: { color: '#2c3850', intensity: 0.22 },
+        ambient: { color: '#34425f', intensity: 0.34 },
         vignette: 0.6,
         grain: true,
       },
@@ -234,6 +242,12 @@ export const scene = {
         },
         // Moonlight through the window on the back wall, falling across the ghost's corner.
         { type: 'spot', position: [-0.45, 2.3, 1.85], target: [1.1, 0.5, 1.2], color: '#9db4e6', intensity: 0.55, distance: 7 },
+        // Readability lights. They cast no shadows and need no particles, so they still work when
+        // the performance fallback turns shadows off and halves the particles.
+        // The sconce beside the door: warm and dim, on the door, its frame and the floor in front.
+        { id: 'sconce', type: 'point', position: [0.85, 1.7, -1.75], color: '#ffb066', intensity: 0.28, distance: 3.5 },
+        // A faint cold moonlight spill from the window, high up, so the floor is never black.
+        { id: 'moon-spill', type: 'point', position: [-0.3, 2.45, 0.8], color: '#8099cc', intensity: 0.2, distance: 7 },
       ],
       particles: [
         // Dust drifting slowly through the candlelight.
@@ -359,3 +373,83 @@ export const scene = {
     },
   ],
 };
+
+/** Negates a number without producing −0. @param {number} n */
+const flip = (n) => (n === 0 ? 0 : -n);
+
+/**
+ * Turns a point or a vector a quarter turn: (x, y, z) becomes (−z, y, x). Height stays.
+ * @param {number[]} p
+ * @returns {[number, number, number]}
+ */
+export function turnPoint(p) {
+  return [flip(p[2]), p[1], p[0]];
+}
+
+/**
+ * Turns one furniture piece or object a quarter turn about the middle of the room.
+ * A piece with a yaw turns its yaw by −90°. A model with no rotation gets −90°. A shape with no
+ * rotation swaps its width and depth, so it keeps its place against the wall.
+ * @param {Record<string, any>} item
+ */
+function turnItem(item) {
+  const out = { ...item };
+  if (item.position) out.position = turnPoint(item.position);
+  if (item.rotation) {
+    const [rx, ry, rz] = item.rotation;
+    if (rx !== 0) throw new Error(`scene.js: cannot turn a piece with an x rotation of ${rx}. Use only y and z rotations.`);
+    out.rotation = [0, ry - 90, rz];
+  } else if (item.model) {
+    out.rotation = [0, -90, 0];
+  } else if (item.size) {
+    out.size = [item.size[2], item.size[1], item.size[0]];
+  }
+  if (item.abilities?.open?.slide) {
+    out.abilities = { ...item.abilities, open: { ...item.abilities.open, slide: turnPoint(item.abilities.open.slide) } };
+  }
+  return out;
+}
+
+/** @param {any} place A stage place: a name such as 'mirror', or a position. */
+const turnPlace = (place) => (Array.isArray(place) ? turnPoint(place) : place);
+
+/**
+ * Turns a whole layout a quarter turn, so the player's first view (facing −Z) sees what was on the
+ * layout's left wall. The layout is not changed.
+ * @param {import('../../sdk/space/core/scene-format.js').SceneFile} source
+ * @returns {import('../../sdk/space/core/scene-format.js').SceneFile}
+ */
+export function turnLayout(source) {
+  /** @type {any} */
+  const out = JSON.parse(JSON.stringify(source));
+  const watcher = out.addons?.watcher;
+  if (watcher) {
+    watcher.position = turnPoint(watcher.position);
+    if (watcher.mirror) {
+      const [fx, fz] = watcher.mirror.facing;
+      watcher.mirror = { ...watcher.mirror, position: turnPoint(watcher.mirror.position), facing: [flip(fz), fx] };
+      // The glass is wider along the wall: its size is [width, height], so it needs no change.
+    }
+    if (watcher.stages) watcher.stages = watcher.stages.map((/** @type {any} */ s) => ({ ...s, position: turnPlace(s.position) }));
+  }
+  for (const scene of out.scenes) {
+    scene.room.furniture = scene.room.furniture.map(turnItem);
+    scene.objects = scene.objects.map(turnItem);
+    if (scene.lighting?.lights) scene.lighting.lights = scene.lighting.lights.map(turnItem);
+    scene.lights = scene.lights.map((/** @type {any} */ light) => {
+      const turned = turnItem(light);
+      if (light.target) turned.target = turnPoint(light.target);
+      return turned;
+    });
+    scene.particles = scene.particles.map((/** @type {any} */ p) => {
+      if (!p.area) return p;
+      const a = turnPoint(p.area.min);
+      const b = turnPoint(p.area.max);
+      return { ...p, area: { min: a.map((v, i) => Math.min(v, b[i])), max: a.map((v, i) => Math.max(v, b[i])) } };
+    });
+  }
+  return out;
+}
+
+/** The scene the app uses: the layout, turned so the table and candle are ahead. */
+export const scene = turnLayout(layout);

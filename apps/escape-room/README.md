@@ -8,30 +8,30 @@ The start screen shows one line of story, the content notice ("Contains a ghost,
 
 Look around by moving the phone (or by dragging the mouse or pressing the arrow keys on a desktop). A label near the aiming ring names what you aim at and what to do with it.
 
-1. Read the plaque below the portrait on the left. It says: "She played her song every night".
+1. Read the plaque below the portrait, straight ahead. It says: "She played her song every night".
 2. Wind the music box on the desk. With the camera hand, pinch it, keep the pinch and turn your wrist, and the box turns with you. With touch or mouse, press on it and drag sideways, or tap it once per step. After a full turn of 4 steps, the locked desk drawer slides open.
 3. Pinch and hold the brass key in the open drawer to pick it up.
-4. Bring the key to the study door ahead and pinch to give it. The door slides open, and you escape.
+4. Bring the key to the study door on your right and pinch to give it. The door slides open, and you escape.
 
 If you offer the door anything else, or try the drawer or door while they're locked, a hint says what's wrong. The music box, drawer, key and door each have a very faint glow, so they can be found in the dark. The brass plaque has none: it catches the candlelight.
 
 ## The room
 
-The room is 4 × 2.8 × 4 m, centered on the calibration spot, and you face the door at the start.
+The room is 4 × 2.8 × 4 m, centered on the calibration spot. You start facing the candle and the table, so the first view is the lit part of the room. `scene.js` writes the room with the door ahead (its "layout") and `turnLayout` turns the whole room a quarter turn, so everything stays lined up, including the mirror.
 
 | Where | What |
 |---|---|
-| Ahead | The study door in its frame, the grandfather clock, and a framed painting |
-| Left | A low table with the music box, a drawer box, a candle, a few books and a letter; the portrait and the plaque above it; and an ornate mirror where the candle shows in it |
-| Right | Two bookshelves with rows of book spines |
-| Behind | The curtained window with moonlight behind it, a rocking chair, and the ghost's corner |
+| Ahead | A low table with the music box, a drawer box, a candle, a few books and a letter; the portrait and the plaque above it; an ornate mirror where the candle shows in it; and the grandfather clock, ahead on the right |
+| Right | The study door in its frame, with a small warm wall sconce beside it, and a framed painting |
+| Behind | Two bookshelves with rows of book spines, and the ghost's corner on the left |
+| Left | The curtained window with moonlight behind it, and a rocking chair |
 
 The walls are a worn wallpaper, the floor is old wooden boards and the ceiling is cracked plaster, all photographed textures tiled at life size. Cobwebs hang in the top corners. The bookshelves, the puzzle objects, the curtains and the rug are built-in shapes. The table has no drawer of its own, so the drawer is a small wooden box on its top.
 
 ## The look
 
 The room uses photographed textures and models from Poly Haven (CC0), and the SDK's built-in shapes for the rest. The files are in `assets/`, and `tools/polyhaven.mjs` downloaded them (see `tools/README.md`).
-- **Light:** the candle on the desk is the main light (a point light that flickers by 0.25 and casts the scene's one shadow, with a glow on the flame). A faint cold blue spot comes from the window. The fog is dark blue-grey, the vignette is 0.6, and film grain is on. Dust drifts through the candlelight. Reduce motion makes the light steady and turns the grain off.
+- **Light:** the candle on the desk is the main light (a point light that flickers by 0.25 and casts the scene's one shadow, with a glow on the flame). A faint cold blue spot comes from the window. Two dim lights keep the room readable: a warm sconce beside the door, and a faint cold moonlight spill that falls on the floor. Neither casts a shadow or needs particles, so the room stays readable when the performance fallback ("Effects were turned down") turns shadows off and halves the particles. The floor is never black, and the ambient light is a little higher than before. The fog is dark blue-grey, the vignette is 0.6, and film grain is on. Dust drifts through the candlelight. Reduce motion makes the light steady and turns the grain off.
 - **The ghost:** a pale woman with long dark hair and a long dress, made of shapes. She is half see-through (opacity 0.5), floats slowly up and down, and flickers while you look straight at her. These are the watcher addon's `opacity`, `bob` and `flickerWhenSeen` settings in `scene.js`. Reduce motion turns the float and the flicker off, and calm mode turns the flicker off. `main.js` hands her the player's view with `app.addons.watcher.setOrientation(app.orientation)`, which she needs to know when she is looked at. Her soft cold blue glow is one halo sprite, the `ghost-halo` object in her corner (the SDK's own `glow`), which `main.js` shows while she stands in the corner and hides when she moves on. See [The haunting](#the-haunting) for where she is, and when.
 - **A photo ghost, when there is one:** put a cut-out photo of a ghost at `assets/ghost.png` (a PNG with a see-through background). When `main.js` finds that file, it adds `figure: { image: 'assets/ghost.png', height: 1.65 }` to the watcher's settings, and she becomes the photo: a plane that always faces you, unlit but fogged, with a slight cold tint. The shapes stay in `scene.js` to fall back on. The space draws it as a textured plane with alpha (see "Actors" in `sdk/space/README.md`). If the image can't be loaded, the shapes show and the console has a warning.
 - **The screens:** `style.css` sets the SDK's CSS variables for near-black surfaces, warm parchment text and a candle-gold accent, with Georgia headings and a soft text shadow. No web fonts. The timer is a candle that burns down with the time left: `main.js` sets `--study-candle` on it, and `style.css` draws the wax and the flame. The flame sways slowly, and stays still with reduce motion.

@@ -3,7 +3,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { scene } from '../apps/escape-room/scene.js';
+// These tests describe the room in its layout frame (door ahead, table on the left). The first-view
+// test file checks the turned scene that the app really uses.
+import { layout as scene, scene as turned } from '../apps/escape-room/scene.js';
 import { validateScene, formatProblems, DEFAULTS } from '../sdk/space/core/scene-format.js';
 import { createAbilityState } from '../sdk/space/core/abilities.js';
 import { gestureLabel } from '../sdk/space/core/label.js';
@@ -17,7 +19,7 @@ const distance = ([x, y, z]) => Math.hypot(x, y, z);
 const root = new URL('../apps/escape-room/', import.meta.url);
 
 test('the scene has no problems', () => {
-  const problems = validateScene(scene, { addonNames: ['timer', 'watcher'], fileExists: (path) => existsSync(new URL(path, root)) });
+  const problems = validateScene(turned, { addonNames: ['timer', 'watcher'], fileExists: (path) => existsSync(new URL(path, root)) });
   assert.deepEqual(problems, [], formatProblems(problems));
 });
 
@@ -54,7 +56,7 @@ test('the study is near-dark: one flickering candle with a shadow, cold moonligh
   assert.equal(study.atmosphere.vignette, 0.6);
   assert.equal(study.atmosphere.grain, true);
   assert.ok(study.atmosphere.fog.density >= 0.1, 'thick, dark fog');
-  assert.ok(study.atmosphere.ambient.intensity <= 0.3, 'almost no ambient light');
+  assert.ok(study.atmosphere.ambient.intensity <= 0.4, 'only a little ambient light');
   const fogBlue = parseInt(study.atmosphere.fog.color.slice(5, 7), 16);
   assert.ok(fogBlue > parseInt(study.atmosphere.fog.color.slice(1, 3), 16) && fogBlue < 0x40, 'dark and blue-grey');
   assert.ok(study.particles.some((emitter) => emitter.kind === 'dust'), 'dust drifts through the candlelight');

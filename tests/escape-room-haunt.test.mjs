@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { scene } from '../apps/escape-room/scene.js';
+import { layout as scene } from '../apps/escape-room/scene.js';
 import {
   nearness, candleFor, heartbeatFast, breathing, whisperDue, nextDelay, pickEvent, caughtPlan,
   NEAR_START, NEAR_FULL, CANDLE_LOWEST, CANDLE_FLICKER, CANDLE_FLICKER_HARDEST, FAST_BELOW, SLOW_ABOVE, BREATH_BELOW, BREATH_ABOVE,

@@ -109,3 +109,12 @@ This file records how Kiro's specs, steering and hooks were used to build ThinVe
 - **A conflict with steering, reported:** `product.md` says the ghost catches the player "never as a sudden jump scare", and the notice said "no jump scares". The user asked for one sudden scare, with a new notice ("One sudden scare if you are caught. Calm mode turns it off."), so the code does that. The user then had `product.md` updated to match: one sudden scare if the player is caught, which calm mode and reduce motion turn into a gentle fade (reduce motion because the steering turns sudden effects into fades).
 - **Two readings of the brief, decided in the code:** the stages count down in the watcher's own count, which the same events start and stop as the timer's, so they also run in calm mode, where there is no timer. The "caught" scare replaces the glide to the player, so the study sets `approach: false`.
 - **Only by hand, not yet done:** the look in a browser, the sound, the ghost's flicker and her reflection in the mirror, the 3D whisper and breath, the vibration, the caught ending, and the candle timer on a phone. The tests cover the data, the files and the CSS rules, and the scratch check of the aiming labels used the SDK's `gestureLabel`. The space demo's headless script only takes pages that follow its `?auto` convention, which the app doesn't, so it wasn't run.
+
+## 9. A brighter first view
+
+**Branch:** `fix/study-first-view`, from `origin/main`. It is a small fix, so it has no spec.
+
+- **The problem:** the player starts facing the door, and the candle is behind them, so the first view was almost black.
+- **The fix:** `apps/escape-room/scene.js` still writes the room with the door ahead (the `layout`), and `turnLayout` turns the whole room a quarter turn. The table, candle, portrait and mirror are now ahead, and the door is on the right. Everything stays lined up, including the mirror line test. A dim warm sconce beside the door, a faint cold moonlight spill and a little more ambient light keep the floor from going black. None of them casts a shadow or needs particles, so the performance fallback ("Effects were turned down") doesn't darken them.
+- **Tests:** `tests/escape-room-first-view.test.mjs` checks the turn, what is in the first view, the mirror and the lights. The older escape-room tests now read the `layout`.
+- **Only by hand, not yet done:** the look in a browser and on a phone.
