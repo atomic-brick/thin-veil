@@ -85,7 +85,7 @@ The music box turns (no `pickUp`), so the SDK makes a hold on it a twist. The ke
 
 - `scene.js`: the watcher's stages, mirror, `moveWhenUnseen`; `approach: false` (the caught scare replaces the glide); the candle light has an id, and the flame is an object with a flame particle; a hidden `fallen-book` that slides off a shelf; the new sounds.
 - `main.js`: the dimming and flicker from `watcher:distance`, the faster heartbeat and its haptic pulses, 3D breath, the random events, and the caught sequence (two overlays: a black one, and a face drawn with CSS gradients, or the photo when `assets/ghost.png` exists). With calm mode or reduce motion, a gentle fade.
-- **A conflict with steering.** `product.md` says the ghost catches the player "never as a sudden jump scare", and the notice says "no jump scares". The user asked for one sudden scare, with the notice changed, so the code follows the request, and the conflict is reported for the steering to be updated.
+- **A conflict with steering.** `product.md` says the ghost catches the player "never as a sudden jump scare", and the notice says "no jump scares". The user asked for one sudden scare, with the notice changed, so the code follows the request, and `product.md` was then updated to match: one sudden scare if the player is caught, which calm mode and reduce motion turn into a gentle fade.
 
 ## Testing
 
