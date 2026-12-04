@@ -260,3 +260,75 @@ test('the approach waits for her to be in the room, and a hidden watcher does no
   watcherEvent(room, 'game:ended', { result: 'timeout', now: 121_000 });
   assert.equal(room.phase, 'approaching');
 });
+
+test('calm mode from the start: she never goes inside the room or behind the player, however long it runs', () => {
+  const state = started({}, { calm: true });
+  const seen = new Set();
+  for (let s = 1; s <= 300; s += 1) {
+    const pose = at(state, s);
+    seen.add(`${pose.mode}:${pose.stage}`);
+    if (pose.mode === 'room' && s > 125) {
+      assert.deepEqual(state.position, home, `at ${s} s she is still in her corner`);
+      assert.ok(Math.hypot(state.position[0], state.position[2]) > 2, 'never within 2 m of the player');
+    }
+  }
+  assert.deepEqual([...seen].sort(), ['hidden:-1', 'mirror:0', 'room:1'], 'only the stages that calm mode allows: nothing, the mirror, and the corner');
+});
+
+test('calm mode turned on after she has gone past the corner: she goes back to it, when she can\'t be seen', () => {
+  const state = started();
+  at(state, 211);
+  at(state, 271);
+  assert.equal(state.stage.index, 3, 'behind the player, in the last 30 seconds');
+  near(state.position[2], BEHIND_DISTANCE);
+  watcherEvent(state, 'calm', true);
+  // The player looks right at where she stands behind them: she waits.
+  const around = looking(180 * DEG);
+  at(state, 273, around);
+  assert.equal(state.stage.index, 3, 'she doesn\'t vanish in front of the player');
+  assert.ok(state.position[2] > 1, 'still behind them');
+  // They look away: she is back in her corner.
+  at(state, 275, ahead);
+  assert.equal(state.stage.index, 1, 'back at the last stage calm mode allows');
+  assert.deepEqual(state.position, home);
+  at(state, 290, ahead);
+  assert.equal(state.stage.index, 1, 'and she stays');
+});
+
+test('calm mode turned on while she is inside the room: she goes back to the corner, and not farther', () => {
+  const state = started();
+  at(state, 211);
+  assert.equal(state.stage.index, 2);
+  assert.deepEqual(state.position, inside);
+  watcherEvent(state, 'calm', true);
+  at(state, 212);
+  assert.deepEqual([state.stage.mode, state.stage.index], ['room', 1]);
+  assert.deepEqual(state.position, home);
+});
+
+test('without moveWhenUnseen she walks back to the corner when calm mode comes on', () => {
+  const state = started({ moveWhenUnseen: false });
+  at(state, 121);
+  at(state, 211);
+  assert.equal(state.stage.index, 2);
+  for (let s = 212; s < 220; s++) at(state, s);
+  assert.deepEqual(state.position, inside);
+  watcherEvent(state, 'calm', true);
+  at(state, 221);
+  assert.equal(state.stage.index, 1, 'the stage changes at once, and she is on her way');
+  for (let s = 222; s < 240; s++) at(state, s);
+  assert.deepEqual(state.position, home, 'and she gets there');
+});
+
+test('turning calm mode off again puts her at the stage that the time calls for, and on from there', () => {
+  const state = started();
+  at(state, 211);
+  watcherEvent(state, 'calm', true);
+  at(state, 215);
+  assert.equal(state.stage.index, 1);
+  watcherEvent(state, 'calm', false);
+  at(state, 216);
+  assert.equal(state.stage.index, 2, 'the stage for the time has come: 1:30 has passed, so inside the room is the stage');
+  at(state, 271);
+  assert.equal(state.stage.index, 3);
+});

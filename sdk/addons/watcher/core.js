@@ -616,14 +616,18 @@ function reflectionOf(state, player, position, opacity) {
 /**
  * Puts her at the next stage when it has come and she can get there unseen: the spot she goes to, and the spot she leaves,
  * both more than 50° off the look direction. Without moveWhenUnseen and without reduce motion, she walks there instead (and
- * vanishes into a mirror at once). A stage never goes back, and a stage that is skipped (calm mode) is passed over.
+ * vanishes into a mirror at once). A stage never goes back, and a stage that is skipped (calm mode) is passed over. If calm
+ * mode comes on after she is past the last stage it allows, she goes back to that stage.
  * @param {WatcherState} state  Changed in place.
  * @param {{ now: number, player: Ground, rotation: import('./core/view.js').Quaternion | null, inView: boolean }} frame
  */
 function updateStage(state, { now, player, rotation, inView }) {
   const stages = state.settings.stages;
   const wanted = stageAt(stages, secondsLeft(state.countdown, now), state.calm);
-  if (wanted <= state.stage.index) return;
+  // A stage never goes back, except when calm mode is turned on after she has gone past the last stage that calm mode
+  // allows: she goes back to that one, so she never stays inside the room or behind the player.
+  const retreat = state.calm && wanted >= 0 && wanted < state.stage.index;
+  if (wanted <= state.stage.index && !retreat) return;
   const target = resolveStage(stages[wanted], { home: state.settings.position, places: state.settings.places, player, forward: groundForward(rotation) });
   const here = state.stage.mode === 'room';
   const careful = state.settings.moveWhenUnseen || state.reduceMotion;

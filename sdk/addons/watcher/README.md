@@ -97,7 +97,7 @@ watcher: {
 - **Hidden at first.** With stages she isn't in the room until the first one.
 - **Placed when unseen.** At a new stage she goes to its place only when she can't be seen: the place she goes to, and the place she leaves, are both more than 50° off the look direction. Until then she waits where she is. With `moveWhenUnseen` or reduce motion she is placed at once; otherwise she walks there (see [Walking and jerky motion](#walking-and-jerky-motion)). She vanishes into the mirror or into nowhere only unseen, if she is careful.
 - **A stage never goes back.** If two have come by the time she can move, she goes to the later one.
-- **`calm: false`** skips a stage in calm mode: she stays at the last stage that calm mode allows. Turning calm mode on mid-game does the same.
+- **`calm: false`** skips a stage in calm mode: she stays at the last stage that calm mode allows. Turning calm mode on mid-game does the same, and if she is already past that stage, such as inside the room or behind the player, she goes back to it, by the same rules as any other stage: when she can't be seen, or by walking.
 - **The approach** when time runs out only starts if she is in the room.
 - `core/stages.js` has the pure parts: `stagesProblems`, `sortStages`, `stageAt`, `resolveStage` and the countdown.
 
