@@ -72,14 +72,21 @@ function cobweb(position, yaw) {
   return { shape: 'plane', size: [0.55, 0.38, 0], position, rotation: [0, yaw, 0], material: { color: '#d8d4cc', opacity: 0.22, roughness: 1 } };
 }
 
+// The room is written in its "layout" frame: the door on the far wall (−Z) and the table on the
+// left wall (−X). The player's first view would then be the dark door, with the candle behind
+// them. `turnLayout` (end of this file) turns the whole room a quarter turn, so the exported
+// `scene` has the table, candle, portrait and mirror ahead, the door on the right wall, the
+// bookshelves behind and the window on the left. All coordinates below are in the layout frame.
 /** @type {import('../../sdk/space/core/scene-format.js').SceneFile} */
-export const scene = {
+export const layout = {
   title: 'The Silent Study',
   notice: 'Contains a ghost, darkness and a countdown. One sudden scare if you are caught. Calm mode turns it off.',
   calmMode: true,
   endings: {
     win: { title: 'You escaped', text: 'The key turns, the door gives, and you step out into the night. Behind you, very faintly, the music box begins to play again.' },
-    timeout: { title: "Time's up", text: 'The candle gutters out. In the dark, something cold settles beside you, and at last the song stops.' },
+    // Being caught: main.js and style.css show this on a black screen, in the Creepster font with blood-red drips
+    // (calm mode: just the second line, in the normal font, with no title).
+    timeout: { title: 'YOU DIED', text: 'The candle burned out. She found you.' },
     delaySeconds: 2.5,
   },
   addons: {
@@ -98,12 +105,15 @@ export const scene = {
     // `figure` to these settings, and she becomes that cut-out photo, with these shapes as what to
     // show if the photo can't be drawn.
     watcher: {
-      position: [1.4, 0, 1.5],
+      // 0.1 m up, so the hem of her photo floats just above the floor, and the bob (±0.05 m) never sinks it into it.
+      position: [1.4, 0.1, 1.5],
       turnToPlayer: true,
       approach: false,
       moveWhenUnseen: true,
       jerkyMotion: true,
-      opacity: 0.5,
+      // Half see-through is too faint for a dark figure in a dark room, so she is mostly solid. The photo's thin pale
+      // rim (baked into assets/ghost.png) is what keeps her outline readable, in the room and in the mirror.
+      opacity: 0.75,
       bob: { height: 0.1, speed: 0.2 },
       flickerWhenSeen: true,
       // The glass of the mirror on the left wall (the model's frame is wider), facing +x. Her reflection stands at her corner.
@@ -111,7 +121,7 @@ export const scene = {
       stages: [
         { at: 240, position: 'mirror' },
         { at: 180, position: 'corner' },
-        { at: 90, position: [1.1, 0, 1], calm: false },
+        { at: 90, position: [1.1, 0.1, 1], calm: false },
         { at: 30, position: 'behind', calm: false },
       ],
       parts: [
@@ -164,7 +174,10 @@ export const scene = {
           { shape: 'box', size: [0.08, 2.1, 0.04], position: [0.49, 1.05, -1.88], material: { texture: 'wood', color: '#5a3b26' } },
           { shape: 'box', size: [1.06, 0.08, 0.04], position: [0, 2.1, -1.88], material: { texture: 'wood', color: '#5a3b26' } },
           // The grandfather clock, 0.63 × 2.19 × 0.43 m, its back against the wall beside the door.
-          { model: 'assets/vintage_grandfather_clock_01.glb', position: [-1, 0, -1.79] },
+          // It stands on the left wall (in the turned room: ahead and to the right), so it shows in the first view.
+          { model: 'assets/vintage_grandfather_clock_01.glb', position: [-1.78, 0, -1.3], rotation: [0, 90, 0] },
+          // A small brass wall sconce beside the door, with a dim warm light, so the door, its frame and the floor read.
+          { shape: 'box', size: [0.08, 0.14, 0.06], position: [0.85, 1.7, -1.96], material: { color: brass, metalness: 0.7, roughness: 0.4 }, glow: { color: '#ff9c50', size: 0.5 } },
 
           // Ahead, right of the door: a framed painting, 0.6 × 0.46 m, on the wall.
           { model: 'assets/fancy_picture_frame_01.glb', position: [1.55, 1.6, -1.998] },
@@ -182,10 +195,19 @@ export const scene = {
           // the candle's image in the wall's plane is at x = −2.4, and the line from the eyes to it crosses the
           // wall at about z = 0.55, y = 0.88. The mirror, 0.49 × 0.74 m, is centered there, clear of the portrait.
           { model: 'assets/ornate_mirror_01.glb', position: [-1.995, 1.04, 0.55], rotation: [0, 90, 0] },
-          { shape: 'box', size: [0.04, 0.7, 0.56], position: [-1.98, 1.65, 0], color: '#6b5420' },
-          { shape: 'plane', size: [0, 0.6, 0.46], position: [-1.955, 1.65, 0], color: '#2a2f2a' },
-          { shape: 'sphere', size: [0.01, 0.2, 0.15], position: [-1.948, 1.72, 0], color: '#d9d2c5' },
-          { shape: 'box', size: [0.01, 0.22, 0.26], position: [-1.948, 1.48, 0], color: '#4a4a52' },
+          // An old dark oil portrait: a worn gilt frame, a cracked, near-black canvas (the plaster texture, tinted
+          // dark brown), and a faint figure in muted browns, so it reads as a painting going dim, not as shapes.
+          { shape: 'box', size: [0.04, 0.7, 0.56], position: [-1.98, 1.65, 0], material: { color: '#33280f', metalness: 0.2, roughness: 0.85 } },
+          { shape: 'plane', size: [0, 0.6, 0.46], position: [-1.955, 1.65, 0], material: { texture: 'plaster', color: '#1c150f', roughness: 0.9, repeat: [1.5, 2] } },
+          // Dark hair and cap, behind the face.
+          { shape: 'sphere', size: [0.01, 0.23, 0.17], position: [-1.951, 1.73, 0], color: '#0b0806' },
+          // Her face, a dim, dusty brown, and two dark eye sockets. The candle is close and strong, so the colors are darker than they look.
+          { shape: 'sphere', size: [0.012, 0.17, 0.12], position: [-1.947, 1.72, 0], color: '#3d3226' },
+          { shape: 'sphere', size: [0.012, 0.018, 0.02], position: [-1.94, 1.74, -0.032], color: '#1c1510' },
+          { shape: 'sphere', size: [0.012, 0.018, 0.02], position: [-1.94, 1.74, 0.032], color: '#1c1510' },
+          // Her dark dress, and a dim collar.
+          { shape: 'box', size: [0.01, 0.24, 0.3], position: [-1.949, 1.46, 0], color: '#0f0c09' },
+          { shape: 'box', size: [0.012, 0.045, 0.14], position: [-1.944, 1.58, 0], color: '#312c24' },
 
           // Right (+X): two bookshelves, each with shelf boards and three rows of book spines.
           ...bookshelf(-0.6, 1),
@@ -206,7 +228,7 @@ export const scene = {
 
           // Behind, on the left: a rocking chair, 0.71 × 1 × 0.83 m, turned toward the middle of the room.
           // The model's rockers are 0.102 m above its origin, so it sits that much lower, on the floor.
-          { model: 'assets/rockingchair_01.glb', position: [-0.85, -0.102, 1.25], rotation: [0, 140, 0] },
+          { model: 'assets/rockingchair_01.glb', position: [-1, -0.102, 1.4], rotation: [0, 140, 0] },
 
           // The rug the player stands on.
           { shape: 'plane', size: [1.6, 0, 1.2], position: [0, 0.005, 0], material: { texture: 'fabric', color: '#6a2421', repeat: [3, 2] } },
@@ -222,18 +244,24 @@ export const scene = {
       },
       atmosphere: {
         fog: { color: fogColor, density: 0.16 },
-        ambient: { color: '#2c3850', intensity: 0.22 },
+        ambient: { color: '#3b4152', intensity: 0.3 },
         vignette: 0.6,
         grain: true,
       },
       lights: [
         // The candle on the desk: the main light, and the scene's one shadow.
         {
-          id: 'candle', type: 'point', position: [-1.6, 0.83, 0.66], color: '#ffb066', intensity: 1.3, distance: 6,
+          id: 'candle', type: 'point', position: [-1.6, 0.83, 0.66], color: '#ffb066', intensity: 1.8, distance: 6,
           castShadow: true, flicker: { amount: 0.25, speed: 2 },
         },
         // Moonlight through the window on the back wall, falling across the ghost's corner.
         { type: 'spot', position: [-0.45, 2.3, 1.85], target: [1.1, 0.5, 1.2], color: '#9db4e6', intensity: 0.55, distance: 7 },
+        // Readability lights. They cast no shadows and need no particles, so they still work when
+        // the performance fallback turns shadows off and halves the particles.
+        // The sconce beside the door: warm and dim, on the door, its frame and the floor in front.
+        { id: 'sconce', type: 'point', position: [0.85, 1.7, -1.75], color: '#ffb066', intensity: 0.28, distance: 3.5 },
+        // A very faint, nearly neutral moonlight spill from the window, so the floor is never black. It stays weak so it doesn't tint the floorboards blue.
+        { id: 'moon-spill', type: 'point', position: [-0.3, 2.45, 0.8], color: '#a3a8bd', intensity: 0.05, distance: 7 },
       ],
       particles: [
         // Dust drifting slowly through the candlelight.
@@ -273,7 +301,8 @@ export const scene = {
           size: [0.02, 0.02, 0],
           position: [1.4, 1.1, 1.5],
           color: fogColor,
-          glow: { color: '#4d6fb0', size: 1.1 },
+          // A faint cold haze behind her, not a lamp: dark enough that her photo, with its pale rim, is what you see.
+          glow: { color: '#232f4a', size: 0.9 },
           hidden: true,
         },
         // The candle's flame, on the candle: a tiny object with a glow and a flame (particles). It can't be targeted,
@@ -303,8 +332,8 @@ export const scene = {
           shape: 'box',
           size: [0.03, 0.08, 0.28],
           position: [-1.97, 1.22, 0],
-          color: brass,
-          // No glow: it's a brass plate, and it shows in the candlelight.
+          // No glow: it's a dull, old brass plate, matte, so the candle doesn't make it shine like a lamp.
+          material: { color: '#352b12', metalness: 0.1, roughness: 0.9 },
           abilities: { clue: { text: 'She played her song every night' } },
         },
         // On the table, by the candle. It turns, so a pinch and a wrist turn (or a
@@ -359,3 +388,83 @@ export const scene = {
     },
   ],
 };
+
+/** Negates a number without producing −0. @param {number} n */
+const flip = (n) => (n === 0 ? 0 : -n);
+
+/**
+ * Turns a point or a vector a quarter turn: (x, y, z) becomes (−z, y, x). Height stays.
+ * @param {number[]} p
+ * @returns {[number, number, number]}
+ */
+export function turnPoint(p) {
+  return [flip(p[2]), p[1], p[0]];
+}
+
+/**
+ * Turns one furniture piece or object a quarter turn about the middle of the room.
+ * A piece with a yaw turns its yaw by −90°. A model with no rotation gets −90°. A shape with no
+ * rotation swaps its width and depth, so it keeps its place against the wall.
+ * @param {Record<string, any>} item
+ */
+function turnItem(item) {
+  const out = { ...item };
+  if (item.position) out.position = turnPoint(item.position);
+  if (item.rotation) {
+    const [rx, ry, rz] = item.rotation;
+    if (rx !== 0) throw new Error(`scene.js: cannot turn a piece with an x rotation of ${rx}. Use only y and z rotations.`);
+    out.rotation = [0, ry - 90, rz];
+  } else if (item.model) {
+    out.rotation = [0, -90, 0];
+  } else if (item.size) {
+    out.size = [item.size[2], item.size[1], item.size[0]];
+  }
+  if (item.abilities?.open?.slide) {
+    out.abilities = { ...item.abilities, open: { ...item.abilities.open, slide: turnPoint(item.abilities.open.slide) } };
+  }
+  return out;
+}
+
+/** @param {any} place A stage place: a name such as 'mirror', or a position. */
+const turnPlace = (place) => (Array.isArray(place) ? turnPoint(place) : place);
+
+/**
+ * Turns a whole layout a quarter turn, so the player's first view (facing −Z) sees what was on the
+ * layout's left wall. The layout is not changed.
+ * @param {import('../../sdk/space/core/scene-format.js').SceneFile} source
+ * @returns {import('../../sdk/space/core/scene-format.js').SceneFile}
+ */
+export function turnLayout(source) {
+  /** @type {any} */
+  const out = JSON.parse(JSON.stringify(source));
+  const watcher = out.addons?.watcher;
+  if (watcher) {
+    watcher.position = turnPoint(watcher.position);
+    if (watcher.mirror) {
+      const [fx, fz] = watcher.mirror.facing;
+      watcher.mirror = { ...watcher.mirror, position: turnPoint(watcher.mirror.position), facing: [flip(fz), fx] };
+      // The glass is wider along the wall: its size is [width, height], so it needs no change.
+    }
+    if (watcher.stages) watcher.stages = watcher.stages.map((/** @type {any} */ s) => ({ ...s, position: turnPlace(s.position) }));
+  }
+  for (const scene of out.scenes) {
+    scene.room.furniture = scene.room.furniture.map(turnItem);
+    scene.objects = scene.objects.map(turnItem);
+    if (scene.lighting?.lights) scene.lighting.lights = scene.lighting.lights.map(turnItem);
+    scene.lights = scene.lights.map((/** @type {any} */ light) => {
+      const turned = turnItem(light);
+      if (light.target) turned.target = turnPoint(light.target);
+      return turned;
+    });
+    scene.particles = scene.particles.map((/** @type {any} */ p) => {
+      if (!p.area) return p;
+      const a = turnPoint(p.area.min);
+      const b = turnPoint(p.area.max);
+      return { ...p, area: { min: a.map((v, i) => Math.min(v, b[i])), max: a.map((v, i) => Math.max(v, b[i])) } };
+    });
+  }
+  return out;
+}
+
+/** The scene the app uses: the layout, turned so the table and candle are ahead. */
+export const scene = turnLayout(layout);

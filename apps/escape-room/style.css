@@ -2,8 +2,18 @@
    accent. It sets the SDK's CSS variables (--tv-*, --tv-timer-*, --tv-coach-*)
    and adds a few rules on top. The SDK's stylesheets load after this one, so
    each selector starts with "html" to win on specificity. Fonts are the
-   system's Georgia or serif: no web fonts. Text is at least 16px, text contrast
-   at least 4.5:1, and nothing flashes. */
+   system's Georgia or serif, except Creepster in the caught ending (the last
+   section). Text is at least 16px, text contrast at least 4.5:1 (the big red
+   "YOU DIED" is large text, so it only needs 3:1), and nothing flashes. */
+
+/* Creepster by Font Diner, SIL Open Font License (assets/fonts/OFL.txt). It is only used by the caught ending. */
+@font-face {
+  font-family: Creepster;
+  src: url("assets/fonts/Creepster-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
 
 html,
 body {
@@ -231,7 +241,8 @@ html:has(.tv-ui-reduce-motion) .tv-timer::after {
 }
 
 .study-face-photo {
-  background: var(--study-face-photo) center / contain no-repeat, #000;
+  /* Her hood and shoulders fill the view: the photo is zoomed to its top, where her head is. */
+  background: var(--study-face-photo) 56% 0 / auto 170% no-repeat, #000;
 }
 
 .study-face-on {
@@ -246,5 +257,128 @@ html:has(.tv-ui-reduce-motion) .tv-timer::after {
 
   to {
     transform: scale(1.15);
+  }
+}
+
+/* The caught ending's end screen (main.js puts study-caught on the body when time runs out). A full-screen black
+   screen with a faint dark-red glow and a little grain, "YOU DIED" in Creepster in blood red, thin red drips that grow
+   under the letters in 2 seconds (once, CSS only), the story line smaller under it, and the buttons. No gore: text and
+   drips. Calm mode keeps the normal screen, with a gentle line (main.js changes its words). With reduce motion
+   (study-caught-still) the drips are already grown. */
+html body.study-caught .tv-ui-end[open] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 1.5rem 1.25rem;
+  border: 0;
+  border-radius: 0;
+  background:
+    radial-gradient(ellipse 85% 45% at 50% 36%, rgb(100 0 0 / 30%), transparent 72%),
+    repeating-linear-gradient(0deg, rgb(255 255 255 / 3.5%) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 2.5%) 0 1px, transparent 1px 4px),
+    #000;
+  box-shadow: none;
+  text-align: center;
+}
+
+html body.study-caught .tv-ui-end::backdrop {
+  background: #000;
+}
+
+html body.study-caught .tv-ui-end h2 {
+  position: relative;
+  order: 0;
+  margin: 0 0 3.8rem;
+  /* The letters go from bright blood red at the top to dark red at the bottom. The glow is a filter, because the text is clear. */
+  background: linear-gradient(180deg, #c1121f 0%, #b3101c 55%, #8b0000 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: #b3101c;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 0.6rem rgb(139 0 0 / 60%));
+  font-family: Creepster, Georgia, "Times New Roman", serif;
+  font-size: clamp(3rem, 16vw, 5.5rem);
+  letter-spacing: 0.05em;
+  line-height: 1;
+  text-shadow: none;
+  white-space: nowrap;
+}
+
+/* The drips: four thin lines, each with a round drop at its end, under the letters. The rules here are where they
+   end up, and the animation grows them from nothing. A line and its drop are the same width, so one x holds both. */
+html body.study-caught .tv-ui-end h2::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 78%;
+  height: 4.4rem;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, transparent 0 32%, #8b0000 32% 42%, #b3101c 42% 58%, #8b0000 58% 68%, transparent 68%) 8% 0 / 0.6rem 2.2rem no-repeat,
+    radial-gradient(circle, #b3101c 0 38%, #8b0000 52%, transparent 58%) 8% 1.9rem / 0.6rem 0.6rem no-repeat,
+    linear-gradient(90deg, transparent 0 32%, #8b0000 32% 42%, #b3101c 42% 58%, #8b0000 58% 68%, transparent 68%) 34% 0 / 0.6rem 3.6rem no-repeat,
+    radial-gradient(circle, #b3101c 0 38%, #8b0000 52%, transparent 58%) 34% 3.3rem / 0.6rem 0.6rem no-repeat,
+    linear-gradient(90deg, transparent 0 32%, #8b0000 32% 42%, #b3101c 42% 58%, #8b0000 58% 68%, transparent 68%) 63% 0 / 0.6rem 1.5rem no-repeat,
+    radial-gradient(circle, #b3101c 0 38%, #8b0000 52%, transparent 58%) 63% 1.2rem / 0.6rem 0.6rem no-repeat,
+    linear-gradient(90deg, transparent 0 32%, #8b0000 32% 42%, #b3101c 42% 58%, #8b0000 58% 68%, transparent 68%) 90% 0 / 0.6rem 2.8rem no-repeat,
+    radial-gradient(circle, #b3101c 0 38%, #8b0000 52%, transparent 58%) 90% 2.5rem / 0.6rem 0.6rem no-repeat;
+  animation: study-drip 2s cubic-bezier(0.4, 0.05, 0.35, 1) 0.3s backwards;
+}
+
+/* From nothing, through a middle where the short drips are nearly done and the long ones are not, to the rules above. */
+@keyframes study-drip {
+  from {
+    background-size: 0.6rem 0, 0 0, 0.6rem 0, 0 0, 0.6rem 0, 0 0, 0.6rem 0, 0 0;
+    background-position: 8% 0, 8% 0, 34% 0, 34% 0, 63% 0, 63% 0, 90% 0, 90% 0;
+  }
+
+  55% {
+    background-size: 0.6rem 1.9rem, 0.6rem 0.6rem, 0.6rem 2rem, 0.6rem 0.6rem, 0.6rem 1.4rem, 0.6rem 0.6rem, 0.6rem 1.4rem, 0.6rem 0.6rem;
+    background-position: 8% 0, 8% 1.6rem, 34% 0, 34% 1.7rem, 63% 0, 63% 1.1rem, 90% 0, 90% 1.1rem;
+  }
+}
+
+html body.study-caught .tv-ui-end p {
+  order: 1;
+  max-width: 26rem;
+  margin: 0 0 1.5rem;
+  color: #d8c9a8;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: max(17px, 1.15rem);
+  font-style: italic;
+  text-shadow: 0 1px 6px rgb(0 0 0 / 90%);
+}
+
+html body.study-caught .tv-ui-end .tv-ui-actions {
+  order: 2;
+  justify-content: center;
+  margin-top: 0;
+}
+
+/* The session report is still there for those who want it, under the buttons. */
+html body.study-caught .tv-ui-end .tv-ui-table-wrap,
+html body.study-caught .tv-ui-end details {
+  order: 3;
+  max-width: 100%;
+  margin-top: 1.5rem;
+}
+
+/* Reduce motion: the same red text and drips, with no growing. */
+html body.study-caught-still .tv-ui-end h2::after {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html body.study-caught .tv-ui-end h2::after {
+    animation: none;
   }
 }

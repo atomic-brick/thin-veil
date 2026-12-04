@@ -3,7 +3,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { scene } from '../apps/escape-room/scene.js';
+// These tests describe the room in its layout frame (door ahead, table on the left). The first-view
+// test file checks the turned scene that the app really uses.
+import { layout as scene, scene as turned } from '../apps/escape-room/scene.js';
 import { validateScene, formatProblems, DEFAULTS } from '../sdk/space/core/scene-format.js';
 import { createAbilityState } from '../sdk/space/core/abilities.js';
 import { gestureLabel } from '../sdk/space/core/label.js';
@@ -17,7 +19,7 @@ const distance = ([x, y, z]) => Math.hypot(x, y, z);
 const root = new URL('../apps/escape-room/', import.meta.url);
 
 test('the scene has no problems', () => {
-  const problems = validateScene(scene, { addonNames: ['timer', 'watcher'], fileExists: (path) => existsSync(new URL(path, root)) });
+  const problems = validateScene(turned, { addonNames: ['timer', 'watcher'], fileExists: (path) => existsSync(new URL(path, root)) });
   assert.deepEqual(problems, [], formatProblems(problems));
 });
 
@@ -54,7 +56,7 @@ test('the study is near-dark: one flickering candle with a shadow, cold moonligh
   assert.equal(study.atmosphere.vignette, 0.6);
   assert.equal(study.atmosphere.grain, true);
   assert.ok(study.atmosphere.fog.density >= 0.1, 'thick, dark fog');
-  assert.ok(study.atmosphere.ambient.intensity <= 0.3, 'almost no ambient light');
+  assert.ok(study.atmosphere.ambient.intensity <= 0.4, 'only a little ambient light');
   const fogBlue = parseInt(study.atmosphere.fog.color.slice(5, 7), 16);
   assert.ok(fogBlue > parseInt(study.atmosphere.fog.color.slice(1, 3), 16) && fogBlue < 0x40, 'dark and blue-grey');
   assert.ok(study.particles.some((emitter) => emitter.kind === 'dust'), 'dust drifts through the candlelight');
@@ -191,7 +193,7 @@ test('the objects are coloured built-in shapes: the five to play with, and three
   assert.deepEqual(study.objects.map((item) => item.id), ['ghost-halo', 'candle-flame', 'fallen-book', 'portrait-plaque', 'music-box', 'desk-drawer', 'brass-key', 'study-door']);
   for (const item of study.objects) {
     assert.ok(item.shape, `${item.id} should be a built-in shape`);
-    assert.match(item.color, /^#[0-9a-f]{6}$/i, `${item.id} should have a color`);
+    assert.match(item.color ?? item.material?.color, /^#[0-9a-f]{6}$/i, `${item.id} should have a color`);
     assert.equal(item.model, undefined);
   }
 });
@@ -250,7 +252,7 @@ test('the watcher addon is on, with a ghost in the far corner opposite the door'
   assert.equal(checked.turnToPlayer, true, 'she turns slowly to face the player');
   assert.equal(checked.approach, null, 'no glide to the player: main.js catches them with the candle and her face');
   const [x, y, z] = checked.position;
-  assert.ok(z > 1 && Math.abs(x) > 1 && y === 0, 'she stands in a back corner, behind the player, who faces the door at -z');
+  assert.ok(z > 1 && Math.abs(x) > 1 && y > 0 && y <= 0.2, 'she stands in a back corner, behind the player, who faces the door at -z, with her hem just above the floor');
   assert.ok(Math.hypot(x, z) < 3, 'the corner is inside the 4 × 4 m room');
   assert.ok(Math.abs(x) < 2 && z < 2);
   assert.ok(checked.parts.length > 0 && checked.model === null, 'she is made of built-in shapes');
@@ -270,9 +272,9 @@ test('the ghost does not stand inside the furniture', () => {
   }
 });
 
-test('the ghost is half see-through, floats and flickers when seen, with long hair and hands, and no nested glow shells', () => {
+test('the ghost is mostly solid so she reads in the dark, floats and flickers when seen, with long hair and hands, and no nested glow shells', () => {
   const ghost = checkWatcherSettings(scene.addons.watcher);
-  assert.equal(ghost.opacity, 0.5);
+  assert.equal(ghost.opacity, 0.75);
   assert.equal(ghost.glow, null, 'her glow is one halo sprite, the ghost-halo object, not shells around her');
   assert.ok(ghost.bob.height <= 0.15 && ghost.bob.speed <= 0.3, 'a slow float');
   assert.equal(ghost.flickerWhenSeen, true);
@@ -381,13 +383,11 @@ test('the aiming labels read naturally, and the locked door says what it needs',
 
 test('the endings tell a short story for escaping and for being caught, and wait 2.5 seconds', () => {
   assert.equal(scene.endings.win.title, 'You escaped');
-  assert.equal(scene.endings.timeout.title, "Time's up");
-  for (const result of ['win', 'timeout']) {
-    const { text } = scene.endings[result];
-    assert.ok(text.length > 60 && text.length < 200, `the ${result} line is a sentence or two, not ${text.length} characters`);
-  }
-  assert.match(scene.endings.win.text, /door/);
-  assert.match(scene.endings.timeout.text, /candle/);
+  assert.equal(scene.endings.timeout.title, 'YOU DIED', 'being caught shows YOU DIED (main.js and style.css dress it, and calm mode softens it)');
+  const win = scene.endings.win.text;
+  assert.ok(win.length > 60 && win.length < 200, `the win line is a sentence or two, not ${win.length} characters`);
+  assert.equal(scene.endings.timeout.text, 'The candle burned out. She found you.');
+  assert.match(win, /door/);
   assert.equal(scene.endings.delaySeconds, 2.5);
   assert.deepEqual(Object.keys(scene.endings).sort(), ['delaySeconds', 'timeout', 'win']);
 });
@@ -413,7 +413,10 @@ test('style.css sets the SDK\'s variables with readable colors, serif headings a
     assert.ok(contrast(variable(text), variable(background)) >= 4.5, `${text} on ${background}: ${contrast(variable(text), variable(background)).toFixed(1)}:1`);
   }
   assert.match(css, /\.tv-ui-screen h2,[^{]*\{[^}]*font-family: Georgia/);
-  assert.doesNotMatch(css, /@font-face|url\(|@import/, 'no web fonts, images or imports');
+  assert.doesNotMatch(css, /@import/, 'no imports');
+  assert.equal((css.match(/@font-face/g) ?? []).length, 1, 'one web font: Creepster, for the caught ending only');
+  assert.equal((css.match(/url\(/g) ?? []).length, 1, 'and that is the only file the stylesheet names');
+  assert.match(css, /\.tv-ui-screen h2,[^{]*\{[^}]*font-family: Georgia/, 'the screens\' headings stay in Georgia');
   assert.match(css, /text-shadow/);
   assert.match(css, /--study-candle/);
   assert.match(css, /prefers-reduced-motion: reduce\) \{\s*html \.tv-timer::after \{\s*animation: none/);
