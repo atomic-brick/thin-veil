@@ -6,7 +6,13 @@ Remember Google Cardboard? ThinVeil is that, without the cardboard, and with you
 
 It's for developers who want to build phone-based experiences in a virtual space, such as games, tours, training or education, without writing sensor, motion or computer-vision code. The developer provides the virtual space and what happens when the player interacts. The SDK handles the sensors, calibration, movement, hand input and object interaction.
 
-**Status:** being built for Kiroween 2026, in the Skeleton Crew category. The SDK's components are joined in `sdk/index.js`: touch and mouse always work as hand gestures, and the camera hand is on once the player turns on hand mode. The two apps are in progress.
+**Status:** built for Kiroween 2026, in the Skeleton Crew category. Both apps are playable. The SDK's components are joined in `sdk/index.js`: touch and mouse always work as hand gestures, and the camera hand is on once the player turns on hand mode.
+
+**Play it:**
+
+- Site: https://atomic-brick.github.io/thin-veil/
+- The Silent Study (escape room): https://atomic-brick.github.io/thin-veil/apps/escape-room/
+- Fire Drill: https://atomic-brick.github.io/thin-veil/apps/fire-drill/
 
 ## Use cases
 
@@ -65,7 +71,7 @@ The page needs `sdk/support.js` (it says why when a browser can't run ThinVeil),
 
 ## Folder layout
 
-This is the planned layout. Folders that aren't built yet hold a README that describes their purpose.
+This is the layout of the repo now, except `tools/recorder/`, which is not built yet and holds only a README that describes its purpose.
 
 ```
 thin-veil/
